@@ -37,6 +37,9 @@ extern int (*const NativeUnlockPlantJobs)(const Byte *lock);
 extern uint8_t NativeCancelConstruction(void *controller, Byte *command);
 #ifdef ENABLE_SPRINKLER_SEED
 extern int DeferAutomaticSprinklerSeed(const Byte *world, const ReplantIntent *intent);
+extern int IsMachineHarvestActive(const Byte *world, uint64_t old_handle);
+extern int IsMachineHarvestPending(const Byte *world, uint64_t old_handle);
+extern const Byte *NativeResolveSeedRoom(const Byte *world, const uint64_t *handle);
 #endif
 
 #define READ(type, object, offset) (*(type const *)((object) + (offset)))
@@ -183,19 +186,93 @@ static enum ResidentState resident_crop(const Byte *world, const Byte *tile, int
 static bool unclaimed_planting(const Byte *job, const ReplantIntent *intent, PlantFootprint box) {
     return READ(uint32_t, job, 0x20) == 2 && READ(uint32_t, job, 0x4c) == intent->species &&
            READ(int32_t, job, 0x24) == box.left && READ(int32_t, job, 0x28) == box.top &&
+           !job[0x58] && !READ(uint32_t, job, 0x5c) &&
            READ(uint64_t, job, 0x70) == UINT64_MAX && READ(uint64_t, job, 0x78) == UINT64_MAX &&
-           READ(uint64_t, job, 0x80) == UINT64_MAX && READ(uint64_t, job, 0xb8) == UINT64_MAX &&
-           READ(uint64_t, job, 0xc0) == UINT64_MAX;
+           READ(uint64_t, job, 0x80) == UINT64_MAX && READ(uint64_t, job, 0xb8) == UINT64_MAX;
+}
+
+static const Byte *queued_plan_on_tile(const Byte *world, const JobList *jobs, const Byte *tile,
+                                       int32_t x, int32_t y, ReplantIntent *intent) {
+    if (!jobs || !jobs->items || jobs->count <= 0 || jobs->count > jobs->capacity) return NULL;
+    const Byte *candidate = NULL;
+    for (int32_t i = 0; i < jobs->count; ++i) {
+        const Byte *job = jobs->items[i];
+        if (!job || job == candidate) continue;
+        if (candidate || READ(int32_t, job, 0x18) < 0 || READ(uint32_t, job, 0x20) != 2) return NULL;
+        candidate = job;
+    }
+    if (!candidate || replant_pending_seed_cancelled_at(world, x, y)) return NULL;
+
+    const uint32_t species = READ(uint32_t, candidate, 0x4c);
+    const uint32_t room_kind = planting_room(species);
+    const Byte *room = room_kind ? valid_room(tile, room_kind) : NULL;
+    if (!room) return NULL;
+    const ReplantIntent plan = {READ(uint64_t, room, 0x30), UINT64_MAX, x, y, species, 0};
+    PlantFootprint box;
+    if (!planting_footprint(world, &plan, &box) || !unclaimed_planting(candidate, &plan, box)) return NULL;
+    *intent = plan;
+    return candidate;
+}
+
+int replant_native_seed_plan(const void *owner, int32_t x, int32_t y, ReplantIntent *out) {
+    const Byte *world = owner;
+    int32_t index;
+    const Byte *tile = ground_tile(world, x, y, &index);
+    if (!tile) return 0;
+    const Byte *lock = world + 0x1b0;
+    NativeLockPlantJobs(lock);
+    const JobList *const *tiles = READ(const JobList *const *, world, 0x1a0);
+    const bool found = tiles && queued_plan_on_tile(world, tiles[index], tile, x, y, out);
+    NativeUnlockPlantJobs(lock);
+    return found;
+}
+
+static bool has_seed_material(const Byte *world, const Byte *job, uint32_t species) {
+    const Byte *object = NativeResolveObject(world, (const uint64_t *)(job + 0xc0));
+    if (!object || object[0x6c] || object[0x70]) return false;
+    const uint32_t kind = READ(uint32_t, object, 0x40);
+    if (kind == species) return true;
+    return (kind == 1 || kind == 2) && READ(uint32_t, object, 0x238) == species &&
+           READ(int32_t, object, 0x23c) > 0;
+}
+
+uint64_t replant_queued_room_mask(const void *owner, uint64_t room_handle) {
+    const Byte *world = owner;
+    const Byte *room = NativeResolveSeedRoom(world, &room_handle);
+    if (!room || room[0xc2]) return 0;
+    const int32_t *coords = READ(const int32_t *, room, 0x98);
+    const int32_t count = READ(int32_t, room, 0xa4);
+    if (!coords || count <= 0 || count > READ(int32_t, room, 0xa0)) return 0;
+
+    uint64_t seed_kinds = 0;
+    const Byte *lock = world + 0x1b0;
+    NativeLockPlantJobs(lock);
+    const JobList *const *tiles = READ(const JobList *const *, world, 0x1a0);
+    if (tiles) for (int32_t i = 0; i < count; ++i) {
+        const int32_t x = coords[3 * i], y = coords[3 * i + 1];
+        int32_t index;
+        const Byte *tile = ground_tile(world, x, y, &index);
+        if (!tile) continue;
+        ReplantIntent plot;
+        const Byte *job = queued_plan_on_tile(world, tiles[index], tile, x, y, &plot);
+        if (!job || plot.room_handle != room_handle) continue;
+        const uint64_t species_bit = UINT64_C(1) << (plot.species - 0x175u);
+        if (!(seed_kinds & species_bit) && !has_seed_material(world, job, plot.species) &&
+            resident_crop(world, tile, x, y, &plot, UINT64_MAX) == EMPTY_PLOT) seed_kinds |= species_bit;
+    }
+    NativeUnlockPlantJobs(lock);
+    return seed_kinds;
 }
 
 static bool prepare_planting_jobs(const Byte *world, const ReplantIntent *intent, PlantFootprint box,
-                                  int32_t *planting_job) {
+                                  SprinklerSeedSite *site) {
     const Byte *lock = world + 0x1b0;
     NativeLockPlantJobs(lock);
     const JobList *const *tiles = READ(const JobList *const *, world, 0x1a0);
     const int32_t columns = READ(int32_t, world, 0x60);
     bool ready = tiles != NULL;
     int32_t shared_job = -1;
+    uint64_t assigned_material = UINT64_MAX;
     for (int32_t y = box.top; ready && y < box.top + box.height; ++y) {
         for (int32_t x = box.left; ready && x < box.left + box.width; ++x) {
             const JobList *jobs = tiles[(int64_t)y * columns + x];
@@ -208,16 +285,19 @@ static bool prepare_planting_jobs(const Byte *world, const ReplantIntent *intent
                 const Byte *job = jobs->items[i];
                 if (!job) continue;
                 const int32_t id = READ(int32_t, job, 0x18);
-                if (id < 0 || !unclaimed_planting(job, intent, box) || (shared_job >= 0 && shared_job != id)) {
+                const uint64_t material = READ(uint64_t, job, 0xc0);
+                if (id < 0 || !unclaimed_planting(job, intent, box) ||
+                    (shared_job >= 0 && (shared_job != id || assigned_material != material))) {
                     ready = false;
                     break;
                 }
                 shared_job = id;
+                assigned_material = material;
             }
         }
     }
     NativeUnlockPlantJobs(lock);
-    *planting_job = shared_job;
+    *site = (SprinklerSeedSite){box.left, box.top, shared_job, assigned_material};
     return ready;
 }
 
@@ -226,7 +306,8 @@ int replant_pending_seed_site(const void *owner, const ReplantIntent *intent, Sp
     const Byte *world = owner;
     const uint32_t kind = planting_room(intent->species);
     PlantFootprint box;
-    if ((intent->reserved & REPLANT_CANCELLED) || !kind || !world[0x46a8] || !planting_footprint(world, intent, &box)) return 0;
+    if ((intent->reserved & REPLANT_CANCELLED) || !kind || (!world[0x46a8] && intent->old_plant_handle != UINT64_MAX) ||
+        !planting_footprint(world, intent, &box)) return 0;
     const Byte *old = NativeResolveObject(world, &intent->old_plant_handle);
     if (old && old[0x1e8]) {
         const float x = READ(float, old, 0x48), y = READ(float, old, 0x4c);
@@ -241,11 +322,9 @@ int replant_pending_seed_site(const void *owner, const ReplantIntent *intent, Sp
                 resident_crop(world, tile, x, y, intent, planting_handle) != EMPTY_PLOT) return 0;
         }
     }
-    int32_t job;
-    if (!prepare_planting_jobs(world, intent, box, &job)) return 0;
-    *site = (SprinklerSeedSite){box.left, box.top, job};
-    return 1;
+    return prepare_planting_jobs(world, intent, box, site);
 }
+
 #endif
 
 static int finish_intent(void *world, const ReplantIntent *intent, int result) {
@@ -264,6 +343,9 @@ int replant_pending_retry(void *owner, const ReplantIntent *intent) {
         /* A cancelled order stays suppressed until the old object can no longer reach stock cleanup. */
         return NativeResolveObject(world, &intent->old_plant_handle) ? REPLANT_RETAIN : REPLANT_CANCEL;
     }
+#ifdef ENABLE_SPRINKLER_SEED
+    if (IsMachineHarvestPending(world, intent->old_plant_handle)) return REPLANT_RETAIN;
+#endif
     const uint32_t room_kind = planting_room(intent->species);
     int32_t center_index;
     const Byte *tile = ground_tile(world, intent->x, intent->y, &center_index);
@@ -325,6 +407,9 @@ static bool capture_loss(Byte *crop) {
     }
     if (!replant_pending_record(world, intent.x, intent.y, intent.room_handle, kind, intent.old_plant_handle)) return false;
     crop[0x276] = 1; /* The durable record owns the request after native cleanup or failed purchasing. */
+#ifdef ENABLE_SPRINKLER_SEED
+    if (crop[0x6c] && crop[0x260] && IsMachineHarvestActive(world, intent.old_plant_handle)) return true;
+#endif
     if (replant_pending_retry(world, &intent) != REPLANT_RETAIN) {
         replant_pending_cancel(world, intent.x, intent.y);
     }

@@ -479,7 +479,7 @@ namespace PrisonQoL
                     break;
                 case PlantOptions.SprinklerSeedSowing:
                     title = "喷洒播种与自动购种";
-                    description = "有品种记录且同区小屋有对应种子时，喷洒装置优先补种。在「农业政策」设置每次购种量和 2–24 游戏小时的购种频率。启用时一并开启作物自动补种。";
+                    description = "同区小屋有种子时，喷洒装置按记录补种。自动镰刀或收割装置收完后，对覆盖内的收割地块补喷一次。开启自动施肥时可同时施肥。农业政策可设购种量和 2–24 游戏小时的频率。此项需要作物自动补种。";
                     fitDescription = true;
                     break;
                 case PlantOptions.FarmAutomationPriority:

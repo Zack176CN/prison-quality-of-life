@@ -19,6 +19,7 @@ NEW_SPRAY = SPRAY_SEED_SITE + len(STOCK)
 ONGOING_SPRAY = 0x628AA0
 ENTRY = "SeedSprinklerArea"
 DEFER = "ShouldDeferSeedPlot"
+HARVESTED = "SeedHarvestedPlot"
 NATIVE = {
     "Game": 0xD57900,
     "ObjectDefinitions": 0xDECCA0,
@@ -116,7 +117,7 @@ def apply(image, replant_symbols):
     gate = image.add_code(lambda origin: _entry(origin, entry), unwind_from=SPRAY_SEED_SITE)
     redirect = b"\xF8" + branch(0x83, SPRAY_SEED_SITE + 1, gate)
     image.patch(SPRAY_SEED_SITE, STOCK, redirect.ljust(len(STOCK), b"\x90"))
-    return entry
+    return {ENTRY: entry, HARVESTED: base + payload["procedures"][HARVESTED]}
 
 
 if __name__ == "__main__":
@@ -125,5 +126,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("object_file", type=Path)
     args = parser.parse_args()
-    payload = export(args.object_file.read_bytes(), (ENTRY, DEFER))
+    payload = export(args.object_file.read_bytes(), (ENTRY, DEFER, HARVESTED))
     (HERE / "seed.json").write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")

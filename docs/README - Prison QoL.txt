@@ -1,6 +1,6 @@
-生活与质量更新 · Prison Quality of Life 1.6.11
+生活与质量更新 · Prison Quality of Life 1.6.12
 适用于《监狱建筑师》Windows Steam x64 构建 10630057。支持原版和已识别的 Tyr 1.5.0 配置。订阅后通过 Prison QoL.exe 选择并应用补丁，再从 Steam 正常启动。
-本版新增作物管理、农业装置优先、帮派囚犯分类和员工信息栏，并修复批量复制建造后 FPS 持续下滑。管理器按「体验优化」和「补丁修复」分组，并提供「全选」。
+本版加入自动收割后补喷，并修复种植工单卡住、种肥补货和自动施肥优先问题。管理器按「体验优化」和「补丁修复」分组，并提供「全选」。
 
 订阅、安装与升级
 1. 点击「订阅」，等 Steam 下载完成，再启动一次游戏。在「附加功能 → 模组」确认 Prison Quality of Life 出现。保存并完全退出游戏。
@@ -25,6 +25,8 @@
 4. 喷洒施肥和肥料自动补货。先在农业政策的「不间断施肥」选堆肥或优质肥料。装置浇水时，每成功施肥一格消耗一袋。肥料采购量和补货频率统一在农业政策设置，小屋的手动购肥按钮已移除。已有订单继续配送。可选的小屋扩容使两种肥料各有 2,000 袋上限。
 5. 农业自动化优先。可运行且覆盖目标的喷洒器、自动收割装置和收集器先作业。缺水、缺料、断电、满仓或错过一轮时允许人工补位。已接手的工单照常完成。启用「自动装置频率」后，可在农业政策选原版频率或每 2–24 游戏小时启动。
 6. 待补种记录与搜查保护。农田、菜园、花园、果园的原品种记录随监狱保存。农田和菜园收获后也可按记录接续种植。按类勾选搜查保护后，警卫仍会搜查及没收违禁品。自动收集器扩容提高箱位数，每箱容量沿用原版。
+7. 收割后补喷。沿用「喷洒播种与自动购种」和「不间断种植」。自动镰刀或移动收割装置收完且旧苗已清理时，供水正常的喷洒装置为覆盖内的收割格补种、浇水，每格取同区小屋一粒对应种子。启用自动施肥且有政策指定的肥料时，每格再取一袋。正常喷洒周期照旧。收割过程中重载存档时，该次仍走原有补种流程。
+8. 1.6.12 同时修复种植工单卡住和种子滞留到货区。自动购买种子会识别原版种植工单，并优先补充待补种的缺货品种。补货会清理已结算记录，缺种时可合并同一小屋内闲置且兼容的同类肥料以腾出箱位。启用农业自动化优先后，喷洒临近且设备可用时，符合条件的未开工自动施肥工单会优先留给装置。错过本轮后由人工补位。
 
 帮派、员工栏与性能修复
 • 在管理器开启「帮派囚犯分类」。解锁部署后，用各帮派或「全部帮派」图标给区域分配范围。牢房和食堂分配沿用正常规则及原有条件。紧急命令、定时搜查和课程筛选也可选择帮派范围。
@@ -59,9 +61,9 @@
 • 「员工死亡士气惩罚逐渐消退」每过 1,440 游戏分钟减轻 1 点，沿用原版死亡统计和无事故奖励。识别到 Tyr 的对应选项时本项会变灰。若要改用本补丁，先退出游戏并恢复应用前的 Tyr 文件，在 Tyr 关闭 Staff death morale penalty fades，再回到本管理器应用。
 • 需要停用所有补丁时，完全退出游戏后打开管理器点「恢复原文件」。完成后可退订。每次 Steam 校验或更新游戏文件后，都可以重新打开管理器核对状态。
 
-English · Prison Quality of Life 1.6.11
+English · Prison Quality of Life 1.6.12
 For Windows Steam x64 build 10630057, stock and supported Tyr 1.5.0 profiles. Apply your choices in Prison QoL.exe, then launch through Steam.
-This release adds crop management, farm machine priority, prisoner gang categories, and a staff overview. It fixes sustained FPS loss after bulk cloning. The manager groups its options under Quality of life and Bug fixes and includes Select all.
+This release adds a post-harvest sprinkler pass and fixes stalled planting jobs, seed and fertilizer restocking, and automatic fertilization priority. The manager groups its options under Quality of life and Bug fixes and includes Select all.
 
 Subscribe, install or upgrade
 1. Subscribe, wait for Steam to download the item, then start the game once. Find Prison Quality of Life under Extras → Mods. Save and exit.
@@ -86,6 +88,8 @@ Crop management and Farming Policy
 4. Sprinkler fertilization and automatic fertilizer restocking. Select compost or high-quality fertilizer under Continuous Fertilizer. Each successful application spends one bag. Set the fertilizer order amount and interval in Farming Policy. Manual purchase buttons have been removed from the shed. Existing orders continue through delivery. The optional shed expansion allows 2,000 bags of each fertilizer type.
 5. Prioritize farm automation gives working sprinklers, harvesters and gatherers the first chance to handle targets in range. Staff can fill in if supplies or power run out, the machine is full, or a cycle is missed. Accepted jobs continue. Farm automation interval lets you choose the original timing or 2–24 in-game hours under Farming Policy.
 6. The prison save keeps pending replanting records for fields, allotments, flower gardens and orchards. Field and allotment crops can be replanted after harvest. Crop-specific search protection keeps searches and confiscation active. The optional auto-gatherer expansion adds box slots using the original capacity per box.
+7. Post-harvest sprinkler pass. Use the existing Sprinkler sowing and seed orders option with Continuous Planting. Once an automatic scythe or mobile harvester finishes and the old crop has been cleared, a watered sprinkler replants and waters the harvested tile in range. Each tile uses one matching seed from a shed in the same area. Enable sprinkler auto-fertilization to use one bag of the fertilizer selected in Farming Policy when it is in stock. Regular schedules continue as before. Reloading during a harvest leaves that cut on the usual replanting path.
+8. Version 1.6.12 also fixes planting jobs and seed crates that got stuck. Seed orders recognize native planting plans and prioritize missing varieties awaiting replanting. Restocking clears completed delivery records and can consolidate compatible idle fertilizer stacks in the same shed to free slots for seeds. With farm automation priority enabled, a ready sprinkler gets the first chance at eligible, unstarted automatic fertilizer jobs near its next cycle. Staff can take over if the cycle misses the tile.
 
 Gang categories, staff, and performance fixes
 • Enable Prisoner gang categories in the manager. After unlocking Deployment, select a gang icon or All Gangs to assign sectors. Housing and canteen allocation use the usual rules and access checks. Emergency commands, scheduled searches and program filters can also target gangs.

@@ -13,6 +13,10 @@ HERE = Path(__file__).resolve().parent
 RETURN_FALSE = b"\x31\xC0\xC3\x90\x90"
 SEED_DEFER = "DeferAutomaticSprinklerSeed"
 SEED_INTERVAL = "ReadSeedSprinklerInterval"
+HARVEST_ACTIVE = "IsMachineHarvestActive"
+HARVEST_PENDING = "IsMachineHarvestPending"
+HARVEST_RESET = "ResetHarvestedPlots"
+HARVEST_RUN = "RunPostHarvestSprinklers"
 
 
 def apply(image, *, sprinkler_seed=False):
@@ -25,7 +29,8 @@ def apply(image, *, sprinkler_seed=False):
         "ReplantFree": 0x8F2614,
     }
     seed_gates = {
-        name: image.add_code(lambda _: RETURN_FALSE) for name in (SEED_DEFER, SEED_INTERVAL)
+        name: image.add_code(lambda _: RETURN_FALSE)
+        for name in (SEED_DEFER, SEED_INTERVAL, HARVEST_ACTIVE, HARVEST_PENDING, HARVEST_RESET, HARVEST_RUN)
     } if sprinkler_seed else {}
     bindings.update(seed_gates)
     chunks = []

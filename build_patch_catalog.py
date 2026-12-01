@@ -242,9 +242,13 @@ def generate_build(build: str, source: bytes, features: dict, cleanup_constructi
 
     if enhancements:
         from features.sprinkler_auto_seed.feature import apply as install_sprinkler_seeding
+        from features.post_harvest_sprinkler.feature import apply as link_harvest_sprinkler
 
+        def install_sprinkler_seed_and_followup(image):
+            seeds = install_sprinkler_seeding(image, replant_symbols)
+            link_harvest_sprinkler(image, replant_symbols, seeds["SeedHarvestedPlot"], sprinkler_symbols["FertilizeTile"])
         add_feature_edits(image, by_feature, SPRINKLER_SEED_SOWING,
-                          lambda image: install_sprinkler_seeding(image, replant_symbols))
+                          install_sprinkler_seed_and_followup)
 
     if fertilizer_capacity:
         from features.fertilizer_shed_capacity.feature import apply as increase_fertilizer_capacity
@@ -269,7 +273,8 @@ def generate_build(build: str, source: bytes, features: dict, cleanup_constructi
         start = len(image.edits)
         purchase = add_fertilizer_purchase(
             image, install_persistence=False, install_runtime=not enhancements,
-            pending_seed_mask=replant_symbols["replant_pending_room_mask"] if replant_symbols else None)
+            pending_seed_mask=replant_symbols["replant_pending_room_mask"] if replant_symbols else None,
+            queued_seed_mask=replant_symbols["replant_queued_room_mask"] if replant_symbols else None)
         by_feature[FERTILIZER_BULK_PURCHASE] = [edit(*write) for write in sorted(image.edits[start:])]
         start = len(image.edits)
         attach_policy_persistence(image, purchase)
@@ -400,6 +405,9 @@ def main() -> None:
     previous_pinyin_search_layout = load_legacy_catalog("legacy_pinyin_search_layout.json")
     previous_dispatch_save_layout = load_legacy_catalog("legacy_dispatch_save_layout.json")
     previous_layout = load_legacy_catalog("legacy_performance_layout.json")
+    previous_harvest_sprinkler = load_legacy_catalog("legacy_before_post_harvest_sprinkler.json")
+    previous_crop_queue = load_legacy_catalog("legacy_before_crop_queue_fix.json")
+    previous_crop_stall = load_legacy_catalog("legacy_before_crop_stall_fix.json")
     previous_seed_frequency = load_legacy_catalog("legacy_before_seed_purchase_frequency.json")
     previous_automation_priority = load_legacy_catalog("legacy_before_mobile_harvester_layout.json")
     previous_seed_layouts = load_legacy_catalog("legacy_pre_sprinkler_seeds_layouts.json")
@@ -448,6 +456,9 @@ def main() -> None:
             sprinkler_feature=True, fertilizer_capacity=True, crop_logistics=True, enhancements=enhancements)
         source_hash = record["sourceSha256"]
         record["previousNativeEnhancementLayouts"] = [
+            previous_harvest_sprinkler[source_hash]["nativeEnhancementLayout"],
+            previous_crop_queue[source_hash]["nativeEnhancementLayout"],
+            previous_crop_stall[source_hash]["nativeEnhancementLayout"],
             previous_seed_frequency[source_hash]["nativeEnhancementLayout"],
             previous_automation_priority[source_hash],
             previous_seed_layouts[source_hash]["nativeEnhancementLayout"],
@@ -462,6 +473,8 @@ def main() -> None:
             *(layout[source_hash] for layout in previous_staff_layouts),
         ]
         record["previousCropLogisticsLayouts"] = [
+            previous_crop_queue[source_hash]["cropLogisticsLayout"],
+            previous_crop_stall[source_hash]["cropLogisticsLayout"],
             previous_seed_frequency[source_hash]["cropLogisticsLayout"],
             previous_seed_layouts[source_hash]["cropLogisticsLayout"],
             previous_automation_policy[source_hash]["cropLogisticsLayout"],

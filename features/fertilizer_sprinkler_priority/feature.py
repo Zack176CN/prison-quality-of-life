@@ -4,6 +4,8 @@ import json
 import struct
 from pathlib import Path
 
+from patch_image import near_jump
+
 
 SITE = 0x591254
 STOCK_CALL = bytes.fromhex("e8 37 22 00 00")
@@ -18,6 +20,8 @@ SYMBOLS = {
     "WaterPressureThreshold": 0xB1B1B8,
 }
 STACK_SIZES = {"ScheduleFertilizer": 0x68, "FindNearbySprinkler": 0x68, "CanSprinklerWater": 0x48}
+DISPATCH_SITE = 0x797193
+NATIVE_DISPATCH = 0x7958C0
 
 
 def apply(image, sprinkler_symbols, interval_reader=None):
@@ -51,3 +55,25 @@ def apply(image, sprinkler_symbols, interval_reader=None):
         allocation = (STACK_SIZES[name] - 8) * 2 | 2
         unwind = bytes((1, 4, 1, 0, 4, allocation, 0, 0))
         image.add_runtime_function(base + offset, base + end, unwind=unwind)
+    if "FindEquivalentFertilizerPlan" in sprinkler_symbols and interval_reader is not None:
+        _apply_dispatch_gate(image, symbols | {"FindNearbySprinkler": base + procedures["FindNearbySprinkler"]})
+
+
+def _apply_dispatch_gate(image, symbols):
+    payload = json.loads(Path(__file__).with_name("preclaim_thunks.json").read_text(encoding="utf-8"))
+    bindings = symbols | {"FarmPriorityWaterOpcode": 0x5917D8, "NativeCanDispatchFertilizer": NATIVE_DISPATCH,
+                          "GrowthStageAllowsFertilizing": 0x593950}
+
+    def link(base):
+        code = bytearray.fromhex(payload["code"])
+        for offset, adjustment, name, addend in payload["relocations"]:
+            destination = base + name if isinstance(name, int) else bindings[name] + addend
+            struct.pack_into("<i", code, offset, destination - base - offset - adjustment - 4)
+        return code
+
+    base = image.add_code(link)
+    for start, end, unwind in payload["runtime"]:
+        image.add_runtime_function(base + start, base + end, unwind=bytes.fromhex(unwind))
+    expected = b"\xe8" + near_jump(DISPATCH_SITE, NATIVE_DISPATCH)[1:]
+    replacement = b"\xe8" + near_jump(DISPATCH_SITE, base + payload["procedures"]["CheckFertilizerDispatch"])[1:]
+    image.patch(DISPATCH_SITE, expected, replacement)

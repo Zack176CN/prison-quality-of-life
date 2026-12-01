@@ -1,4 +1,4 @@
-# Prison Quality of Life 1.6.11
+# Prison Quality of Life 1.6.12
 
 [简体中文](README.md)
 
@@ -6,12 +6,19 @@
 
 A Windows patch manager for Prison Architect. It supports **Steam x64 build 10630057** with the stock executable, Tyr 1.5.0's default fixes, and those fixes with Tyr's optional staff-morale tweak. Apply your choices in the manager, then launch the game through Steam as usual.
 
+## What's new in 1.6.12
+
+- After an automatic scythe or mobile harvester finishes, an in-range sprinkler makes one follow-up pass on the harvested tile. It uses local seed stock to replant and water, and applies the selected fertilizer if auto-fertilization is enabled and that type is available. The regular schedule continues as before.
+- Native planting plans now let sprinklers and seed orders see what a queued tile needs. Delivered seed crates can move on to their destination.
+- Completed delivery records no longer hold up restocking. Compatible idle fertilizer stacks in a shed can be combined to make room for seeds waiting to be replanted.
+- Eligible sprinklers get the first chance at unstarted automatic fertilizer jobs shortly before the next spray. Staff can take a job if the device misses it.
+
 ## Download and installation
 
 ### From GitHub
 
 1. Save your prison and close the game.
-2. Download and extract **Prison-QoL-1.6.11-Windows-x64.zip**, then open **Prison QoL.exe**. [GitHub release 1.6.11](https://github.com/Zack176CN/prison-quality-of-life/releases/tag/v1.6.11)
+2. Download and extract **Prison-QoL-1.6.12-Windows-x64.zip**, then open **Prison QoL.exe**. [GitHub release 1.6.12](https://github.com/Zack176CN/prison-quality-of-life/releases/tag/v1.6.12)
 3. Check the detected Steam path and game build. To select it yourself, right-click Prison Architect in the Steam Library and choose **Manage → Browse local files**. Point the manager to the folder containing `Prison Architect64.exe`.
 4. Select the options you want and click **Apply**. After the manager confirms the change, close it and launch through Steam.
 

@@ -31,6 +31,9 @@ ORDER_NATIVE = {
     "AllocateNative": 0x8DF294,
     "FindRoomAtTile": 0x7BEAD0,
     "ResolveObject": 0x7BADC0,
+    "IndexFarmMaterialJobs": 0x793970,
+    "FindShedSlotJob": 0x7952D0,
+    "PutShedStack": 0x7DF590,
     "CollectRoomObjects": 0x7C3F70,
     "FreeObjectList": 0x8252F0,
     "StoreInShedJob": 0x79A8F0,
@@ -88,7 +91,7 @@ def attach_order_runtime(image, entries):
                 b"\x39\xc0" + conditional(PACK_ROUNDING + 2, 0x84, gate) + b"\x90")
 
 
-def prepare(image, *, install_runtime=True, install_persistence=True, pending_seed_mask=None):
+def prepare(image, *, install_runtime=True, install_persistence=True, pending_seed_mask=None, queued_seed_mask=None):
     """Link native paid orders, cargo bindings, and saved policy settings."""
     payloads = []
     entries = {}
@@ -102,12 +105,17 @@ def prepare(image, *, install_runtime=True, install_persistence=True, pending_se
         size = start + len(raw)
 
     state = image.add_zeroed_state(64)
-    if pending_seed_mask is None:
-        pending_seed_mask = image.add_code(lambda _: bytes.fromhex("31 C0 C3"))
+    if pending_seed_mask is None or queued_seed_mask is None:
+        no_seed_mask = image.add_code(lambda _: bytes.fromhex("31 C0 C3"))
+        if pending_seed_mask is None:
+            pending_seed_mask = no_seed_mask
+        if queued_seed_mask is None:
+            queued_seed_mask = no_seed_mask
 
     def relocate(base):
         labels = ORDER_NATIVE | {name: base + offset for name, offset in entries.items()}
-        labels.update(FertilizerOrders=state, ReadPendingSeedKinds=pending_seed_mask)
+        labels.update(FertilizerOrders=state, ReadPendingSeedKinds=pending_seed_mask,
+                      ReadQueuedSeedKinds=queued_seed_mask)
         result = bytearray(b"\xCC" * size)
         for start, raw, payload in payloads:
             result[start:start + len(raw)] = raw
@@ -139,8 +147,8 @@ def prepare(image, *, install_runtime=True, install_persistence=True, pending_se
     return entries | {"FertilizerOrderState": state}
 
 
-def apply(image, *, install_runtime=True, install_persistence=True, pending_seed_mask=None):
+def apply(image, *, install_runtime=True, install_persistence=True, pending_seed_mask=None, queued_seed_mask=None):
     helpers = prepare(image, install_runtime=install_runtime, install_persistence=install_persistence,
-                      pending_seed_mask=pending_seed_mask)
+                      pending_seed_mask=pending_seed_mask, queued_seed_mask=queued_seed_mask)
     image.patch(AUTO_PURCHASE_MARKER, MARKER_PADDING, AUTO_PURCHASE_ENABLED)
     return helpers

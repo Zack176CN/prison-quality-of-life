@@ -15,6 +15,9 @@ EXTERN ChangeCrateCount:PROC
 EXTERN CancelJob:PROC
 EXTERN FindShedStock:PROC
 EXTERN FreeVector:PROC
+IFDEF POLICY_KIND
+EXTERN FarmPriorityWaterOpcode:BYTE
+ENDIF
 
 _TEXT SEGMENT
 
@@ -105,6 +108,9 @@ ENDIF
     imul rdx, rax, 0E0h
     add rdx, [rcx + 48E8h]
     mov [rsp + 48h], rdx
+IFDEF POLICY_KIND
+    mov dword ptr [rsp + 20h], 1 ; Only an actual pulse may install a dose.
+ENDIF
     call FindWateredCrop
     test rax, rax
     je end_tile
@@ -139,12 +145,29 @@ ENDIF
     mov r8d, [rsp + 98h]
     call FindLocalFertilizerPlan
 IFDEF POLICY_KIND
-    ; A native plan may have been placed manually, even before it gets claimed.
-    cmp eax, -1
+    cmp eax, -1                 ; A new sprinkler dose needs no existing plan.
+    je save_strict_plan
+    cmp FarmPriorityWaterOpcode, 0E9h
+    sete r9b
+    movzx r9d, r9b
+    test r9d, r9d
+    jnz check_equivalent_plan
+    cmp eax, -2                 ; Ordinary unclaimed work stays native without Priority.
     jne end_tile
+check_equivalent_plan:
+    mov rcx, [rsp + 38h]
+    mov edx, [rsp + 94h]
+    mov r8d, [rsp + 98h]
+    call FindEquivalentFertilizerPlan
+    test eax, eax
+    js end_tile
+    cmp edx, [rsp + 9Ch]
+    jne end_tile
+save_strict_plan:
     mov [rsp + 88h], eax
     mov [rsp + 8Ch], edx
     mov r8d, [rsp + 9Ch]
+    mov rcx, [rsp + 38h]         ; Equivalent-plan resolution may clobber World in RCX.
 ELSE
     cmp eax, -2
     je end_tile
@@ -234,7 +257,20 @@ place_dose:
     mov rcx, [rsp + 38h]
     mov edx, [rsp + 94h]
     mov r8d, [rsp + 98h]
+IFDEF POLICY_KIND
+    cmp dword ptr [rsp + 88h], 0
+    jl recheck_new_dose
+    cmp FarmPriorityWaterOpcode, 0E9h
+    sete r9b
+    movzx r9d, r9b
+    call FindEquivalentFertilizerPlan
+    jmp compare_plan
+recheck_new_dose:
+ENDIF
     call FindLocalFertilizerPlan
+IFDEF POLICY_KIND
+compare_plan:
+ENDIF
     cmp eax, [rsp + 88h]
     jne rollback_dose
     cmp edx, [rsp + 8Ch]
@@ -285,6 +321,10 @@ FindWateredCrop PROC
     mov [rsp + 40h], rdx
     mov [rsp + 58h], r8d
     mov [rsp + 5Ch], r9d
+IFDEF POLICY_KIND
+    movzx eax, byte ptr [rsp + 90h]  ; Fifth argument: require current watering timestamp.
+    mov [rsp + 60h], eax
+ENDIF
     xor eax, eax
     mov [rsp + 48h], rax
     mov [rsp + 50h], eax
@@ -331,12 +371,19 @@ possible_crop:
     cvttss2si edx, dword ptr [rax + 4Ch]
     cmp edx, [rsp + 5Ch]
     jne object_loop
+IFDEF POLICY_KIND
+    cmp dword ptr [rsp + 60h], 0
+    je qualifying_crop
+ENDIF
     ; Native watering has just written this game minute into LastWateredTime.
     mov rcx, [rsp + 38h]
     cvtsd2ss xmm0, qword ptr [rcx + 80h]
     ucomiss xmm0, dword ptr [rax + 25Ch]
     jp object_loop
     jne object_loop
+IFDEF POLICY_KIND
+qualifying_crop:
+ENDIF
     cmp qword ptr [rsp + 48h], 0
     jne blocked_tile
     mov [rsp + 48h], rax
@@ -421,6 +468,122 @@ no_plan:
     mov eax, -1
     ret
 FindLocalFertilizerPlan ENDP
+
+IFDEF POLICY_KIND
+PUBLIC FindEquivalentFertilizerPlan
+FindEquivalentFertilizerPlan PROC
+    sub rsp, 48h
+    mov [rsp + 20h], rcx
+    mov qword ptr [rsp + 28h], 0
+    mov [rsp + 30h], r9b        ; Priority may also fulfill a fresh automatic plan.
+    mov eax, [rcx + 60h]
+    imul eax, r8d
+    add eax, edx
+    mov r10, [rcx + 1A0h]
+    test r10, r10
+    jz keep_plan
+    cdqe
+    mov r10, [r10 + rax * 8]
+    test r10, r10
+    jz keep_plan
+    movsxd rax, dword ptr [r10 + 0Ch]
+    test rax, rax
+    jle keep_plan
+    mov r10, [r10]
+    lea r9, [r10 + rax * 8]
+inspect_plan:
+    mov r11, [r10]
+    cmp dword ptr [r11 + 20h], 2
+    jne advance_plan
+    cmp [r11 + 24h], edx
+    jne advance_plan
+    cmp [r11 + 28h], r8d
+    jne advance_plan
+    mov eax, [r11 + 4Ch]
+    cmp eax, 174h
+    je matching_plan
+    cmp eax, 1AAh
+    jne advance_plan
+matching_plan:
+    cmp qword ptr [rsp + 28h], 0  ; Conflicting fertilizer plans stay native.
+    jne keep_plan
+    cmp word ptr [r11 + 40h], 0  ; Native HighPri / PlayerPri.
+    jne keep_plan
+    cmp byte ptr [r11 + 43h], 0  ; Native PlayerIssued.
+    jne keep_plan
+    cmp byte ptr [r11 + 58h], 0  ; Native InProg is independent of the assignment handles.
+    jne keep_plan
+    cmp dword ptr [r11 + 5Ch], 0  ; Native WorkDone.
+    jne keep_plan
+    cmp qword ptr [r11 + 70h], -1
+    jne keep_plan
+    cmp qword ptr [r11 + 78h], -1
+    jne keep_plan
+    cmp qword ptr [r11 + 80h], -1
+    jne keep_plan
+    cmp qword ptr [r11 + 0B8h], -1
+    jne keep_plan
+    mov [rsp + 28h], r11
+advance_plan:
+    add r10, 8
+    cmp r10, r9
+    jb inspect_plan
+    mov rdx, [rsp + 28h]
+    test rdx, rdx
+    jz keep_plan
+    cmp qword ptr [rdx + 0C0h], -1
+    jne resolve_material
+    cmp byte ptr [rsp + 30h], 0
+    je keep_plan
+    mov r11, rdx
+    jmp same_plan
+resolve_material:
+    add rdx, 0C0h
+    mov rcx, [rsp + 20h]
+    call ResolveObject
+    test rax, rax
+    jz keep_plan
+    cmp dword ptr [rax + 40h], 2
+    jne keep_plan
+    cmp dword ptr [rax + 23Ch], 0
+    jle keep_plan
+    cmp qword ptr [rax + 98h], -1  ; Never interfere with a carried or stored box.
+    jne keep_plan
+    cmp byte ptr [rax + 1E8h], 1
+    jne keep_plan
+    cmp byte ptr [rax + 6Ch], 0
+    jne keep_plan
+    cmp byte ptr [rax + 70h], 0
+    jne keep_plan
+    mov r11, [rsp + 28h]
+    mov edx, [r11 + 4Ch]
+    cmp [rax + 238h], edx
+    jne keep_plan
+    cmp byte ptr [rsp + 30h], 0
+    jne same_plan
+    movss xmm1, dword ptr [rax + 240h]  ; Stock LastAccess, in game minutes.
+    xorps xmm2, xmm2
+    ucomiss xmm1, xmm2
+    jbe keep_plan
+    mov rcx, [rsp + 20h]
+    cvtsd2ss xmm0, qword ptr [rcx + 80h]
+    subss xmm0, xmm1
+    mov eax, 44B40000h            ; One full game day without access.
+    movd xmm2, eax
+    ucomiss xmm0, xmm2
+    jb keep_plan
+same_plan:
+    mov edx, [r11 + 4Ch]
+    mov eax, [r11 + 18h]
+    add rsp, 48h
+    ret
+keep_plan:
+    xor edx, edx
+    mov eax, -2
+    add rsp, 48h
+    ret
+FindEquivalentFertilizerPlan ENDP
+ENDIF
 
 _TEXT ENDS
 END

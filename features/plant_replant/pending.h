@@ -45,10 +45,14 @@ typedef struct SprinklerSeedSite {
     int32_t x;
     int32_t y;
     int32_t planting_job;
+    uint64_t assigned_material;
 } SprinklerSeedSite;
 
 int replant_pending_peek(const void *world, int32_t x, int32_t y, ReplantIntent *out);
+int replant_pending_seed_cancelled_at(const void *world, int32_t x, int32_t y);
 uint64_t replant_pending_room_mask(const void *world, uint64_t room_handle);
+uint64_t replant_queued_room_mask(const void *world, uint64_t room_handle);
+int replant_native_seed_plan(const void *world, int32_t x, int32_t y, ReplantIntent *out);
 int replant_pending_seed_site(const void *world, const ReplantIntent *intent, SprinklerSeedSite *site,
                               uint64_t planting_handle);
 int replant_pending_wait_for_seed(const void *world, const ReplantIntent *intent, uint32_t minute);

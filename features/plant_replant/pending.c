@@ -21,6 +21,10 @@ typedef struct {
 extern PendingState ReplantPending;
 extern void *ReplantAllocate(size_t bytes);
 extern void ReplantFree(void *allocation);
+#ifdef ENABLE_SPRINKLER_SEED
+extern void ResetHarvestedPlots(void *world);
+extern void RunPostHarvestSprinklers(void *world);
+#endif
 
 _Static_assert(sizeof(ReplantIntent) == 32, "persistent replant record layout changed");
 _Static_assert(sizeof(PendingState) == 88, "native writable state layout changed");
@@ -62,6 +66,9 @@ void replant_pending_reset(void *world) {
 }
 
 void replant_pending_forget(void *world) {
+#ifdef ENABLE_SPRINKLER_SEED
+    ResetHarvestedPlots(world);
+#endif
     if (world && world == ReplantPending.world) replant_pending_reset(NULL);
 }
 
@@ -269,6 +276,9 @@ int replant_pending_owns_old(const void *world, uint64_t old_handle) {
 
 void replant_pending_step(void *world) {
     PendingState *state = &ReplantPending;
+#ifdef ENABLE_SPRINKLER_SEED
+    if (world && !state->busy) RunPostHarvestSprinklers(world);
+#endif
     if (!world || world != state->world || !state->count || state->busy) return;
     const double now = *(const double *)((const unsigned char *)world + 0x80);
     if (!(now >= 0 && now <= 1.0e12)) return;
@@ -314,6 +324,9 @@ size_t replant_pending_export(const void *world, ReplantIntent *out, size_t capa
 }
 
 int replant_pending_import(void *world, const ReplantIntent *records, size_t count) {
+#ifdef ENABLE_SPRINKLER_SEED
+    ResetHarvestedPlots(world);
+#endif
     replant_pending_reset(world);
     if (!count) return world != NULL;
     const size_t limit = replant_pending_limit(world);
@@ -351,6 +364,13 @@ int replant_pending_peek(const void *world, int32_t x, int32_t y, ReplantIntent 
     if (!index || (state->entries[index - 1].reserved & REPLANT_CANCELLED)) return 0;
     *out = state->entries[index - 1];
     return 1;
+}
+
+int replant_pending_seed_cancelled_at(const void *world, int32_t x, int32_t y) {
+    const PendingState *state = &ReplantPending;
+    if (!world || world != state->world || !state->count) return 0;
+    const uint32_t index = state->buckets[find_tile(state, x, y)];
+    return index && (state->entries[index - 1].reserved & REPLANT_CANCELLED);
 }
 
 int replant_pending_wait_for_seed(const void *world, const ReplantIntent *intent, uint32_t minute) {

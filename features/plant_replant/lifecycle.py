@@ -16,6 +16,7 @@ SYMBOLS = {
     "NativeQueuePlanting": 0x593490,
     "NativeResolveRoom": 0x7B1D20,
     "NativeResolveObject": 0x7BADC0,
+    "NativeResolveSeedRoom": 0x7BEA70,
     "NativePlantableGround": 0x60AE80,
     "NativeLockPlantJobs": 0xA453A0,
     "NativeUnlockPlantJobs": 0xA453A8,
@@ -52,7 +53,8 @@ if __name__ == "__main__":
     parser.add_argument("object_file", type=Path)
     parser.add_argument("--sprinkler-seed", action="store_true")
     args = parser.parse_args()
-    entries = ENTRIES + (("replant_pending_seed_site",) if args.sprinkler_seed else ())
+    entries = ENTRIES + (("replant_pending_seed_site", "replant_native_seed_plan", "replant_queued_room_mask")
+                         if args.sprinkler_seed else ())
     record = export(args.object_file.read_bytes(), entries)
     filename = "seed_lifecycle.json" if args.sprinkler_seed else "lifecycle.json"
     (HERE / filename).write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")

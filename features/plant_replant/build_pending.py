@@ -29,7 +29,8 @@ def main():
         "-fno-builtin", "-fno-stack-protector", "-fno-function-sections", "-fno-data-sections",
         "-funwind-tables", "-g0", "-Wall", "-Wextra", "-Werror", *defines, "-c", str(source), "-o", str(obj),
     ], check=True)
-    entries = ENTRIES + (("replant_pending_peek", "replant_pending_room_mask", "replant_pending_wait_for_seed")
+    entries = ENTRIES + (("replant_pending_peek", "replant_pending_room_mask", "replant_pending_wait_for_seed",
+                          "replant_pending_seed_cancelled_at")
                          if args.sprinkler_seed else ())
     payload = export(obj.read_bytes(), entries)
     filename = "seed_pending.json" if args.sprinkler_seed else "pending.json"

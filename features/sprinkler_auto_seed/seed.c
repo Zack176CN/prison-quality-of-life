@@ -63,7 +63,7 @@ static Byte *matching_stack(Byte *world, const ReplantIntent *plot, SeedStock so
     return stack;
 }
 
-static bool find_seed(Byte *world, const ReplantIntent *plot, SeedStock *result) {
+static bool find_seed(Byte *world, const ReplantIntent *plot, uint64_t assigned_material, SeedStock *result) {
     if (!ObjectDefinitions || ObjectDefinitionCount <= Shed) return false;
     const int32_t max_slots = READ(int32_t, ObjectDefinitions, Shed * 0x198 + 0x7c);
     if (max_slots <= 0 || max_slots > MaximumShedSlots) return false;
@@ -77,7 +77,8 @@ static bool find_seed(Byte *world, const ReplantIntent *plot, SeedStock *result)
             if (!shed || READ(uint32_t, shed, 0x40) != Shed) continue;
             for (int32_t slot = 0; slot < max_slots; ++slot) {
                 const SeedStock source = { handles[i], READ(uint64_t, shed, 0xd8 + slot * 8) };
-                if (source.stack == UINT64_MAX || !matching_stack(world, plot, source)) continue;
+                if (source.stack == UINT64_MAX || source.stack == assigned_material ||
+                    !matching_stack(world, plot, source)) continue;
                 *result = source;
                 found = true;
                 break;
@@ -107,13 +108,18 @@ int ShouldDeferSeedPlot(Byte *world, const ReplantIntent *plot) {
     SprinklerSeedSite site;
     if (!replant_pending_seed_site(world, plot, &site, UINT64_MAX) || site.planting_job >= 0) return 0;
     SeedStock source;
-    if (!find_seed(world, plot, &source)) return 0;
+    if (!find_seed(world, plot, site.assigned_material, &source)) return 0;
     return replant_pending_wait_for_seed(world, plot, due);
 }
 
 static bool same_plot(const ReplantIntent *first, const ReplantIntent *second) {
     return first->old_plant_handle == second->old_plant_handle && first->room_handle == second->room_handle &&
            first->species == second->species;
+}
+
+static bool read_seed_plan(Byte *world, int32_t x, int32_t y, ReplantIntent *plot) {
+    if (world[0x46a8] && replant_pending_peek(world, x, y, plot)) return true;
+    return replant_native_seed_plan(world, x, y, plot) != 0;
 }
 
 static bool matches_new_plant(const Byte *object, const ReplantIntent *plot) {
@@ -123,19 +129,22 @@ static bool matches_new_plant(const Byte *object, const ReplantIntent *plot) {
            y >= (float)plot->y && y < (float)plot->y + 1.0f;
 }
 
-static void plant_seed(Byte *world, int32_t x, int32_t y) {
+static Byte *plant_seed(Byte *world, int32_t x, int32_t y, uint64_t harvested) {
     ReplantIntent plot;
-    if (!replant_pending_peek(world, x, y, &plot)) return;
+    if (!read_seed_plan(world, x, y, &plot) ||
+        (harvested != UINT64_MAX && plot.old_plant_handle != harvested)) return NULL;
     SprinklerSeedSite site;
-    if (!replant_pending_seed_site(world, &plot, &site, UINT64_MAX)) return;
+    if (!replant_pending_seed_site(world, &plot, &site, UINT64_MAX)) return NULL;
+    if (plot.old_plant_handle == UINT64_MAX && site.planting_job < 0) return NULL;
     SeedStock source;
-    if (!find_seed(world, &plot, &source)) return;
+    /* Keep the farmer's selected stack available to its other jobs and in-flight delivery. */
+    if (!find_seed(world, &plot, site.assigned_material, &source)) return NULL;
 
     const float orientation[2] = {0.0f, 1.0f};
     uint64_t created = UINT64_MAX;
     NativePlaceSeedPlant(world + 0xe4, &created, site.x, site.y, orientation, plot.species, false);
     Byte *plant = NativeResolveSeedObject(world, &created);
-    if (!plant) return;
+    if (!plant) return NULL;
 
     SprinklerSeedSite current_site;
     ReplantIntent current_plot;
@@ -143,10 +152,11 @@ static void plant_seed(Byte *world, int32_t x, int32_t y) {
     const MarkInstalled *vtable = READ(const MarkInstalled *, plant, 0);
     /* Native creation may already have registered this handle as an installed resident. */
     if (!matches_new_plant(plant, &plot) || !vtable || !vtable[0xb0 / 8] || !stack ||
-        !replant_pending_peek(world, x, y, &current_plot) || !same_plot(&plot, &current_plot) ||
-        !replant_pending_seed_site(world, &plot, &current_site, created) || current_site.planting_job != site.planting_job) {
+        !read_seed_plan(world, x, y, &current_plot) || !same_plot(&plot, &current_plot) ||
+        !replant_pending_seed_site(world, &plot, &current_site, created) || current_site.planting_job != site.planting_job ||
+        current_site.assigned_material != site.assigned_material) {
         NativeRemoveSeedObject(world, &created);
-        return;
+        return NULL;
     }
 
     vtable[0xb0 / 8](plant);
@@ -154,21 +164,26 @@ static void plant_seed(Byte *world, int32_t x, int32_t y) {
     plant = NativeResolveSeedObject(world, &created);
     if (!matches_new_plant(plant, &plot) || !plant[0x1e8]) {
         if (plant) NativeRemoveSeedObject(world, &created);
-        return;
+        return NULL;
     }
     NativeChangeSeedStack(stack, -1);
     if (site.planting_job >= 0) NativeCancelSeedJob(world + 0xe8, site.planting_job);
     /* The original ledger confirms this installed plant before retiring its intent. */
+    return plant;
+}
+
+Byte *SeedHarvestedPlot(Byte *world, int32_t x, int32_t y, uint64_t harvested) {
+    return plant_seed(world, x, y, harvested);
 }
 
 void SeedSprinklerArea(Byte *sprinkler) {
     Byte *world = Game ? READ(Byte *, Game, 0x198) : NULL;
-    if (!world || !world[0x46a8] || !replant_pending_export(world, NULL, 0)) return;
+    if (!world) return;
     StockVector area = {0};
     NativeWateringArea(sprinkler, &area);
     const WetTile *tiles = area.items;
     if (tiles && area.count > 0 && area.count <= area.capacity) {
-        for (int32_t i = 0; i < area.count; ++i) plant_seed(world, tiles[i].x, tiles[i].y);
+        for (int32_t i = 0; i < area.count; ++i) plant_seed(world, tiles[i].x, tiles[i].y, UINT64_MAX);
     }
     if (area.items) NativeFreeSeedVector(area.items);
 }

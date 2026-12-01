@@ -5,6 +5,7 @@
 enum {
     Compost = 0x174, Premium = 0x1aa, Shed = 0x179,
     CompostMode = 1, PremiumMode = 2, Garden = 0x2d, Orchard = 0x2e, Farm = 0x2f, FlowerGarden = 0x31,
+    Storage = 0x0b, Deliveries = 0x0c, InstallObjectJob = 2, StoreInObjectJob = 5,
     MaxOrders = 256, MaxBuyAmount = 2000, ManualAmount = 100, MaxSeedBuyAmount = 100,
     FirstCrop = 0x175, FirstFlower = 0x19e, LastFlower = 0x1a2, ShedSlotLimit = 34,
     EncodedOrderLength = 57, EncodedCadenceLength = 21,
@@ -41,6 +42,12 @@ typedef struct {
     int32_t count;
 } ObjectList;
 
+typedef struct {
+    const Byte **items;
+    int32_t capacity;
+    int32_t count;
+} MaterialJobs;
+
 typedef union { double minutes; uint64_t bits; } ScheduleTime;
 
 typedef struct {
@@ -62,7 +69,11 @@ extern Byte *ResolveObject(Byte *world, const uint64_t *handle);
 extern Byte *FindRoomAtTile(Byte *world, int32_t x, int32_t y);
 extern void CollectRoomObjects(Byte *world, const uint64_t *room, ObjectList *out, int32_t kind);
 extern void FreeObjectList(void *items);
+extern const MaterialJobs *IndexFarmMaterialJobs(const Byte *index, uint32_t cargoUid);
+extern const Byte *FindShedSlotJob(const Byte *queue, const uint64_t *shed, int32_t type, int32_t slot);
+extern _Bool PutShedStack(Byte *shed, const uint64_t *cargo, int32_t slot);
 extern uint64_t ReadPendingSeedKinds(const void *world, uint64_t room);
+extern uint64_t ReadQueuedSeedKinds(const void *world, uint64_t room);
 extern void StoreInShedJob(Byte *queue, int32_t x, int32_t y, const uint64_t *shed,
                            int32_t slot, const uint64_t *cargo, uint8_t flag);
 extern Byte *InsertSaveProperty(void *root, const NativeString *name);
@@ -136,6 +147,41 @@ static int EnsureOrderStorage(OrderState *state) {
     return state->orders != NULL;
 }
 
+static const Byte *BoundStoreJob(const Byte *world, const Order *order, int *usedForInstallation) {
+    const MaterialJobs *jobs = IndexFarmMaterialJobs(world + 0x1d8, (uint32_t)order->cargo);
+    if (!jobs || !jobs->items) return NULL;
+    for (int32_t i = 0; i < jobs->count && i < jobs->capacity; ++i) {
+        const Byte *job = jobs->items[i];
+        if (!job || FIELD(const uint64_t, job, 0xc0) != order->cargo) continue;
+        const uint32_t type = FIELD(const uint32_t, job, 0x20);
+        if (type == StoreInObjectJob && FIELD(const uint64_t, job, 0x70) == order->shed) return job;
+        if (type == InstallObjectJob && usedForInstallation) *usedForInstallation = 1;
+    }
+    return NULL;
+}
+
+static int ShipmentSettled(Byte *world, Order *order, const Byte *cargo) {
+    if (!cargo || Kind(cargo) != 2 || FIELD(const uint32_t, cargo, 0x238) != order->kind) return 1;
+    const int32_t units = FIELD(const int32_t, cargo, 0x23c);
+    if (units <= 0) return 1;
+    const uint64_t carrier = FIELD(const uint64_t, cargo, 0x98);
+    if (carrier == order->shed) return 1;
+    if (ValidHandle(carrier)) {
+        const Byte *owner = ResolveObject(world, &carrier);
+        if (owner && Kind(owner) == Shed) return 1;
+    } else {
+        const Byte *room = FindRoomAtTile(world, Tile(cargo, 0x48), Tile(cargo, 0x4c));
+        const uint32_t roomKind = room ? FIELD(const uint32_t, room, 0x38) : 0;
+        if (roomKind != Storage && roomKind != Deliveries) {
+            int usedForInstallation = 0;
+            if (!BoundStoreJob(world, order, &usedForInstallation) &&
+                (usedForInstallation || (uint32_t)units < order->units)) return 1;
+        }
+    }
+    if ((uint32_t)units < order->units) order->units = (uint32_t)units;
+    return 0;
+}
+
 static void PruneArrivedOrders(OrderState *state) {
     uint32_t retained = 0;
     const int32_t *pending = FIELD(const int32_t *, state->world, 0x600);
@@ -143,7 +189,7 @@ static void PruneArrivedOrders(OrderState *state) {
         Order *order = &state->orders[i];
         if (ValidHandle(order->cargo)) {
             Byte *cargo = ResolveObject(state->world, &order->cargo);
-            if (!cargo || FIELD(uint64_t, cargo, 0x98) == order->shed) continue;
+            if (ShipmentSettled(state->world, order, cargo)) continue;
         } else if (pending && OrderLimit(order->kind) && pending[order->kind] == 0) {
             /* A saved destination without a crate or a native pending shipment cannot arrive. */
             continue;
@@ -334,7 +380,28 @@ static const Order *FindCargoOrder(const Byte *cargo) {
     return NULL;
 }
 
-int HasBoundFertilizer(const Byte *cargo) { return FindCargoOrder(cargo) != NULL; }
+static int IdleSeedWorkUsesCargo(const Byte *world, const Order *order) {
+    const MaterialJobs *jobs = IndexFarmMaterialJobs(world + 0x1d8, (uint32_t)order->cargo);
+    if (!jobs || !jobs->items || jobs->count > jobs->capacity) return 0;
+    int hasPlanting = 0;
+    for (int32_t i = 0; i < jobs->count; ++i) {
+        const Byte *job = jobs->items[i];
+        if (!job || FIELD(const uint64_t, job, 0xc0) != order->cargo) continue;
+        if (FIELD(const uint32_t, job, 0x20) != InstallObjectJob ||
+            FIELD(const uint32_t, job, 0x4c) != order->kind || job[0x58] || FIELD(const uint32_t, job, 0x5c) ||
+            FIELD(const uint64_t, job, 0x70) != NoHandle || FIELD(const uint64_t, job, 0x78) != NoHandle ||
+            FIELD(const uint64_t, job, 0x80) != NoHandle || FIELD(const uint64_t, job, 0xb8) != NoHandle) return 0;
+        hasPlanting = 1;
+    }
+    return hasPlanting;
+}
+
+int HasBoundFertilizer(const Byte *cargo) {
+    const Order *order = FindCargoOrder(cargo);
+    if (!order) return 0;
+    /* Native planting can stage this seed without changing the paid destination. */
+    return !SeedRoom(order->kind) || !IdleSeedWorkUsesCargo(CurrentWorld(), order);
+}
 
 int BoundFarmDeliveryMatches(const Byte *cargo, const uint64_t *shed) {
     const Order *order = FindCargoOrder(cargo);
@@ -399,7 +466,7 @@ static uint32_t ReceivableUnits(Byte *shed, uint32_t kind, uint32_t limit) {
 
 static uint64_t PlantedSeedKinds(Byte *world, const Byte *room) {
     const uint64_t *roomHandle = (const uint64_t *)(room + 0x30);
-    uint64_t kinds = ReadPendingSeedKinds(world, *roomHandle);
+    uint64_t kinds = 0;
     ObjectList objects = {0};
     CollectRoomObjects(world, roomHandle, &objects, -1);
     const uint32_t roomKind = FIELD(const uint32_t, room, 0x38);
@@ -412,6 +479,78 @@ static uint64_t PlantedSeedKinds(Byte *world, const Byte *room) {
     }
     if (objects.items) FreeObjectList(objects.items);
     return kinds;
+}
+
+static uint64_t StockedSeedKinds(Byte *world, const Byte *shed, uint32_t slots) {
+    uint64_t kinds = 0;
+    for (uint32_t slot = 0; slot < slots; ++slot) {
+        const Byte *stock = ResolveObject(world, (const uint64_t *)(shed + 0xd8 + slot * 8));
+        if (!stock || stock[0x6c] || stock[0x70] || Kind(stock) != 2 ||
+            FIELD(const uint64_t, stock, 0x98) != Handle(shed) ||
+            FIELD(const int32_t, stock, 0x23c) <= 0) continue;
+        const uint32_t kind = FIELD(const uint32_t, stock, 0x238);
+        if (SeedRoom(kind)) kinds |= UINT64_C(1) << (kind - FirstCrop);
+    }
+    return kinds;
+}
+
+static uint64_t UnstockedQueuedSeeds(Byte *world, const Byte *room, const Byte *shed, uint32_t slots) {
+    const uint64_t *roomHandle = (const uint64_t *)(room + 0x30);
+    uint64_t missing = ReadQueuedSeedKinds(world, *roomHandle);
+    if (!missing) return 0;
+    const int32_t *nativePending = FIELD(const int32_t *, world, 0x600);
+    if (!nativePending) return 0;
+    missing &= ~StockedSeedKinds(world, shed, slots);
+    for (uint64_t active = missing; active; active &= active - 1) {
+        const uint32_t bit = (uint32_t)__builtin_ctzll(active);
+        const uint32_t kind = FirstCrop + bit;
+        if (!SeedRoom(kind) || nativePending[kind] > 0) missing &= ~(UINT64_C(1) << bit);
+    }
+    if (!missing) return 0;
+
+    ObjectList nearby = {0};
+    CollectRoomObjects(world, roomHandle, &nearby, Shed);
+    for (int32_t i = 0; missing && nearby.items && i < nearby.count && i < nearby.capacity; ++i) {
+        const Byte *other = ResolveObject(world, &nearby.items[i]);
+        if (other != shed && InstalledShed(other) && FarmRoomAt(world, other) == room)
+            missing &= ~StockedSeedKinds(world, other, slots);
+    }
+    if (nearby.items) FreeObjectList(nearby.items);
+    return missing;
+}
+
+static Byte *IdleShedFertilizer(Byte *world, const Byte *shed, uint32_t slot) {
+    const uint64_t *shedHandle = (const uint64_t *)(shed + 0x38);
+    const uint64_t *handle = (const uint64_t *)(shed + 0xd8 + slot * 8);
+    Byte *stack = ResolveObject(world, handle);
+    if (!stack || stack[0x6c] || stack[0x70] || Kind(stack) != 2 ||
+        FIELD(const uint64_t, stack, 0x98) != *shedHandle ||
+        !FertilizerKind(FIELD(const uint32_t, stack, 0x238))) return NULL;
+    const int32_t units = FIELD(const int32_t, stack, 0x23c);
+    if (units <= 0 || units > MaxBuyAmount || FindShedSlotJob(world + 0xe8, shedHandle, StoreInObjectJob, (int32_t)slot))
+        return NULL;
+    const MaterialJobs *source = IndexFarmMaterialJobs(world + 0x1d8, (uint32_t)*handle);
+    const MaterialJobs *target = IndexFarmMaterialJobs(world + 0x220, (uint32_t)*handle);
+    return (source && source->count) || (target && target->count) ? NULL : stack;
+}
+
+static void ConsolidateShedFertilizer(Byte *world, Byte *shed, uint32_t slots, uint32_t needed) {
+    for (uint32_t target = 0; target < slots; ++target) {
+        Byte *stock = IdleShedFertilizer(world, shed, target);
+        if (!stock) continue;
+        for (uint32_t source = target + 1; source < slots; ++source) {
+            Byte *donor = IdleShedFertilizer(world, shed, source);
+            if (!donor || donor == stock || FIELD(uint32_t, stock, 0x238) != FIELD(uint32_t, donor, 0x238) ||
+                FIELD(uint32_t, stock, 0x44) != FIELD(uint32_t, donor, 0x44) ||
+                FIELD(int32_t, stock, 0x23c) + FIELD(int32_t, donor, 0x23c) > MaxBuyAmount) continue;
+            uint64_t *sourceSlot = (uint64_t *)(shed + 0xd8 + source * 8);
+            const uint64_t handle = *sourceSlot;
+            /* The stock intake otherwise counts the incoming crate twice against the shed total. */
+            *sourceSlot = NoHandle;
+            if (!PutShedStack(shed, &handle, (int32_t)target)) *sourceSlot = handle;
+            else if (--needed == 0) return;
+        }
+    }
 }
 
 static uint32_t ReceivableReserved(Byte *shed, uint32_t slots, uint64_t reservations,
@@ -432,26 +571,29 @@ static uint32_t ReceivableReserved(Byte *shed, uint32_t slots, uint64_t reservat
     return best;
 }
 
-static int ReserveOutstanding(OrderState *state, Byte *shed, uint32_t slots,
-                              uint64_t *reservations, uint64_t *unsettledKinds) {
+static void ReserveOutstanding(OrderState *state, Byte *shed, uint32_t slots,
+                               uint64_t *reservations, uint64_t *unsettledKinds) {
     const uint64_t shedHandle = Handle(shed);
+    int needsEmptySpace = 0;
     for (uint32_t i = 0; i < state->count; ++i) {
         const Order *order = &state->orders[i];
         if (order->shed != shedHandle) continue;
-        uint32_t slot;
-        if (ReceivableReserved(shed, slots, *reservations, order->kind, order->units, &slot) != order->units) return 0;
-        *reservations |= UINT64_C(1) << slot;
         if (SeedRoom(order->kind)) *unsettledKinds |= UINT64_C(1) << (order->kind - FirstCrop);
+        if (ValidHandle(order->cargo) && BoundStoreJob(state->world, order, NULL)) continue;
+        uint32_t slot;
+        if (ReceivableReserved(shed, slots, *reservations, order->kind, order->units, &slot) == order->units)
+            *reservations |= UINT64_C(1) << slot;
+        else needsEmptySpace = 1;
     }
-    return 1;
+    if (!needsEmptySpace) return;
+    for (uint32_t slot = 0; slot < slots; ++slot) {
+        const uint64_t occupant = FIELD(const uint64_t, shed, 0xd8 + slot * 8);
+        if (!ValidHandle(occupant) || !ResolveObject(state->world, &occupant)) *reservations |= UINT64_C(1) << slot;
+    }
 }
 
-static void BuySeedsForShed(OrderState *state, Byte *shed, const Byte *room, uint32_t slots) {
-    uint64_t reservations = 0;
-    uint64_t unsettledKinds = 0;
-    if (!ReserveOutstanding(state, shed, slots, &reservations, &unsettledKinds)) return;
-    const uint64_t kinds = PlantedSeedKinds(state->world, room) & ~unsettledKinds;
-    const uint32_t roomKind = FIELD(const uint32_t, room, 0x38);
+static void PurchaseSeedKinds(OrderState *state, Byte *shed, uint32_t slots, uint32_t roomKind,
+                              uint64_t kinds, uint64_t *reservations) {
     for (uint64_t active = kinds; active; active &= active - 1) {
         const uint32_t kind = FirstCrop + (uint32_t)__builtin_ctzll(active);
         if (SeedRoom(kind) != roomKind) continue;
@@ -459,9 +601,32 @@ static void BuySeedsForShed(OrderState *state, Byte *shed, const Byte *room, uin
         const uint32_t wanted = state->seedBuyAmount < crate ? state->seedBuyAmount : crate;
         const uint32_t limit = AffordableUnits(state->world, kind, wanted);
         uint32_t slot;
-        const uint32_t units = ReceivableReserved(shed, slots, reservations, kind, limit, &slot);
-        if (units && BuyFertilizer(state->world, kind, shed, units) > 0) reservations |= UINT64_C(1) << slot;
+        const uint32_t units = ReceivableReserved(shed, slots, *reservations, kind, limit, &slot);
+        if (units && BuyFertilizer(state->world, kind, shed, units) > 0) *reservations |= UINT64_C(1) << slot;
     }
+}
+
+static void BuySeedsForShed(OrderState *state, Byte *shed, const Byte *room, uint32_t slots) {
+    const uint32_t roomKind = FIELD(const uint32_t, room, 0x38);
+    const uint64_t pending = ReadPendingSeedKinds(state->world, FIELD(const uint64_t, room, 0x30)) |
+                             UnstockedQueuedSeeds(state->world, room, shed, slots);
+    const uint64_t missing = pending ? pending & ~StockedSeedKinds(state->world, shed, slots) : 0;
+    if (missing && ShedAdmissionInstruction == 0xe9) {
+        uint32_t needed = 0;
+        for (uint64_t active = missing; active; active &= active - 1) {
+            const uint32_t kind = FirstCrop + (uint32_t)__builtin_ctzll(active);
+            if (SeedRoom(kind) == roomKind && FindShedSlot(shed, kind, 0, 1) < 0) ++needed;
+        }
+        if (needed) ConsolidateShedFertilizer(state->world, shed, slots, needed);
+    }
+
+    uint64_t reservations = 0;
+    uint64_t unsettledKinds = 0;
+    ReserveOutstanding(state, shed, slots, &reservations, &unsettledKinds);
+    PurchaseSeedKinds(state, shed, slots, roomKind, missing & ~unsettledKinds, &reservations);
+    PurchaseSeedKinds(state, shed, slots, roomKind, pending & ~(missing | unsettledKinds), &reservations);
+    const uint64_t existing = PlantedSeedKinds(state->world, room) & ~(pending | unsettledKinds);
+    PurchaseSeedKinds(state, shed, slots, roomKind, existing, &reservations);
 }
 
 static void BuyFertilizerForShed(OrderState *state, Byte *shed, uint32_t kind, uint32_t slots) {
@@ -480,7 +645,7 @@ static void BuyFertilizerForShed(OrderState *state, Byte *shed, uint32_t kind, u
         uint64_t reservations = 0;
         uint64_t unsettledKinds = 0;
         uint32_t slot;
-        if (!ReserveOutstanding(state, shed, slots, &reservations, &unsettledKinds)) return;
+        ReserveOutstanding(state, shed, slots, &reservations, &unsettledKinds);
         if (ShedAdmissionInstruction != 0xe9 && limit > CrateLimit(kind)) limit = CrateLimit(kind);
         units = ReceivableReserved(shed, slots, reservations, kind, limit, &slot);
     } else {

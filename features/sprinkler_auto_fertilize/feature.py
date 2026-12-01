@@ -26,6 +26,7 @@ SYMBOLS = {
     "ChangeCrateCount": 0x729B10,
     "CancelJob": 0x799520,
     "FreeVector": 0x8252F0,
+    "FarmPriorityWaterOpcode": 0x5917D8,
 }
 
 
@@ -51,7 +52,8 @@ def apply(image, *, stock_lookup=None, prefer_premium=False, policy_kind=False):
     payload = json.loads(Path(__file__).with_name(filename).read_text(encoding="utf-8"))
     symbols = SYMBOLS | {"FindShedStock": stock_lookup}
     procedures = payload["procedures"]
-    routine_stacks = {"FertilizeSpray": 0x68, "FertilizeTile": 0xB8, "FindWateredCrop": 0x68}
+    routine_stacks = {"FertilizeSpray": 0x68, "FertilizeTile": 0xB8, "FindWateredCrop": 0x68,
+                     "FindEquivalentFertilizerPlan": 0x48}
 
     def link(origin):
         code = bytearray.fromhex(payload["code"])
@@ -70,8 +72,12 @@ def apply(image, *, stock_lookup=None, prefer_premium=False, policy_kind=False):
         elif name in routine_stacks:
             image.add_runtime_function(base + start, base + end, unwind=_allocation_unwind(routine_stacks[name]))
     image.patch(SITE, STOCK, near_jump(SITE, base + procedures["StartWatering"]).ljust(len(STOCK), b"\x90"))
-    return {
+    linked = {
         "FindShedStock": stock_lookup,
         "FertilizeTile": base + procedures["FertilizeTile"],
         "FindLocalFertilizerPlan": base + procedures["FindLocalFertilizerPlan"],
     }
+    if policy_kind:
+        linked.update(FindEquivalentFertilizerPlan=base + procedures["FindEquivalentFertilizerPlan"],
+                      FindWateredCrop=base + procedures["FindWateredCrop"])
+    return linked
