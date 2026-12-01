@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text;
 
 namespace PrisonQoL
 {
@@ -16,6 +18,9 @@ namespace PrisonQoL
         public bool HasTyrStaffMorale { get; private set; }
         public HashSet<string> Enabled { get; private set; }
         public int MapObjectPickerKey { get; private set; }
+        public bool? ConstructionMarkerBufferPreference { get; internal set; }
+        internal PlantOptions PlantPreference { get; set; }
+        internal bool? SprinklerAutoFertilizePreference { get; set; }
 
         internal InstallStatus(string gamePath, string baseName, string backupPath,
             bool hasBackup, IEnumerable<string> enabled, bool hasTyrStaffMorale, bool requiresUpgrade = false,
@@ -37,21 +42,38 @@ namespace PrisonQoL
         private const string GameFile = "Prison Architect64.exe";
         private const string BackupDirectory = "Prison QoL Backup";
         private const string BackupPrefix = "Prison Architect64.";
+        private const string ConstructionMarkerPreferenceFile = "construction-marker-buffer-cleanup.txt";
+        private const string PlantPreferenceFile = "plant-options.txt";
+        private const string SprinklerPreferenceFile = "sprinkler-auto-fertilize.txt";
         private static readonly StringComparer DigestComparer = StringComparer.OrdinalIgnoreCase;
         private readonly PatchCatalog catalog;
+        private readonly bool hasConstructionMarkerBufferCleanup;
+        private readonly bool hasPlantOptions;
+        private readonly bool hasSprinklerAutoFertilize;
 
         internal PatchInstaller(PatchCatalog catalog)
         {
             if (catalog == null)
                 throw new ArgumentNullException("catalog");
             this.catalog = catalog;
+            hasConstructionMarkerBufferCleanup = catalog.FeatureIds.Contains(PatchCatalog.ConstructionMarkerBufferCleanup);
+            hasPlantOptions = catalog.FeatureIds.Contains(PlantOptions.SearchProtection);
+            hasSprinklerAutoFertilize = catalog.FeatureIds.Contains(PlantOptions.SprinklerAutoFertilize);
         }
 
         internal IEnumerable<string> FeatureIds { get { return catalog.FeatureIds; } }
 
         public InstallStatus Inspect(string gameDirectory)
         {
-            return Resolve(gameDirectory).Status;
+            var status = Resolve(gameDirectory).Status;
+            var backupFolder = Path.GetDirectoryName(status.BackupPath);
+            if (hasConstructionMarkerBufferCleanup)
+                status.ConstructionMarkerBufferPreference = ReadTogglePreference(backupFolder, ConstructionMarkerPreferenceFile);
+            if (hasPlantOptions)
+                status.PlantPreference = ReadPlantPreference(backupFolder);
+            if (hasSprinklerAutoFertilize)
+                status.SprinklerAutoFertilizePreference = ReadTogglePreference(backupFolder, SprinklerPreferenceFile);
+            return status;
         }
 
         public void Apply(string gameDirectory, IEnumerable<string> selected)
@@ -60,6 +82,12 @@ namespace PrisonQoL
         }
 
         internal void ApplyWithPickerKey(string gameDirectory, IEnumerable<string> selected, int? mapObjectPickerKey)
+        {
+            ApplyWithOptions(gameDirectory, selected, mapObjectPickerKey, null);
+        }
+
+        internal void ApplyWithOptions(string gameDirectory, IEnumerable<string> selected, int? mapObjectPickerKey,
+            PlantOptions plantOptions)
         {
             if (selected == null)
                 throw new ArgumentNullException("selected");
@@ -73,11 +101,24 @@ namespace PrisonQoL
                 throw new InvalidOperationException(PatchCatalog.StaffMoraleConflict);
             int pickerKey = requested.Contains(PatchCatalog.MapObjectPicker)
                 ? mapObjectPickerKey ?? initial.Status.MapObjectPickerKey : PatchCatalog.DefaultMapObjectPickerKey;
-            if (!initial.Status.RequiresUpgrade && initial.Status.Enabled.SetEquals(requested) &&
-                initial.Status.MapObjectPickerKey == pickerKey)
+            var backupFolder = Path.GetDirectoryName(initial.Status.BackupPath);
+            bool cleanupConstructionMarkers = requested.Contains(PatchCatalog.ConstructionMarkerBufferCleanup);
+            bool fertilizeWithSprinklers = requested.Contains(PlantOptions.SprinklerAutoFertilize);
+            if (hasPlantOptions)
+            {
+                plantOptions = plantOptions ?? PlantOptions.FromSelection(requested, ReadPlantPreference(backupFolder));
+                if (!plantOptions.MatchesSelection(requested))
+                    throw new ArgumentException("植物保护设置与所选补丁不一致。");
+            }
+            bool selectionUnchanged = !initial.Status.RequiresUpgrade && initial.Status.Enabled.SetEquals(requested) &&
+                initial.Status.MapObjectPickerKey == pickerKey;
+            if (selectionUnchanged && (!hasConstructionMarkerBufferCleanup ||
+                ReadTogglePreference(backupFolder, ConstructionMarkerPreferenceFile) == cleanupConstructionMarkers) &&
+                (!hasSprinklerAutoFertilize ||
+                 ReadTogglePreference(backupFolder, SprinklerPreferenceFile) == fertilizeWithSprinklers) &&
+                (!hasPlantOptions || plantOptions.SameAs(ReadPlantPreference(backupFolder))))
                 return;
 
-            var backupFolder = Path.GetDirectoryName(initial.Status.BackupPath);
             Directory.CreateDirectory(backupFolder);
             var lockPath = Path.Combine(backupFolder, "apply.lock");
             using (new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
@@ -86,11 +127,67 @@ namespace PrisonQoL
                 if (!DigestComparer.Equals(initial.InstalledHash, current.InstalledHash))
                     throw new IOException("游戏程序刚刚发生变化，请重新读取安装状态。");
 
-                var replacement = catalog.CreateImageWithPickerKey(current.Build, current.BaseImage, requested, pickerKey);
-                var replacementHash = PatchCatalog.Hash(replacement);
-                EnsureBackup(current.Status.BackupPath, current.BaseImage);
-                if (!DigestComparer.Equals(current.InstalledHash, replacementHash))
-                    ReplaceGameFile(current, replacement, replacementHash);
+                if (!selectionUnchanged)
+                {
+                    var replacement = catalog.CreateImageWithPickerKey(current.Build, current.BaseImage, requested, pickerKey);
+                    var replacementHash = PatchCatalog.Hash(replacement);
+                    EnsureBackup(current.Status.BackupPath, current.BaseImage);
+                    if (!DigestComparer.Equals(current.InstalledHash, replacementHash))
+                        ReplaceGameFile(current, replacement, replacementHash);
+                }
+                if (hasConstructionMarkerBufferCleanup &&
+                    ReadTogglePreference(backupFolder, ConstructionMarkerPreferenceFile) != cleanupConstructionMarkers)
+                    WritePreference(backupFolder, ConstructionMarkerPreferenceFile, cleanupConstructionMarkers ? "on" : "off");
+                if (hasPlantOptions && !plantOptions.SameAs(ReadPlantPreference(backupFolder)))
+                    WritePreference(backupFolder, PlantPreferenceFile, plantOptions.PreferenceValue.ToString(CultureInfo.InvariantCulture));
+                if (hasSprinklerAutoFertilize &&
+                    ReadTogglePreference(backupFolder, SprinklerPreferenceFile) != fertilizeWithSprinklers)
+                    WritePreference(backupFolder, SprinklerPreferenceFile, fertilizeWithSprinklers ? "on" : "off");
+            }
+        }
+
+        private static bool? ReadTogglePreference(string backupFolder, string filename)
+        {
+            try
+            {
+                string value = File.ReadAllText(Path.Combine(backupFolder, filename)).Trim();
+                if (value == "on") return true;
+                if (value == "off") return false;
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            return null;
+        }
+
+        private static PlantOptions ReadPlantPreference(string backupFolder)
+        {
+            try
+            {
+                int value;
+                if (Int32.TryParse(File.ReadAllText(Path.Combine(backupFolder, PlantPreferenceFile)).Trim(),
+                    NumberStyles.None, CultureInfo.InvariantCulture, out value))
+                    return PlantOptions.ParsePreference(value);
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            return null;
+        }
+
+        private static void WritePreference(string backupFolder, string filename, string value)
+        {
+            string path = Path.Combine(backupFolder, filename);
+            string temp = NewTempPath(path, ".part");
+            try
+            {
+                WriteNewFile(temp, Encoding.ASCII.GetBytes(value));
+                if (File.Exists(path))
+                    File.Replace(temp, path, null);
+                else
+                    File.Move(temp, path);
+            }
+            finally
+            {
+                TryDelete(temp);
             }
         }
 

@@ -6,5 +6,6 @@ __pycache__/
 *.obj
 *.mod
 /patches.json
+/catalog/patches.json
 /build/
 /Prison QoL Backup/

@@ -1,0 +1,38 @@
+{
+  "code": "4c8b5c24404c8d15000000004d3bda74244c8d15000000004d3bda74184c8d15000000004d3bda740c4c8d15000000004d3bda754f4c8d15000000004c3916754348837e7000753c4885c974374885d2743248395638752c486346584885c07e234c8d144049c1e2024d3bc275164c634e5c4d85c9780d4c3bc873084f8d044949c1e002e900000000",
+  "procedures": {
+    "CopyLiveBatchPositions": 0
+  },
+  "relocations": [
+    [
+      8,
+      0,
+      "ReserveFirstGroupSecond"
+    ],
+    [
+      20,
+      0,
+      "ReserveFirstGroupFirst"
+    ],
+    [
+      32,
+      0,
+      "ReserveSecondGroupFirst"
+    ],
+    [
+      44,
+      0,
+      "ReserveSecondGroupSecond"
+    ],
+    [
+      56,
+      0,
+      "CpuBatchVtable"
+    ],
+    [
+      133,
+      0,
+      "NativeMemmove"
+    ]
+  ]
+}

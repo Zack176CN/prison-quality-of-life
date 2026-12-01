@@ -1,4 +1,4 @@
-# Prison Quality of Life 1.6.10
+# Prison Quality of Life 1.6.11
 
 [简体中文](README.md)
 
@@ -11,7 +11,7 @@ A Windows patch manager for Prison Architect. It supports **Steam x64 build 1063
 ### From GitHub
 
 1. Save your prison and close the game.
-2. Download and extract **Prison-QoL-1.6.10-Windows-x64.zip**, then open **Prison QoL.exe**. [GitHub release 1.6.10](https://github.com/Zack176CN/prison-quality-of-life/releases/tag/v1.6.10)
+2. Download and extract **Prison-QoL-1.6.11-Windows-x64.zip**, then open **Prison QoL.exe**. [GitHub release 1.6.11](https://github.com/Zack176CN/prison-quality-of-life/releases/tag/v1.6.11)
 3. Check the detected Steam path and game build. To select it yourself, right-click Prison Architect in the Steam Library and choose **Manage → Browse local files**. Point the manager to the folder containing `Prison Architect64.exe`.
 4. Select the options you want and click **Apply**. After the manager confirms the change, close it and launch through Steam.
 
@@ -30,6 +30,10 @@ Use the button in the top-right corner to switch between Simplified Chinese and 
 
 ## Features and controls
 
+- **Crop management.** In **Reports → Policy → Farming Policy**, set the automatic seed quantity per species per shed and the purchase frequency. Choose 2 to 24 in-game hours, with 2 hours as the default. Use the same policy page to set automatic fertilizer orders. When a crop sprinkler has water and matching shed stock, it can fertilize crops or sow a recorded plot. Powered harvesting and gathering equipment gets priority within its coverage, and staff can handle eligible work that remains. See the full guide for per-tile consumption, capacity and saved preferences.
+- **Prisoner gang categories.** Set access for one of the three gangs or **All Gangs** in Deployment. These categories also appear under Custom Sector, emergency commands, scheduled searches and the Program Scheduler. Cell assignment and automatic canteen allocation respect gang sectors.
+- **Staff overview.** Find the standby and total counts for other employees between the guard and prisoner counters. Hover to see busy, break needed, resting and standby counts for each role.
+- **Bulk cloning and save performance.** The construction marker fix releases temporary OpenGL buffers after drawing. Autosave writing and reform instructor lookup are separate performance options that start off.
 - **Map object picker.** Point at a placed object, wall, door or floor and press the middle mouse button. You can change the shortcut in the manager. The game opens the appropriate construction palette and tab, selects the item and scrolls it into view. It adjusts an existing search or filter only if that filter hides the selected item.
 - **Pinyin search.** Type full Pinyin or initials in the existing search fields for objects, rooms, walls, floors and Quick Builds. Use `guidian` or `gd` to find the Chinese Prayer Mat label, or `xing xing shi` or `xxs` for the Execution room label. The original name search is still available.
 - **Right-click to deselect a build item.** Right-click the map while a supported build preview is selected. The game first handles any stock job cancellation for that click, then clears the build preview and highlight. The palette, tab and filters remain open. Right-button drags, moving objects, and connecting utilities keep their stock controls.
@@ -47,9 +51,9 @@ Use Windows x64, Python 3.10 or later, PowerShell, and .NET Framework 4.x with i
 ```powershell
 $stockExe = 'C:\PA-build-inputs\stock\Prison Architect64.exe'
 $tyrExe = 'C:\PA-build-inputs\tyr-1.5.0\Prison Architect64.exe'
-python .\build_patch_catalog.py --steam $stockExe --tyr $tyrExe --output .\patches.json
+python .\build_patch_catalog.py --steam $stockExe --tyr $tyrExe --output .\catalog\patches.json
 if ($LASTEXITCODE -ne 0) { throw 'Patch catalog generation failed' }
-& .\app\Build-App.ps1 -CatalogPath .\patches.json
+& .\app\Build-App.ps1 -CatalogPath .\catalog\patches.json
 ```
 
 The build places `Prison QoL.exe` in the repository root and embeds the generated catalog. The checkout includes the manager, native patch sources, build data, and migration data. Supply the game executables locally.

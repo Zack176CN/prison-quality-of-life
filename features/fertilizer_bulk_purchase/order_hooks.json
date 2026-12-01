@@ -1,0 +1,58 @@
+{
+  "code": "4883ec28418bcd488bd3458bc74d8bcce800000000448bf84489bb3c0200004883c428c34883ec28e800000000488bcb498bd6e8000000004883c428c34883ec28e800000000488bce498bd5e8000000004883c428c34883ec2848894c2420e800000000488b4c24204883c428e9000000004883ec28418bcd488bd7448bc64c8b4d67e8000000008bf089b73c0200004883c428c34883ec28e8000000004883c428c3",
+  "procedures": {
+    "SetTruckCrateQuantity": 0,
+    "SaveOrderProperties": 36,
+    "LoadOrderProperties": 61,
+    "UpdateOrdersAndSupply": 86,
+    "SetInstantCrateQuantity": 114,
+    "QueueFertilizerExactly": 149
+  },
+  "relocations": [
+    [
+      17,
+      0,
+      "CapAndTagFertilizer"
+    ],
+    [
+      41,
+      0,
+      "WriteNativeGrid"
+    ],
+    [
+      52,
+      0,
+      "SaveFertilizerOrders"
+    ],
+    [
+      66,
+      0,
+      "AssignNativeText"
+    ],
+    [
+      77,
+      0,
+      "LoadFertilizerOrders"
+    ],
+    [
+      96,
+      0,
+      "CheckAutomaticFertilizer"
+    ],
+    [
+      110,
+      0,
+      "UpdateNativeSupply"
+    ],
+    [
+      132,
+      0,
+      "CapAndTagFertilizer"
+    ],
+    [
+      154,
+      0,
+      "QueuePurchase"
+    ]
+  ]
+}

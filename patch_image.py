@@ -121,19 +121,33 @@ class PatchImage:
         self.unwind_entries.append((begin, end, unwind_rva))
 
     def add_zeroed_state(self, size: int, alignment: int = 8) -> int:
-        """Reserve process-local writable state in the zero-filled tail of .data."""
+        """Reserve process-local writable state after native initialized and zero-filled data."""
         if size < 1 or alignment < 1 or alignment & (alignment - 1):
             raise ValueError("Invalid state size or alignment")
-        index = next(index for index, item in enumerate(self.sections) if item[0] == b".data\0\0\0")
-        header = self.section_table + index * 40
-        _, _, rva, raw_size, _ = self.sections[index]
-        current_size = struct.unpack_from("<I", self.image, header + 8)[0]
-        state = align(rva + max(current_size, raw_size), alignment)
-        following = min(item[2] for item in self.sections if item[2] > rva)
-        if state + size > following:
-            raise ValueError("No room in the zero-filled writable page")
-        struct.pack_into("<I", self.image, header + 8, state + size - rva)
-        return state
+        for name in (b".data", b".tls"):
+            index, (_, _, rva, raw_size, _) = next(
+                (index, item) for index, item in enumerate(self.sections) if item[0].rstrip(b"\0") == name
+            )
+            header = self.section_table + index * 40
+            flags = struct.unpack_from("<I", self.source, header + 36)[0]
+            if flags & 0xA2000000 != 0x80000000:
+                continue  # State belongs in a writable, non-executable, non-discardable section.
+            current_size = struct.unpack_from("<I", self.image, header + 8)[0]
+            state = align(rva + max(current_size, raw_size), alignment)
+            following = min(item[2] for item in self.sections if item[2] > rva)
+            if state + size > following:
+                continue
+            if name == b".tls":
+                tls, length = struct.unpack_from("<II", self.source, self.optional + 112 + 9 * 8)
+                if length < 40:
+                    continue
+                base = struct.unpack_from("<Q", self.source, self.optional + 24)[0]
+                begin, end = struct.unpack("<QQ", self.read(tls, 16))
+                if not base + rva <= begin <= end <= base + rva + raw_size:
+                    continue  # Use only section padding beyond the loader's TLS template.
+            struct.pack_into("<I", self.image, header + 8, state + size - rva)
+            return state
+        raise ValueError("No room in the zero-filled writable sections")
 
     def finish(self) -> bytes:
         if not self.payload:

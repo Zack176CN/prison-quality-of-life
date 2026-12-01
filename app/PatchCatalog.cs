@@ -18,6 +18,11 @@ namespace PrisonQoL
         internal const string LongTruckFleet = "longTruckFleet";
         internal const string NativeRoadDispatch = "nativeRoadDispatch";
         internal const string MapObjectPicker = "mapObjectPicker";
+        internal const string ConstructionMarkerBufferCleanup = "constructionMarkerBufferCleanup";
+        internal const string AutosaveTextPadding = "autosaveTextPaddingOptimization";
+        internal const string ReformTeacherScan = "reformTeacherScanOptimization";
+        internal const string StaffOverview = "staffOverviewHud";
+        internal const string GangDeploymentCategories = "gangDeploymentCategories";
         internal const int DefaultMapObjectPickerKey = 4;
         internal static readonly int[] MapObjectPickerKeys = new[] { DefaultMapObjectPickerKey }
             .Concat("IJKLMNUVY".Select(key => (int)key)).ToArray();
@@ -41,7 +46,7 @@ namespace PrisonQoL
             if (stream == null) throw new InvalidDataException("应用内缺少补丁数据。");
             using (var reader = new StreamReader(stream, Encoding.UTF8))
             {
-                var serializer = new JavaScriptSerializer { MaxJsonLength = 16 * 1024 * 1024 };
+                var serializer = new JavaScriptSerializer { MaxJsonLength = 64 * 1024 * 1024 };
                 var data = serializer.Deserialize<CatalogRecord>(reader.ReadToEnd());
                 var knownBuilds = LoadBuilds(data);
                 var previousCatalogs = data.previousCatalogs ?? new CatalogRecord[0];
@@ -63,10 +68,41 @@ namespace PrisonQoL
                 data.featureOrder.Distinct(StringComparer.Ordinal).Count() != data.featureOrder.Length)
                 throw new InvalidDataException("补丁数据格式不受支持。");
             var optionalFeature = String.IsNullOrEmpty(data.optionalFeature) ? null : data.optionalFeature;
+            var expandedFeatures = data.expandedLayoutFeatures ?? new string[0];
+            var enhancements = data.nativeEnhancementFeatures ?? new string[0];
+            var enhancementTriggers = data.nativeEnhancementTriggers ?? new string[0];
+            bool sprinklerLayout = data.featureOrder.Contains(PlantOptions.SprinklerAutoFertilize);
+            bool fertilizerShedLayout = data.featureOrder.Contains(PlantOptions.FertilizerShedCapacity2000);
+            bool cropLogisticsLayout = data.featureOrder.Contains(PlantOptions.FertilizerBulkPurchase);
             if ((optionalFeature != null && !data.featureOrder.Contains(optionalFeature)) ||
-                data.builds.Any(record => record == null || (record.optionalLayout != null) != (optionalFeature != null)))
+                expandedFeatures.Distinct(StringComparer.Ordinal).Count() != expandedFeatures.Length ||
+                expandedFeatures.Any(id => id == optionalFeature || !data.featureOrder.Contains(id)) ||
+                enhancements.Distinct(StringComparer.Ordinal).Count() != enhancements.Length ||
+                enhancements.Any(id => id == optionalFeature || expandedFeatures.Contains(id) ||
+                    !data.featureOrder.Contains(id)) ||
+                enhancementTriggers.Distinct(StringComparer.Ordinal).Count() != enhancementTriggers.Length ||
+                enhancementTriggers.Any(id => !data.featureOrder.Contains(id)) ||
+                (enhancementTriggers.Length != 0 && enhancements.Length == 0) ||
+                (enhancements.Length != 0 && !cropLogisticsLayout) ||
+                (sprinklerLayout && (optionalFeature == PlantOptions.SprinklerAutoFertilize ||
+                    expandedFeatures.Contains(PlantOptions.SprinklerAutoFertilize))) ||
+                (fertilizerShedLayout && (optionalFeature == PlantOptions.FertilizerShedCapacity2000 ||
+                    expandedFeatures.Contains(PlantOptions.FertilizerShedCapacity2000))) ||
+                (cropLogisticsLayout && (!sprinklerLayout || optionalFeature == PlantOptions.FertilizerBulkPurchase ||
+                    expandedFeatures.Contains(PlantOptions.FertilizerBulkPurchase))) ||
+                data.builds.Any(record => record == null || (record.optionalLayout != null) != (optionalFeature != null) ||
+                    (record.expandedLayout != null) != (expandedFeatures.Length != 0) ||
+                    (record.sprinklerLayout != null) != sprinklerLayout ||
+                    (record.fertilizerShedLayout != null) != fertilizerShedLayout ||
+                    (record.cropLogisticsLayout != null) != cropLogisticsLayout ||
+                    (record.nativeEnhancementLayout != null) != (enhancements.Length != 0) ||
+                    ((record.previousNativeEnhancementLayout != null || record.previousNativeEnhancementLayouts != null) &&
+                        enhancements.Length == 0) ||
+                    (!cropLogisticsLayout && (record.previousCropLogisticsLayout != null ||
+                        record.previousCropLogisticsLayouts != null))))
                 throw new InvalidDataException("附加补丁布局与功能列表不一致。");
-            return data.builds.Select(record => new Build(record, data.featureOrder, optionalFeature)).ToArray();
+            return data.builds.Select(record => new Build(record, data.featureOrder, optionalFeature, expandedFeatures,
+                enhancements, enhancementTriggers)).ToArray();
         }
 
         public Build FindBase(byte[] source)
@@ -83,6 +119,36 @@ namespace PrisonQoL
 
         public HashSet<string> DetectFeatures(Build build, byte[] current)
         {
+            if (build.NativeEnhancementLayout != null)
+            {
+                var detected = DetectLayoutFeatures(build.NativeEnhancementLayout, current);
+                if (detected != null && build.UsesNativeEnhancements(detected))
+                    return detected;
+            }
+            if (build.CropLogisticsLayout != null)
+            {
+                var detected = DetectLayoutFeatures(build.CropLogisticsLayout, current);
+                if (detected != null && UsesCropLogistics(detected))
+                    return detected;
+            }
+            if (build.FertilizerShedLayout != null)
+            {
+                var detected = DetectLayoutFeatures(build.FertilizerShedLayout, current);
+                if (detected != null && detected.Contains(PlantOptions.FertilizerShedCapacity2000))
+                    return detected;
+            }
+            if (build.SprinklerLayout != null)
+            {
+                var detected = DetectLayoutFeatures(build.SprinklerLayout, current);
+                if (detected != null && detected.Contains(PlantOptions.SprinklerAutoFertilize))
+                    return detected;
+            }
+            if (build.ExpandedLayout != null)
+            {
+                var detected = DetectLayoutFeatures(build.ExpandedLayout, current);
+                if (detected != null && build.ExpandedLayoutFeatures.Any(detected.Contains))
+                    return detected;
+            }
             if (build.OptionalLayout != null)
             {
                 var detected = DetectLayoutFeatures(build.OptionalLayout, current);
@@ -99,7 +165,14 @@ namespace PrisonQoL
             string[] known;
             if (build.TryGetLegacyFeatures(checksum, out known))
                 return known;
-            foreach (var previous in previousBuilds[build.SourceHash])
+            var history = previousBuilds[build.SourceHash].AsEnumerable();
+            if (build.CropLogisticsLayout != null)
+                history = build.PreviousCropLogisticsLayouts
+                    .Concat(new[] { build.FertilizerShedLayout, build.SprinklerLayout, build.ExpandedLayout }
+                        .Where(old => old != null))
+                    .Concat(history);
+            history = build.PreviousNativeEnhancementLayouts.Concat(history);
+            foreach (var previous in history)
             {
                 var enabled = DetectFeatures(previous, current);
                 if (enabled == null)
@@ -114,27 +187,28 @@ namespace PrisonQoL
             return null;
         }
 
+        private static bool UsesCropLogistics(HashSet<string> features)
+        {
+            return features.Contains(PlantOptions.SprinklerAutoFertilize) || features.Contains(PlantOptions.FertilizerBulkPurchase) ||
+                features.Contains(PlantOptions.SprinklerSeedSowing);
+        }
+
         private static HashSet<string> DetectLayoutFeatures(Build build, byte[] current)
         {
             if (current.Length != build.SourceLength + build.OutputTailLength) return null;
             var enabled = new HashSet<string>(StringComparer.Ordinal);
             foreach (var feature in build.Features)
             {
-                if (IsTruckModeChoice(feature.Key))
+                if (IsTruckModeChoice(feature.Key) || PlantOptions.IsGathererMode(feature.Key))
                     continue;
                 if (feature.Value.All(edit => Matches(current, edit.Offset, edit.After)))
                     enabled.Add(feature.Key);
                 else if (!feature.Value.All(edit => Matches(current, edit.Offset, edit.Before)))
                     return null;
             }
-            var activeModes = build.TruckModes.Where(id =>
-                MatchesTruckMode(current, build, build.Features[id])).ToArray();
-            if (activeModes.Length > 1)
-                return null;
-            if (activeModes.Length == 1)
-                enabled.Add(activeModes[0]);
-            if ((activeModes.Length == 0 && !MatchesTruckMode(current, build, new Edit[0])) ||
-                TruckSelectionError(enabled) != null)
+            if (!DetectExclusiveChoice(build.TruckModes, build, current, enabled) ||
+                !DetectExclusiveChoice(build.GathererModes, build, current, enabled) ||
+                TruckSelectionError(enabled) != null || HasDetachedSearchCategories(enabled) || HasDetachedSeedSowing(enabled))
                 return null;
             if (enabled.Contains(MapObjectPicker) &&
                 !MapObjectPickerKeys.Contains(BitConverter.ToInt32(current, build.MapObjectPickerKeyOffset.Value)))
@@ -142,20 +216,30 @@ namespace PrisonQoL
             return enabled.Count == 0 ? null : enabled;
         }
 
+        private static bool DetectExclusiveChoice(string[] choices, Build build, byte[] image, HashSet<string> enabled)
+        {
+            if (choices.Length == 0)
+                return true;
+            var edits = choices.SelectMany(id => build.Features[id]).ToArray();
+            var active = choices.Where(id => MatchesChoice(image, edits, build.Features[id])).ToArray();
+            if (active.Length == 1)
+                enabled.Add(active[0]);
+            return active.Length == 1 || (active.Length == 0 && MatchesChoice(image, edits, new Edit[0]));
+        }
+
         internal static int ReadMapObjectPickerKey(Build build, byte[] image, HashSet<string> enabled)
         {
             if (!enabled.Contains(MapObjectPicker))
                 return DefaultMapObjectPickerKey;
-            if (build.OptionalLayout != null && enabled.Contains(build.OptionalFeature))
-                build = build.OptionalLayout;
+            build = build.LayoutFor(enabled);
             return BitConverter.ToInt32(image, build.MapObjectPickerKeyOffset.Value);
         }
 
-        private static bool MatchesTruckMode(byte[] image, Build build, Edit[] activeEdits)
+        private static bool MatchesChoice(byte[] image, Edit[] alternatives, Edit[] activeEdits)
         {
             // Alternatives can touch shared sites or have their own native hooks. Confirm that
             // each signed alternative's region contains only the selected mode's bytes.
-            foreach (var edit in build.TruckModes.SelectMany(id => build.Features[id]))
+            foreach (var edit in alternatives)
             {
                 if ((long)edit.Offset + edit.Before.Length > image.Length)
                     return false;
@@ -190,6 +274,16 @@ namespace PrisonQoL
             return null;
         }
 
+        private static bool HasDetachedSearchCategories(HashSet<string> enabled)
+        {
+            return !enabled.Contains(PlantOptions.SearchProtection) && enabled.Any(PlantOptions.IsSearchCategory);
+        }
+
+        private static bool HasDetachedSeedSowing(HashSet<string> enabled)
+        {
+            return enabled.Contains(PlantOptions.SprinklerSeedSowing) && !enabled.Contains(PlantOptions.AutoReplant);
+        }
+
         private static bool Matches(byte[] data, int offset, byte[] signature)
         {
             if ((long)offset + signature.Length > data.Length) return false;
@@ -208,11 +302,16 @@ namespace PrisonQoL
             if (build == null || source == null || source.Length != build.SourceLength || Hash(source) != build.SourceHash)
                 throw new InvalidDataException("源游戏文件已变化，应用已取消。");
             var enabled = new HashSet<string>(selected, StringComparer.Ordinal);
-            if (build.OptionalLayout != null && enabled.Contains(build.OptionalFeature))
-                build = build.OptionalLayout;
+            if (HasDetachedSearchCategories(enabled))
+                throw new InvalidOperationException("单独选择作物保护类别前，请先启用搜查保护。");
+            if (HasDetachedSeedSowing(enabled))
+                throw new InvalidOperationException("喷洒播种需要启用作物自动补种。");
+            build = build.LayoutFor(enabled);
             string truckSelectionError = TruckSelectionError(enabled);
             if (truckSelectionError != null)
                 throw new InvalidOperationException(truckSelectionError);
+            if (enabled.Count(PlantOptions.IsGathererMode) > 1)
+                throw new InvalidOperationException("自动收集器只能选择一种容量倍数。");
             if (build.HasTyrStaffMorale && enabled.Contains(StaffMoraleFeature))
                 throw new InvalidOperationException(StaffMoraleConflict);
             if (enabled.Any(id => !build.Features.ContainsKey(id)))
@@ -221,7 +320,8 @@ namespace PrisonQoL
                 throw new ArgumentOutOfRangeException("pickerKey", "请选择支持的地图物件取样快捷键。");
             if (enabled.Count == 0) return source;
 
-            var edits = build.CommonEdits.Concat(enabled.SelectMany(id => build.Features[id])).OrderBy(edit => edit.Offset);
+            var shared = UsesCropLogistics(enabled) ? build.CommonEdits.Concat(build.ConditionalCropEdits) : build.CommonEdits;
+            var edits = shared.Concat(enabled.SelectMany(id => build.Features[id])).OrderBy(edit => edit.Offset);
             var image = new byte[checked(source.Length + build.OutputTailLength)];
             Buffer.BlockCopy(source, 0, image, 0, source.Length);
             build.CopyTail(source, image);
@@ -236,8 +336,9 @@ namespace PrisonQoL
                 Buffer.BlockCopy(edit.After, 0, image, edit.Offset, edit.After.Length);
                 end = edit.Offset + edit.Before.Length;
             }
-            int maximum = build.Features.Count - Math.Max(0, build.TruckModes.Length - 1);
-            if (enabled.Count == maximum)
+            int maximum = build.Features.Count - Math.Max(0, build.TruckModes.Length - 1) -
+                Math.Max(0, build.GathererModes.Length - 1);
+            if (enabled.Count == maximum && (build.GathererModes.Length == 0 || enabled.Contains(build.GathererModes[0])))
             {
                 var expectedHash = enabled.Contains(LongTruckFleet) ? build.LongTruckFleetAllFeaturesHash
                     : enabled.Contains(TruckCapacity8) ? build.TruckCapacity8AllFeaturesHash
@@ -263,12 +364,23 @@ namespace PrisonQoL
             internal readonly string SourceHash;
             internal readonly string OptionalFeature;
             internal readonly Build OptionalLayout;
+            internal readonly string[] ExpandedLayoutFeatures;
+            internal readonly Build ExpandedLayout;
+            internal readonly Build SprinklerLayout;
+            internal readonly Build FertilizerShedLayout;
+            internal readonly Build CropLogisticsLayout;
+            internal readonly Build NativeEnhancementLayout;
+            internal readonly Build[] PreviousNativeEnhancementLayouts = new Build[0];
+            internal readonly string[] NativeEnhancementFeatures;
+            private readonly string[] nativeEnhancementTriggers;
+            internal readonly Build[] PreviousCropLogisticsLayouts = new Build[0];
             internal readonly string AllFeaturesHash;
             internal readonly string TruckCapacity8AllFeaturesHash;
             internal readonly string TruckCapacity16AllFeaturesHash;
             internal readonly string LongTruckFleetAllFeaturesHash;
             internal readonly bool HasTruckCapacityChoices;
             internal readonly string[] TruckModes;
+            internal readonly string[] GathererModes;
             internal readonly int SourceLength;
             internal readonly int? MapObjectPickerKeyOffset;
             private readonly byte[] tail;
@@ -278,22 +390,73 @@ namespace PrisonQoL
                 get { return checked(tail.Length + (appendFromSource == null ? 0 : appendFromSource.length)); }
             }
             internal readonly Edit[] CommonEdits;
+            internal readonly Edit[] ConditionalCropEdits;
             internal readonly Dictionary<string, Edit[]> Features;
 
-            internal Build(BuildRecord record, IEnumerable<string> expected, string optionalFeature = null)
+            internal Build(BuildRecord record, IEnumerable<string> expected, string optionalFeature = null,
+                string[] expandedFeatures = null, string[] enhancements = null, string[] enhancementTriggers = null)
             {
                 Name = record.name;
                 HasTyrStaffMorale = record.tyrStaffMoraleInstalled;
                 SourceHash = record.sourceSha256;
                 OptionalFeature = optionalFeature;
+                ExpandedLayoutFeatures = expandedFeatures ?? new string[0];
+                NativeEnhancementFeatures = enhancements ?? new string[0];
+                nativeEnhancementTriggers = enhancementTriggers ?? new string[0];
+                if (NativeEnhancementFeatures.Length != 0)
+                {
+                    NativeEnhancementLayout = LoadExtension(record, record.nativeEnhancementLayout, expected);
+                    var earlierLayouts = record.previousNativeEnhancementLayouts ?? new BuildRecord[0];
+                    if (record.previousNativeEnhancementLayout != null)
+                        earlierLayouts = earlierLayouts.Concat(new[] { record.previousNativeEnhancementLayout }).ToArray();
+                    PreviousNativeEnhancementLayouts = earlierLayouts.Select(old => LoadExtension(record, old,
+                        expected.Where(id => (!PlantOptions.IsGathererMode(id) && id != GangDeploymentCategories &&
+                            id != PlantOptions.FarmAutomationInterval && id != PlantOptions.SprinklerSeedSowing &&
+                            id != PlantOptions.FarmAutomationPriority) || old != null &&
+                            old.features != null && old.features.ContainsKey(id)))).ToArray();
+                    if (NativeEnhancementLayout.ConditionalCropEdits.Length == 0 ||
+                        NativeEnhancementFeatures.Any(id =>
+                            !NativeEnhancementLayout.Features[id].Any(edit => !edit.Before.SequenceEqual(edit.After))))
+                        throw new InvalidDataException("附加补丁缺少用于检测的游戏指令。");
+                    expected = expected.Except(NativeEnhancementFeatures, StringComparer.Ordinal);
+                }
+                if (record.cropLogisticsLayout != null)
+                {
+                    CropLogisticsLayout = LoadExtension(record, record.cropLogisticsLayout, expected);
+                    var earlierLayouts = record.previousCropLogisticsLayouts ?? new BuildRecord[0];
+                    if (record.previousCropLogisticsLayout != null)
+                        earlierLayouts = earlierLayouts.Concat(new[] { record.previousCropLogisticsLayout }).ToArray();
+                    PreviousCropLogisticsLayouts = earlierLayouts.Select(old => LoadExtension(record, old, expected)).ToArray();
+                    if (!CropLogisticsLayout.Features[PlantOptions.FertilizerBulkPurchase].Any(edit =>
+                        !edit.Before.SequenceEqual(edit.After)))
+                        throw new InvalidDataException("附加补丁缺少用于检测的游戏指令。");
+                    expected = expected.Where(id => id != PlantOptions.FertilizerBulkPurchase);
+                }
+                if (record.fertilizerShedLayout != null)
+                {
+                    FertilizerShedLayout = LoadExtension(record, record.fertilizerShedLayout, expected);
+                    if (!FertilizerShedLayout.Features[PlantOptions.FertilizerShedCapacity2000].Any(edit =>
+                        !edit.Before.SequenceEqual(edit.After)))
+                        throw new InvalidDataException("附加补丁缺少用于检测的游戏指令。");
+                    expected = expected.Where(id => id != PlantOptions.FertilizerShedCapacity2000);
+                }
+                if (record.sprinklerLayout != null)
+                {
+                    SprinklerLayout = LoadExtension(record, record.sprinklerLayout, expected);
+                    if (!SprinklerLayout.Features[PlantOptions.SprinklerAutoFertilize].Any(edit => !edit.Before.SequenceEqual(edit.After)))
+                        throw new InvalidDataException("附加补丁缺少用于检测的游戏指令。");
+                    expected = expected.Where(id => id != PlantOptions.SprinklerAutoFertilize);
+                }
+                if (ExpandedLayoutFeatures.Length != 0)
+                {
+                    ExpandedLayout = LoadExtension(record, record.expandedLayout, expected);
+                    if (ExpandedLayoutFeatures.Any(id => !ExpandedLayout.Features[id].Any(edit => !edit.Before.SequenceEqual(edit.After))))
+                        throw new InvalidDataException("附加补丁缺少用于检测的游戏指令。");
+                    expected = expected.Except(ExpandedLayoutFeatures, StringComparer.Ordinal);
+                }
                 if (optionalFeature != null)
                 {
-                    var extension = record.optionalLayout;
-                    if (extension == null || extension.optionalLayout != null || extension.sourceSha256 != SourceHash ||
-                        extension.sourceLength != record.sourceLength || extension.tyrStaffMoraleInstalled != HasTyrStaffMorale ||
-                        (extension.legacyOutputs != null && extension.legacyOutputs.Count > 0))
-                        throw new InvalidDataException("附加补丁布局与原始游戏版本不一致。");
-                    OptionalLayout = new Build(extension, expected);
+                    OptionalLayout = LoadExtension(record, record.optionalLayout, expected);
                     if (!OptionalLayout.Features[optionalFeature].Any(edit => !edit.Before.SequenceEqual(edit.After)))
                         throw new InvalidDataException("附加补丁缺少用于检测的游戏指令。");
                     expected = expected.Where(id => id != optionalFeature);
@@ -307,15 +470,20 @@ namespace PrisonQoL
                 tail = Convert.FromBase64String(record.append);
                 appendFromSource = record.appendFromSource;
                 CommonEdits = record.commonEdits.Select(entry => new Edit(entry)).ToArray();
+                ConditionalCropEdits = (record.conditionalCropEdits ?? new EditRecord[0]).Select(entry => new Edit(entry)).ToArray();
                 Features = record.features.ToDictionary(
                     pair => pair.Key, pair => pair.Value.Select(entry => new Edit(entry)).ToArray(), StringComparer.Ordinal);
                 HasTruckCapacityChoices = Features.ContainsKey(TruckCapacity12) && Features.ContainsKey(TruckCapacity16);
                 TruckModes = Features.Keys.Where(IsTruckModeChoice).ToArray();
+                GathererModes = PlantOptions.GathererModes.Where(Features.ContainsKey).ToArray();
                 legacyOutputs = record.legacyOutputs ?? new Dictionary<string, string[]>(StringComparer.Ordinal);
                 var available = expected.Where(id => !HasTyrStaffMorale || id != StaffMoraleFeature);
                 if (String.IsNullOrEmpty(Name) || SourceLength <= 0 || SourceHash.Length != 64 ||
                     AllFeaturesHash.Length != 64 || !new HashSet<string>(available, StringComparer.Ordinal).SetEquals(Features.Keys))
                     throw new InvalidDataException("补丁数据中的游戏版本记录无效。");
+                if (GathererModes.Any(id => Features[id].Length == 0 ||
+                    !Features[id].Any(edit => !edit.Before.SequenceEqual(edit.After))))
+                    throw new InvalidDataException("自动收集器容量补丁缺少用于检测的游戏指令。");
                 if (HasTruckCapacityChoices)
                 {
                     var first = Features[TruckCapacity12];
@@ -346,6 +514,42 @@ namespace PrisonQoL
                 if (Features.ContainsKey(MapObjectPicker) != MapObjectPickerKeyOffset.HasValue ||
                     MapObjectPickerKeyOffset.HasValue && !HasValidMapObjectPickerSlot(MapObjectPickerKeyOffset.Value))
                     throw new InvalidDataException("地图物件取样的快捷键记录无效。");
+            }
+
+            private static Build LoadExtension(BuildRecord record, BuildRecord extension, IEnumerable<string> expected)
+            {
+                if (extension == null || extension.optionalLayout != null || extension.expandedLayout != null ||
+                    extension.sprinklerLayout != null || extension.fertilizerShedLayout != null || extension.cropLogisticsLayout != null ||
+                    extension.nativeEnhancementLayout != null || extension.previousNativeEnhancementLayout != null ||
+                    extension.previousNativeEnhancementLayouts != null ||
+                    extension.previousCropLogisticsLayout != null || extension.previousCropLogisticsLayouts != null ||
+                    extension.sourceSha256 != record.sourceSha256 || extension.sourceLength != record.sourceLength ||
+                    extension.tyrStaffMoraleInstalled != record.tyrStaffMoraleInstalled ||
+                    (extension.legacyOutputs != null && extension.legacyOutputs.Count > 0))
+                    throw new InvalidDataException("附加补丁布局与原始游戏版本不一致。");
+                return new Build(extension, expected);
+            }
+
+            internal Build LayoutFor(HashSet<string> enabled)
+            {
+                if (NativeEnhancementLayout != null && UsesNativeEnhancements(enabled))
+                    return NativeEnhancementLayout;
+                if (CropLogisticsLayout != null && UsesCropLogistics(enabled))
+                    return CropLogisticsLayout;
+                if (FertilizerShedLayout != null && enabled.Contains(PlantOptions.FertilizerShedCapacity2000))
+                    return FertilizerShedLayout;
+                if (SprinklerLayout != null && enabled.Contains(PlantOptions.SprinklerAutoFertilize))
+                    return SprinklerLayout;
+                if (ExpandedLayout != null && ExpandedLayoutFeatures.Any(enabled.Contains))
+                    return ExpandedLayout;
+                if (OptionalLayout != null && enabled.Contains(OptionalFeature))
+                    return OptionalLayout;
+                return this;
+            }
+
+            internal bool UsesNativeEnhancements(HashSet<string> enabled)
+            {
+                return NativeEnhancementFeatures.Any(enabled.Contains) || nativeEnhancementTriggers.Any(enabled.Contains);
             }
 
             private bool HasValidMapObjectPickerSlot(int offset)
@@ -418,6 +622,9 @@ namespace PrisonQoL
             public int schema { get; set; }
             public string[] featureOrder { get; set; }
             public string optionalFeature { get; set; }
+            public string[] expandedLayoutFeatures { get; set; }
+            public string[] nativeEnhancementFeatures { get; set; }
+            public string[] nativeEnhancementTriggers { get; set; }
             public BuildRecord[] builds { get; set; }
             public SignatureRecord[] tyrStaffMoraleSignatures { get; set; }
             public CatalogRecord[] previousCatalogs { get; set; }
@@ -437,10 +644,20 @@ namespace PrisonQoL
             public string append { get; set; }
             public SourceSpanRecord appendFromSource { get; set; }
             public EditRecord[] commonEdits { get; set; }
+            public EditRecord[] conditionalCropEdits { get; set; }
             public Dictionary<string, EditRecord[]> features { get; set; }
             public Dictionary<string, string[]> legacyOutputs { get; set; }
             public bool tyrStaffMoraleInstalled { get; set; }
             public BuildRecord optionalLayout { get; set; }
+            public BuildRecord expandedLayout { get; set; }
+            public BuildRecord sprinklerLayout { get; set; }
+            public BuildRecord fertilizerShedLayout { get; set; }
+            public BuildRecord cropLogisticsLayout { get; set; }
+            public BuildRecord nativeEnhancementLayout { get; set; }
+            public BuildRecord previousNativeEnhancementLayout { get; set; }
+            public BuildRecord[] previousNativeEnhancementLayouts { get; set; }
+            public BuildRecord previousCropLogisticsLayout { get; set; }
+            public BuildRecord[] previousCropLogisticsLayouts { get; set; }
         }
 
         public sealed class SignatureRecord

@@ -1,6 +1,6 @@
-生活与质量更新 · Prison Quality of Life 1.6.10
+生活与质量更新 · Prison Quality of Life 1.6.11
 适用于《监狱建筑师》Windows Steam x64 构建 10630057。支持原版和已识别的 Tyr 1.5.0 配置。订阅后通过 Prison QoL.exe 选择并应用补丁，再从 Steam 正常启动。
-本版增加右键取消建造选中、建造栏拼音搜索，以及可定位和高亮墙壁、地板、物件的地图取样。管理器按「体验优化」和「补丁修复」分组，并提供「全选」。
+本版新增作物管理、农业装置优先、帮派囚犯分类和员工信息栏，并修复批量复制建造后 FPS 持续下滑。管理器按「体验优化」和「补丁修复」分组，并提供「全选」。
 
 订阅、安装与升级
 1. 点击「订阅」，等 Steam 下载完成，再启动一次游戏。在「附加功能 → 模组」确认 Prison Quality of Life 出现。保存并完全退出游戏。
@@ -17,6 +17,19 @@
 • 取样后的菜单。如果目标被当前筛选隐藏，会先调整相关的物件类型或内容包筛选。目标仍被搜索词隐藏时才清空搜索词。自选快捷键在搜索框内可照常输入。
 • 拼音搜索。启用并应用后，在物品、房间、墙壁和门、地板或快速建造的原版搜索框输入中文名、无声调全拼或首字母。例如 guidian 和 gd 都可查找「跪垫」，jiaoshi 和 js 可查找「教室」。支持大小写，ü 可写成 v。首字母可能匹配多个项目，游戏原有分类和内容限制照常生效。
 • 右键取消选中物品。启用并应用后，从建造栏或用地图取样选中物品，然后在地图上右键单击。游戏先按原版规则处理该次右键的工单取消，再清除建造预览及高亮，保留建造栏、标签页和搜索词。墙壁、门、地板和普通公用设施也可这样取消。按住右键拖动、搬动物件和设施连线沿用原版操作。
+
+作物管理与农业政策
+1. 退出游戏，打开管理器，在「体验优化 → 作物管理」勾选需要的功能，点击「应用」，再从 Steam 启动。
+2. 喷洒播种与自动购种。勾选时会一并启用自动补种。在「报告 → 政策 → 农业政策」开启「不间断种植」。把小屋和喷洒装置放在种植区内并接通供水。装置按覆盖内空地的品种记录补种，每种下一格消耗同区小屋的一粒对应种子。无品种记录的地块需要先手动选种。
+3. 自动购买种子。在同一页把标尺设为每种每单 1–100 粒，拨到最左端可关闭采购。标尺下方的「种子购买频率」按整小时从 2 到 24 小时选择，默认 2 小时。每间小屋按本区已种或待补种的品种下单，受原版箱位和剩余容量限制。工人优先搬进下单小屋，农民可补位。
+4. 喷洒施肥和肥料自动补货。先在农业政策的「不间断施肥」选堆肥或优质肥料。装置浇水时，每成功施肥一格消耗一袋。肥料采购量和补货频率统一在农业政策设置，小屋的手动购肥按钮已移除。已有订单继续配送。可选的小屋扩容使两种肥料各有 2,000 袋上限。
+5. 农业自动化优先。可运行且覆盖目标的喷洒器、自动收割装置和收集器先作业。缺水、缺料、断电、满仓或错过一轮时允许人工补位。已接手的工单照常完成。启用「自动装置频率」后，可在农业政策选原版频率或每 2–24 游戏小时启动。
+6. 待补种记录与搜查保护。农田、菜园、花园、果园的原品种记录随监狱保存。农田和菜园收获后也可按记录接续种植。按类勾选搜查保护后，警卫仍会搜查及没收违禁品。自动收集器扩容提高箱位数，每箱容量沿用原版。
+
+帮派、员工栏与性能修复
+• 在管理器开启「帮派囚犯分类」。解锁部署后，用各帮派或「全部帮派」图标给区域分配范围。牢房和食堂分配沿用正常规则及原有条件。紧急命令、定时搜查和课程筛选也可选择帮派范围。
+• 「员工信息栏」显示除警卫和囚犯以外的员工可用／总人数。悬停查看各岗位需要休息、休息中和待命的人数。
+• 「修复批量复制建造后持续掉帧」默认开启。大型存档写入和改造课程讲师查找是独立的性能选项，默认关闭。适用场景和基准记录可在源码页查看。
 
 使用出货调度台、自动派车和均衡取货
 1. 从独立的旧物流模组迁移时，先在「保存监狱」另存一份备份。若使用旧模组的调度台，关闭自动调度和均衡取货，停止手动派车，等额外车驶离，再拆除旧调度台并保存迁移用存档。在「附加功能 → 模组」停用旧 12 格、16 格和 Outbound Logistics - Dispatch，完全退出。应用新版后直接从 Steam 启动，停用旧 Start Balanced Logistics.cmd。首次重载若提示缺少模组，请核对是否为刚停用的旧模组。确认存档使用新版功能后，可在 Steam 的对应旧条目退订。
@@ -46,9 +59,9 @@
 • 「员工死亡士气惩罚逐渐消退」每过 1,440 游戏分钟减轻 1 点，沿用原版死亡统计和无事故奖励。识别到 Tyr 的对应选项时本项会变灰。若要改用本补丁，先退出游戏并恢复应用前的 Tyr 文件，在 Tyr 关闭 Staff death morale penalty fades，再回到本管理器应用。
 • 需要停用所有补丁时，完全退出游戏后打开管理器点「恢复原文件」。完成后可退订。每次 Steam 校验或更新游戏文件后，都可以重新打开管理器核对状态。
 
-English · Prison Quality of Life 1.6.10
+English · Prison Quality of Life 1.6.11
 For Windows Steam x64 build 10630057, stock and supported Tyr 1.5.0 profiles. Apply your choices in Prison QoL.exe, then launch through Steam.
-This release adds right-click build deselection, Pinyin in build menu search, and a map picker that scrolls to and highlights objects, walls, and floors. The manager groups its options under Quality of life and Bug fixes and adds Select all.
+This release adds crop management, farm machine priority, prisoner gang categories, and a staff overview. It fixes sustained FPS loss after bulk cloning. The manager groups its options under Quality of life and Bug fixes and includes Select all.
 
 Subscribe, install or upgrade
 1. Subscribe, wait for Steam to download the item, then start the game once. Find Prison Quality of Life under Extras → Mods. Save and exit.
@@ -65,6 +78,19 @@ Building controls
 • Menu filters after picking. The picker adjusts any object-type or content-pack filter that hides the selected item. It clears the search only when the item remains hidden. Custom shortcuts still type normally in a search field.
 • Pinyin search. After applying the option, use the existing search box in Objects, Rooms, Walls & Doors, Flooring or Quick Builds. Search by displayed name, toneless Pinyin, or initials. Try guidian or gd for 跪垫 (Prayer Mat), or jiaoshi or js for 教室 (Classroom). Matching ignores case, and v can stand for ü. A set of initials can match more than one entry. The game's category and content rules still apply.
 • Right-click to deselect build item. Apply the option, select a build item, or pick it from the map, then right-click the map. Any stock job cancellation triggered by that click runs first. The preview and highlight clear while the build menu, tab and search stay open. This covers walls, doors, flooring and ordinary utilities. Right-button dragging, moving objects, and utility connection tools retain their stock controls.
+
+Crop management and Farming Policy
+1. Close the game, open the manager and choose the options under Quality of life → Crop Management. Click Apply and launch from Steam.
+2. Sprinkler sowing and seed orders also enables automatic replanting. Turn on Continuous Planting under Reports → Policy → Farming Policy. Put a shed and a watered crop sprinkler in the growing area. Sprinklers replant recorded species in range, using one matching seed per tile from a shed in that area. Plant manually to establish a species on an unrecorded plot.
+3. Auto-buy seeds. On the same page, choose 1–100 seeds per species per order. The far-left position disables orders. Use Seed purchase frequency below the ruler to choose a whole-hour interval from 2 to 24 in-game hours. The default is 2 hours. Each shed uses local planted and pending species, within its original storage limit. Workmen haul orders to the ordering shed first, and farmers can help.
+4. Sprinkler fertilization and automatic fertilizer restocking. Select compost or high-quality fertilizer under Continuous Fertilizer. Each successful application spends one bag. Set the fertilizer order amount and interval in Farming Policy. Manual purchase buttons have been removed from the shed. Existing orders continue through delivery. The optional shed expansion allows 2,000 bags of each fertilizer type.
+5. Prioritize farm automation gives working sprinklers, harvesters and gatherers the first chance to handle targets in range. Staff can fill in if supplies or power run out, the machine is full, or a cycle is missed. Accepted jobs continue. Farm automation interval lets you choose the original timing or 2–24 in-game hours under Farming Policy.
+6. The prison save keeps pending replanting records for fields, allotments, flower gardens and orchards. Field and allotment crops can be replanted after harvest. Crop-specific search protection keeps searches and confiscation active. The optional auto-gatherer expansion adds box slots using the original capacity per box.
+
+Gang categories, staff, and performance fixes
+• Enable Prisoner gang categories in the manager. After unlocking Deployment, select a gang icon or All Gangs to assign sectors. Housing and canteen allocation use the usual rules and access checks. Emergency commands, scheduled searches and program filters can also target gangs.
+• Staff overview adds an available/total count for other staff beside guards and prisoners. Hover for the breakdown by role, including staff needing rest, resting and available.
+• Fix sustained FPS loss after bulk cloning is on by default. Save writing and reform instructor lookup are separate opt-in performance options. The source repository includes the tested workloads and measurements.
 
 Use the console, automatic dispatch and balanced pickup
 1. When moving from the standalone legacy mods, use Save Prison to make a backup. For a console from the old mod, turn off Auto and Balanced Pickup, stop manual requests, wait for extra trucks to leave, then dismantle old consoles and save the copy you will migrate. In Extras > Mods, disable the legacy 12-slot, 16-slot and Outbound Logistics - Dispatch items, then exit completely. After applying this patch, launch through Steam and retire Start Balanced Logistics.cmd. If a missing-mod warning appears, check that it names the old mods you disabled. Once the migrated save works, you can unsubscribe from the legacy items.

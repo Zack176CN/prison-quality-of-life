@@ -8,14 +8,27 @@ import hashlib
 import json
 from pathlib import Path
 
+from features.auto_gatherer_capacity.feature import MULTIPLIERS as GATHERER_MULTIPLIERS
 from patch_image import PatchImage, align
 
 
 HERE = Path(__file__).resolve().parent
+CATALOG_DIR = HERE / "catalog"
+LEGACY_DIR = CATALOG_DIR / "legacy"
 STAFF_MORALE = "staffDeathMoraleDecay"
 TRUCK_CAPACITIES = ("truckCapacity8", "truckCapacity12", "truckCapacity16")
 LONG_TRUCK_FLEET = "longTruckFleet"
 MAP_OBJECT_PICKER = "mapObjectPicker"
+CONSTRUCTION_MARKER_BUFFER_CLEANUP = "constructionMarkerBufferCleanup"
+PLANT_AUTO_REPLANT = "plantAutoReplant"
+PLANT_SEARCH_PROTECTION = "plantSearchProtection"
+SPRINKLER_AUTO_FERTILIZE = "sprinklerAutoFertilize"
+FERTILIZER_SHED_CAPACITY = "fertilizerShedCapacity2000"
+FERTILIZER_BULK_PURCHASE = "fertilizerBulkPurchase"
+FARM_AUTOMATION_INTERVAL = "farmAutomationInterval"
+SPRINKLER_SEED_SOWING = "sprinklerSeedSowing"
+FARM_AUTOMATION_PRIORITY = "farmAutomationPriority"
+GATHERER_MODES = tuple(f"autoGathererCapacity{multiplier}" for multiplier in GATHERER_MULTIPLIERS)
 BUILDS = {
     "steam": (
         "cc460fc435f2af4b1165f32cadde62b7943890ec8c9b2994e9f120830b2de1d9",
@@ -91,6 +104,20 @@ def registered_features():
     }
 
 
+def native_enhancements():
+    from features.autosave_text_padding.feature import apply as batch_save_padding
+    from features.gang_deployment_categories.feature import apply as add_gang_deployment
+    from features.reform_teacher_scan.feature import apply as filter_reform_teachers
+    from features.staff_hud.feature import apply as add_staff_overview
+
+    return {
+        "autosaveTextPaddingOptimization": batch_save_padding,
+        "reformTeacherScanOptimization": filter_reform_teachers,
+        "staffOverviewHud": add_staff_overview,
+        "gangDeploymentCategories": add_gang_deployment,
+    }
+
+
 def tyr_variants(source: bytes, signature: list[dict]) -> dict[str, bytes]:
     digest = sha256(source)
     if digest not in (BUILDS["tyr"][0], BUILDS["tyr_core"][0]):
@@ -109,7 +136,19 @@ def tyr_variants(source: bytes, signature: list[dict]) -> dict[str, bytes]:
     return {"tyr_core": bytes(alternative), "tyr": source}
 
 
-def generate_build(build: str, source: bytes, features: dict) -> dict:
+def add_feature_edits(image, by_feature, feature, apply):
+    start = len(image.edits)
+    apply(image)
+    writes = image.edits[start:]
+    if not writes:
+        raise ValueError(f"No changes were registered for {feature} on {image.build}")
+    by_feature[feature] = [edit(*write) for write in sorted(writes)]
+
+
+def generate_build(build: str, source: bytes, features: dict, cleanup_construction_buffers: bool = False,
+                   plant_features: bool = False, sprinkler_feature: bool = False,
+                   fertilizer_capacity: bool = False, crop_logistics: bool = False,
+                   enhancements: dict | None = None) -> dict:
     from features.truck_capacity.feature import prepare as prepare_truck_capacities
     from features.truck_body.feature import prepare as prepare_cargo_rendering
     from features.long_truck_fleet.fleet import apply as add_long_truck_fleet
@@ -162,6 +201,125 @@ def generate_build(build: str, source: bytes, features: dict) -> dict:
         fixed_edits[variant] = raw_edits
         by_feature[variant] = [edit(*write) for write in raw_edits]
 
+    if cleanup_construction_buffers or plant_features:
+        from features.construction_marker_buffers.feature import apply as cleanup_marker_buffers
+
+        # Reserve the optional helper after existing thunks so their hook targets do not move.
+        add_feature_edits(image, by_feature, CONSTRUCTION_MARKER_BUFFER_CLEANUP, cleanup_marker_buffers)
+
+    replant_symbols = None
+    if plant_features:
+        from functools import partial
+        from features.plant_replant.feature import apply as replant
+        from features.plant_search_protection.feature import CATEGORY_RANGES, apply as protect_plants, apply_category
+
+        def install_replant(image):
+            nonlocal replant_symbols
+            replant(image)
+            if enhancements:
+                from features.plant_replant.persistent import apply as retain_pending_replants
+
+                replant_symbols = retain_pending_replants(image, sprinkler_seed=True)
+
+        add_feature_edits(image, by_feature, PLANT_AUTO_REPLANT, install_replant)
+        add_feature_edits(image, by_feature, PLANT_SEARCH_PROTECTION, protect_plants)
+        for category in CATEGORY_RANGES:
+            add_feature_edits(image, by_feature, category, partial(apply_category, feature=category))
+
+    sprinkler_symbols = None
+    if sprinkler_feature:
+        from features.sprinkler_auto_fertilize.feature import apply as add_sprinkler_fertilizer
+
+        def install_sprinkler(image):
+            nonlocal sprinkler_symbols
+            sprinkler_symbols = add_sprinkler_fertilizer(image, policy_kind=bool(enhancements))
+            if crop_logistics and not enhancements:
+                from features.fertilizer_sprinkler_priority.feature import apply as prioritize_sprinklers
+
+                prioritize_sprinklers(image, sprinkler_symbols)
+
+        add_feature_edits(image, by_feature, SPRINKLER_AUTO_FERTILIZE, install_sprinkler)
+
+    if enhancements:
+        from features.sprinkler_auto_seed.feature import apply as install_sprinkler_seeding
+
+        add_feature_edits(image, by_feature, SPRINKLER_SEED_SOWING,
+                          lambda image: install_sprinkler_seeding(image, replant_symbols))
+
+    if fertilizer_capacity:
+        from features.fertilizer_shed_capacity.feature import apply as increase_fertilizer_capacity
+
+        def install_fertilizer_capacity(image):
+            increase_fertilizer_capacity(image, independent=bool(enhancements))
+            if enhancements:
+                from features.fertilizer_shed_tooltip.feature import apply as summarize_fertilizer_stock
+
+                summarize_fertilizer_stock(image)
+
+        add_feature_edits(image, by_feature, FERTILIZER_SHED_CAPACITY, install_fertilizer_capacity)
+
+    shared_crop_edits = []
+    common_policy_edits = []
+    if crop_logistics:
+        from features.agricultural_auto_purchase_policy.feature import apply as add_purchase_policy
+        from features.fertilizer_bulk_purchase.feature import (
+            apply as add_fertilizer_purchase, attach_order_runtime, attach_policy_persistence)
+        from features.fertilizer_shed_haul.feature import apply as stock_fertilizer_sheds
+
+        start = len(image.edits)
+        purchase = add_fertilizer_purchase(
+            image, install_persistence=False, install_runtime=not enhancements,
+            pending_seed_mask=replant_symbols["replant_pending_room_mask"] if replant_symbols else None)
+        by_feature[FERTILIZER_BULK_PURCHASE] = [edit(*write) for write in sorted(image.edits[start:])]
+        start = len(image.edits)
+        attach_policy_persistence(image, purchase)
+        add_purchase_policy(image, purchase)
+        common_policy_edits = [edit(*write) for write in sorted(image.edits[start:])]
+        if enhancements:
+            from features.farm_automation_interval.feature import apply as set_automation_cadence
+            from features.farm_automation_priority.gather import apply as prioritize_auto_gather
+            from features.farm_automation_priority.harvest import apply as prioritize_auto_harvest
+            from features.farm_automation_priority.watering import apply as prioritize_sprinkler_water
+            from features.fertilizer_sprinkler_priority.feature import apply as prioritize_sprinklers
+            from features.sprinkler_auto_seed.feature import bind_interval_reader
+
+            bind_interval_reader(image, replant_symbols, purchase["ReadFarmAutomationInterval"])
+            add_feature_edits(image, by_feature, FARM_AUTOMATION_INTERVAL,
+                              lambda image: set_automation_cadence(image, purchase["ReadFarmAutomationInterval"]))
+            def install_automation_priority(image):
+                reader = purchase["ReadFarmAutomationInterval"]
+                prioritize_sprinkler_water(image, reader)
+                prioritize_auto_harvest(image, interval_reader=reader)
+                prioritize_auto_gather(image, interval_reader=reader)
+
+            add_feature_edits(image, by_feature, FARM_AUTOMATION_PRIORITY, install_automation_priority)
+            if sprinkler_symbols is not None:
+                start = len(image.edits)
+                prioritize_sprinklers(image, sprinkler_symbols, interval_reader=purchase["ReadFarmAutomationInterval"])
+                by_feature[SPRINKLER_AUTO_FERTILIZE].extend(edit(*write) for write in sorted(image.edits[start:]))
+        start = len(image.edits)
+        if enhancements:
+            attach_order_runtime(image, purchase)
+        stock_fertilizer_sheds(image, purchase)
+        shared_crop_edits = [edit(*write) for write in sorted(image.edits[start:])]
+        if not shared_crop_edits:
+            raise ValueError(f"No fertilizer hauling edits were registered on {build}")
+
+    for feature, apply in (enhancements or {}).items():
+        add_feature_edits(image, by_feature, feature, apply)
+
+    if enhancements:
+        from features.auto_gatherer_capacity.feature import prepare as prepare_gatherer_modes
+
+        gatherer_modes = prepare_gatherer_modes(image)
+        if set(gatherer_modes) != set(GATHERER_MODES):
+            raise ValueError(f"Invalid auto-gatherer capacity choices on {build}")
+        for name, writes in gatherer_modes.items():
+            by_feature[name] = [edit(image.raw_offset(rva, len(before)), before, after)
+                                for rva, before, after in sorted(writes)]
+        for rva, before, after in gatherer_modes[GATHERER_MODES[0]]:
+            image.patch(rva, before, after)
+
     output = image.finish()
     if picker_key_rva is None:
         raise ValueError(f"Missing map object picker key slot on {build}")
@@ -183,6 +341,9 @@ def generate_build(build: str, source: bytes, features: dict) -> dict:
     # The shared section is inert until an enabled feature redirects native code to it.
     # Reserve one layout so the app can compose subsets without relocating thunks.
     common = header_edits(source, output, image.header_size)
+    common.extend(common_policy_edits)
+    if not enhancements:
+        common.extend(shared_crop_edits)
     tail = output[len(source):]
     source_span = None
     if image.reused_source_span is not None:
@@ -199,6 +360,7 @@ def generate_build(build: str, source: bytes, features: dict) -> dict:
         "truckCapacity16AllFeaturesSha256": fixed_hashes["truckCapacity16"],
         "longTruckFleetAllFeaturesSha256": sha256(output),
         "commonEdits": common,
+        **({"conditionalCropEdits": shared_crop_edits} if enhancements else {}),
         "append": encode(tail),
         "appendFromSource": source_span,
         "features": by_feature,
@@ -207,26 +369,62 @@ def generate_build(build: str, source: bytes, features: dict) -> dict:
     }
 
 
+def load_legacy_catalog(filename: str) -> dict:
+    return json.loads((LEGACY_DIR / filename).read_text(encoding="utf-8"))
+
+
 def main() -> None:
+    from features.plant_search_protection.feature import CATEGORY_RANGES
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--steam", type=Path, required=True, help="Windows Steam 10630057 stock executable")
     parser.add_argument("--tyr", type=Path, required=True, help="Observed Tyr 1.5.0 default build, with or without its staff morale tweak")
-    parser.add_argument("--legacy-output-hashes", type=Path, default=HERE / "legacy_output_hashes.json",
+    parser.add_argument("--legacy-output-hashes", type=Path, default=LEGACY_DIR / "legacy_output_hashes.json",
                         help="Existing output hashes and the prior feature selections they represent")
-    parser.add_argument("--output", type=Path, default=HERE / "patches.json")
+    parser.add_argument("--output", type=Path, default=CATALOG_DIR / "patches.json")
     args = parser.parse_args()
     features = registered_features()
-    feature_order = [*features, *TRUCK_CAPACITIES, LONG_TRUCK_FLEET]
+    enhancements = native_enhancements()
+    plant_features = [PLANT_AUTO_REPLANT, PLANT_SEARCH_PROTECTION, *CATEGORY_RANGES]
+    feature_order = [*features, *TRUCK_CAPACITIES, LONG_TRUCK_FLEET, CONSTRUCTION_MARKER_BUFFER_CLEANUP,
+                     *plant_features, SPRINKLER_AUTO_FERTILIZE, FERTILIZER_SHED_CAPACITY,
+                     FERTILIZER_BULK_PURCHASE, FARM_AUTOMATION_INTERVAL, SPRINKLER_SEED_SOWING, FARM_AUTOMATION_PRIORITY,
+                     *GATHERER_MODES, *enhancements]
     available = set(feature_order)
     legacy_outputs = json.loads(args.legacy_output_hashes.read_text(encoding="utf-8"))
-    previous_dispatch_layout = json.loads((HERE / "legacy_dispatch_layout.json").read_text(encoding="utf-8"))
-    previous_map_picker_layout = json.loads((HERE / "legacy_map_picker_layout.json").read_text(encoding="utf-8"))
-    previous_map_picker_toolbar_layout = json.loads((HERE / "legacy_map_picker_toolbar_layout.json").read_text(encoding="utf-8"))
-    previous_map_picker_material_layout = json.loads((HERE / "legacy_map_picker_material_layout.json").read_text(encoding="utf-8"))
-    previous_map_picker_focus_layout = json.loads((HERE / "legacy_map_picker_focus_layout.json").read_text(encoding="utf-8"))
-    previous_pinyin_search_layout = json.loads((HERE / "legacy_pinyin_search_layout.json").read_text(encoding="utf-8"))
-    previous_dispatch_save_layout = json.loads((HERE / "legacy_dispatch_save_layout.json").read_text(encoding="utf-8"))
-    previous_layout = json.loads((HERE / "legacy_performance_layout.json").read_text(encoding="utf-8"))
+    previous_dispatch_layout = load_legacy_catalog("legacy_dispatch_layout.json")
+    previous_map_picker_layout = load_legacy_catalog("legacy_map_picker_layout.json")
+    previous_map_picker_toolbar_layout = load_legacy_catalog("legacy_map_picker_toolbar_layout.json")
+    previous_map_picker_material_layout = load_legacy_catalog("legacy_map_picker_material_layout.json")
+    previous_map_picker_focus_layout = load_legacy_catalog("legacy_map_picker_focus_layout.json")
+    previous_pinyin_search_layout = load_legacy_catalog("legacy_pinyin_search_layout.json")
+    previous_dispatch_save_layout = load_legacy_catalog("legacy_dispatch_save_layout.json")
+    previous_layout = load_legacy_catalog("legacy_performance_layout.json")
+    previous_seed_frequency = load_legacy_catalog("legacy_before_seed_purchase_frequency.json")
+    previous_automation_priority = load_legacy_catalog("legacy_before_mobile_harvester_layout.json")
+    previous_seed_layouts = load_legacy_catalog("legacy_pre_sprinkler_seeds_layouts.json")
+    previous_quality_first_sprinkler = load_legacy_catalog("legacy_quality_first_sprinkler_layout.json")
+    previous_automation_policy = load_legacy_catalog("legacy_pre_automation_policy_layouts.json")
+    previous_gang_sector_actions = load_legacy_catalog("legacy_gang_sector_actions_layout.json")
+    previous_gang_brushes = load_legacy_catalog("legacy_gang_brush_layout.json")
+    previous_threshold = load_legacy_catalog("legacy_fertilizer_threshold_layout.json")
+    previous_fixed_frequency = load_legacy_catalog("legacy_fertilizer_fixed_frequency_layout.json")
+    previous_fertilizer_policy = load_legacy_catalog("legacy_fertilizer_policy_slider_layout.json")
+    previous_capacity = load_legacy_catalog("legacy_shared_fertilizer_capacity_layout.json")
+    previous_purchase = load_legacy_catalog("legacy_truck_only_fertilizer_layout.json")
+    previous_staff_layouts = [
+        load_legacy_catalog(name)
+        for name in ("legacy_gang_deployment_layout.json", "legacy_persistent_replant_layout.json",
+                     "legacy_crop_followup_layout.json", "legacy_staff_status_layout.json",
+                     "legacy_staff_worker_icon_layout.json", "legacy_staff_availability_layout.json",
+                     "legacy_staff_activity_layout.json", "legacy_staff_overview_layout.json")
+    ]
+    previous_crop_logistics = [
+        load_legacy_catalog(filename)
+        for filename in ("legacy_fertilizer_order_reconcile_layout.json", "legacy_fertilizer_policy_dropdown_layout.json",
+                         "legacy_fertilizer_unbound_layout.json", "legacy_fertilizer_haul_roles_layout.json",
+                         "legacy_crop_logistics_layout.json")
+    ]
     signature_path = HERE / "features/staff_morale_decay/tyr_signatures.json"
     signature = json.loads(signature_path.read_text(encoding="utf-8"))
     sources = {"steam": args.steam.read_bytes(), **tyr_variants(args.tyr.read_bytes(), signature)}
@@ -238,11 +436,51 @@ def main() -> None:
             digest: [id for id in selection if id in available]
             for digest, selection in legacy_outputs.get(record["sourceSha256"], {}).items()
         }
+        record["optionalLayout"] = generate_build(build, source, features, cleanup_construction_buffers=True)
+        record["expandedLayout"] = generate_build(build, source, features, plant_features=True)
+        # Keep exact earlier crop patch images when automatic fertilization is disabled.
+        record["sprinklerLayout"] = generate_build(build, source, features, plant_features=True, sprinkler_feature=True)
+        record["fertilizerShedLayout"] = generate_build(
+            build, source, features, plant_features=True, sprinkler_feature=True, fertilizer_capacity=True)
+        record["cropLogisticsLayout"] = generate_build(build, source, features, plant_features=True,
+            sprinkler_feature=True, fertilizer_capacity=True, crop_logistics=True)
+        record["nativeEnhancementLayout"] = generate_build(build, source, features, plant_features=True,
+            sprinkler_feature=True, fertilizer_capacity=True, crop_logistics=True, enhancements=enhancements)
+        source_hash = record["sourceSha256"]
+        record["previousNativeEnhancementLayouts"] = [
+            previous_seed_frequency[source_hash]["nativeEnhancementLayout"],
+            previous_automation_priority[source_hash],
+            previous_seed_layouts[source_hash]["nativeEnhancementLayout"],
+            previous_quality_first_sprinkler[source_hash],
+            previous_automation_policy[source_hash]["nativeEnhancementLayout"],
+            previous_gang_sector_actions[source_hash],
+            previous_gang_brushes[source_hash],
+            previous_threshold[source_hash]["nativeEnhancementLayout"],
+            previous_fixed_frequency[source_hash]["nativeEnhancementLayout"],
+            previous_capacity[source_hash],
+            previous_fertilizer_policy[source_hash]["nativeEnhancementLayout"],
+            *(layout[source_hash] for layout in previous_staff_layouts),
+        ]
+        record["previousCropLogisticsLayouts"] = [
+            previous_seed_frequency[source_hash]["cropLogisticsLayout"],
+            previous_seed_layouts[source_hash]["cropLogisticsLayout"],
+            previous_automation_policy[source_hash]["cropLogisticsLayout"],
+            previous_threshold[source_hash]["cropLogisticsLayout"],
+            previous_fixed_frequency[source_hash]["cropLogisticsLayout"],
+            previous_purchase[source_hash],
+            previous_fertilizer_policy[source_hash]["cropLogisticsLayout"],
+            *(layout[source_hash] for layout in previous_crop_logistics),
+        ]
         builds.append(record)
 
     catalog = {
         "schema": 1,
         "featureOrder": feature_order,
+        "optionalFeature": CONSTRUCTION_MARKER_BUFFER_CLEANUP,
+        "expandedLayoutFeatures": plant_features,
+        "nativeEnhancementFeatures": [*enhancements, FARM_AUTOMATION_INTERVAL, SPRINKLER_SEED_SOWING,
+                                      FARM_AUTOMATION_PRIORITY, *GATHERER_MODES],
+        "nativeEnhancementTriggers": [PLANT_AUTO_REPLANT, SPRINKLER_AUTO_FERTILIZE, FERTILIZER_SHED_CAPACITY],
         "tyrStaffMoraleSignatures": [
             {"offset": row["offset"], "variants": [encode(bytes.fromhex(value)) for value in (row["replace"], *row["superseded"])]}
             for row in signature

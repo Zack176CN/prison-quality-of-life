@@ -20,6 +20,7 @@ namespace PrisonQoL
         private const string StaffMoraleDescription = "每过一个完整游戏日减轻 1 点员工死亡士气惩罚，保留原版无事故奖励规则。";
         private const string DispatchConsoleFeature = PatchCatalog.NativeRoadDispatch;
         private const string BalancedPickupFeature = "balancedPickups";
+        private const string ConstructionMarkerBufferFeature = PatchCatalog.ConstructionMarkerBufferCleanup;
 
         private readonly PatchInstaller installer;
         private readonly Dictionary<string, CheckBox> featureBoxes =
@@ -40,6 +41,8 @@ namespace PrisonQoL
         private RadioButton fixedCapacity;
         private ComboBox capacityPicker;
         private ComboBox mapObjectPickerShortcut;
+        private ComboBox gathererMultiplier;
+        private readonly string[] gathererModes;
         private readonly string[] fixedCapacityModes;
         private InstallStatus currentStatus;
         private string statusMessage = String.Empty;
@@ -49,6 +52,7 @@ namespace PrisonQoL
         public MainForm(PatchInstaller installer, string initialDirectory)
         {
             this.installer = installer;
+            gathererModes = PlantOptions.GathererModes.Where(installer.FeatureIds.Contains).ToArray();
             fixedCapacityModes = new[] {
                 installer.FeatureIds.Contains(PatchCatalog.TruckCapacity8) ? PatchCatalog.TruckCapacity8 : null
             }.Concat(new[] {
@@ -306,11 +310,20 @@ namespace PrisonQoL
         {
             var features = installer.FeatureIds.ToArray();
             AddFeatureHeading(layout, "体验优化");
-            foreach (var feature in features.Where(id => !IsRepairFeature(id) && !IsDispatchFeature(id))
-                .OrderBy(id => id == "logicBridgeSignalOptimization"))
+            foreach (var feature in features.Where(id =>
+                    !IsRepairFeature(id) && !IsDispatchFeature(id) && !IsCropManagementFeature(id) &&
+                    !IsPerformanceFeature(id)))
                 AddFeature(layout, feature);
             if (features.Any(IsDispatchFeature))
                 AddDispatchGroup(layout);
+            AddCropManagementGroup(layout, features);
+            var performance = features.Where(IsPerformanceFeature).ToArray();
+            if (performance.Length != 0)
+            {
+                AddFeatureHeading(layout, "性能优化", true);
+                foreach (var feature in performance)
+                    AddFeature(layout, feature);
+            }
             var repairs = features.Where(IsRepairFeature).ToArray();
             if (repairs.Length == 0)
                 return;
@@ -319,17 +332,50 @@ namespace PrisonQoL
                 AddFeature(layout, feature);
         }
 
-        private void AddFeatureHeading(TableLayoutPanel layout, string title)
+        private void AddCropManagementGroup(TableLayoutPanel layout, string[] features)
+        {
+            var cropFeatures = features.Where(id =>
+                IsCropManagementFeature(id) && !PlantOptions.IsSearchCategory(id) &&
+                (!PlantOptions.IsGathererMode(id) || id == gathererModes[0])).ToArray();
+            if (cropFeatures.Length == 0)
+                return;
+            AddFeatureHeading(layout, "作物管理", true);
+            foreach (var feature in cropFeatures)
+            {
+                AddFeature(layout, feature);
+                if (feature == PlantOptions.SearchProtection)
+                    AddPlantSearchCategories(layout, features);
+            }
+        }
+
+        private void AddFeatureHeading(TableLayoutPanel layout, string title, bool subsection = false)
         {
             AppendFeatureRow(layout, new Label {
-                Text = title, ForeColor = Accent, Font = new Font(Font.FontFamily, 11F, FontStyle.Bold),
+                Text = title, ForeColor = subsection ? Ink : Accent,
+                Font = new Font(Font.FontFamily, subsection ? 10F : 11F, FontStyle.Bold),
                 Dock = DockStyle.Fill, Margin = Padding.Empty, TextAlign = ContentAlignment.MiddleLeft
             }, 32F);
         }
 
         private static bool IsRepairFeature(string id)
         {
-            return id == PatchCatalog.StaffMoraleFeature || id == "reformProgramProgress";
+            return id == PatchCatalog.StaffMoraleFeature || id == "reformProgramProgress" ||
+                id == ConstructionMarkerBufferFeature;
+        }
+
+        private static bool IsCropManagementFeature(string id)
+        {
+            return PlantOptions.IsPlantFeature(id) || id == PlantOptions.SprinklerAutoFertilize ||
+                id == PlantOptions.FertilizerShedCapacity2000 || id == PlantOptions.FertilizerBulkPurchase ||
+                id == PlantOptions.FarmAutomationInterval || id == PlantOptions.SprinklerSeedSowing ||
+                id == PlantOptions.FarmAutomationPriority ||
+                PlantOptions.IsGathererMode(id);
+        }
+
+        private static bool IsPerformanceFeature(string id)
+        {
+            return id == "logicBridgeSignalOptimization" || id == PatchCatalog.AutosaveTextPadding ||
+                id == PatchCatalog.ReformTeacherScan;
         }
 
         private void AddFeature(TableLayoutPanel layout, string id)
@@ -376,6 +422,71 @@ namespace PrisonQoL
                         "同一大型电路档，原版 10 倍速两轮。模拟推进 +27.45%–34.81%，FPS +38.32%–46.93%，p95／p99 帧时间缩短 7.52–9.15／8.74–9.53 ms。";
                     fitDescription = true;
                     break;
+                case PatchCatalog.AutosaveTextPadding:
+                    title = "自动保存文本写入优化";
+                    description = "默认关闭。合并存档写入器重复输出的空格，适合大型存档。214 人隔离档的保存卡顿缩短约 48–52 毫秒。";
+                    fitDescription = true;
+                    break;
+                case PatchCatalog.ReformTeacherScan:
+                    title = "改造课程讲师查找优化";
+                    description = "默认关闭。排课时先排除类型不符的物件，沿用原版讲师选择和查找顺序。大型施工档重排峰值缩短约 30–35 毫秒。";
+                    fitDescription = true;
+                    break;
+                case PatchCatalog.StaffOverview:
+                    title = "员工信息栏";
+                    description = "默认关闭。顶部显示其他员工的待命人数／总人数。悬停查看各岗位的忙碌、需要休息、休息中和待命人数。";
+                    fitDescription = true;
+                    break;
+                case PatchCatalog.GangDeploymentCategories:
+                    title = "帮派囚犯分类";
+                    description = "默认关闭。部署、自由开火等紧急命令、定时搜查和课程调度器支持三帮及「所有帮派」。";
+                    fitDescription = true;
+                    break;
+                case ConstructionMarkerBufferFeature:
+                    title = "修复批量复制建造后持续掉帧";
+                    description = "默认开启。释放「复制建造」施工标记绘制后不再使用的 OpenGL 缓冲，防止频繁复制后缓冲不断累积。保留原版施工标记及工单处理。";
+                    fitDescription = true;
+                    break;
+                case PlantOptions.AutoReplant:
+                    title = "作物、花卉和果树损坏后自动补种";
+                    description = "默认开启。开启「不间断种植」后，果园、花园、农田和菜园的待补种品种随监狱存档保存。条件恢复后按原品种补种。";
+                    fitDescription = true;
+                    break;
+                case PlantOptions.SearchProtection:
+                    title = "搜查不破坏植物";
+                    description = "默认开启。勾选的植物跳过搜查伤害的随机判定。警卫照常搜查和没收违禁品。";
+                    fitDescription = true;
+                    break;
+                case PlantOptions.SprinklerAutoFertilize:
+                    title = "农作物喷洒装置自动施肥";
+                    description = "默认开启。使用「农业政策 → 不间断施肥」指定的肥料，每格消耗一袋。该类库存不足或施肥关闭时只喷水，已有工单照常处理。";
+                    fitDescription = true;
+                    break;
+                case PlantOptions.FertilizerShedCapacity2000:
+                    title = "小屋肥料容量提高至每种 2,000 袋";
+                    description = "默认关闭。每间小屋可分别存放 2,000 袋堆肥和 2,000 袋优质肥料。悬停可查看各类库存和各自上限。";
+                    fitDescription = true;
+                    break;
+                case PlantOptions.FertilizerBulkPurchase:
+                    title = "肥料自动补货";
+                    description = "默认关闭。在「报告 → 政策 → 农业政策」设置每次购买量和补货频率，间隔从 2 小时到 7 个游戏日。每间小屋按剩余容量下单。";
+                    fitDescription = true;
+                    break;
+                case PlantOptions.FarmAutomationInterval:
+                    title = "自动装置频率";
+                    description = "在「报告 → 政策 → 农业政策」为自动喷洒、收割和收集装置设置 2 至 24 游戏小时的启动间隔。默认沿用原版，设置随监狱存档保存。";
+                    fitDescription = true;
+                    break;
+                case PlantOptions.SprinklerSeedSowing:
+                    title = "喷洒播种与自动购种";
+                    description = "有品种记录且同区小屋有对应种子时，喷洒装置优先补种。在「农业政策」设置每次购种量和 2–24 游戏小时的购种频率。启用时一并开启作物自动补种。";
+                    fitDescription = true;
+                    break;
+                case PlantOptions.FarmAutomationPriority:
+                    title = "农业自动化优先";
+                    description = "工作正常且覆盖目标的农业设备优先作业。设备无法完成时由农民补位，员工已接手的工单照常执行。";
+                    fitDescription = true;
+                    break;
                 case BalancedPickupFeature:
                     title = "均衡取货";
                     description = "在出货调度台中开启「均衡取货」。垃圾和出口货物同时积压时，加派货车交替取货。兼容旧版出货调度台。";
@@ -389,14 +500,24 @@ namespace PrisonQoL
                     description = StaffMoraleDescription;
                     break;
                 default:
-                    title = id;
-                    description = String.Empty;
+                    if (PlantOptions.IsGathererMode(id))
+                    {
+                        title = "扩充农作物自动收集器箱位";
+                        description = "默认关闭。初级和高级自动收集器使用同一箱位倍数，每个箱子的容量沿用原版。";
+                        fitDescription = true;
+                    }
+                    else
+                    {
+                        title = id;
+                        description = String.Empty;
+                    }
                     break;
             }
 
             bool hasShortcut = id == PatchCatalog.MapObjectPicker;
+            bool hasMultiplier = PlantOptions.IsGathererMode(id);
             var row = new TableLayoutPanel {
-                ColumnCount = 1, RowCount = hasShortcut ? 3 : 2,
+                ColumnCount = 1, RowCount = hasShortcut || hasMultiplier ? 3 : 2,
                 Dock = fitDescription ? DockStyle.Fill : DockStyle.Top,
                 Height = 68, Margin = Padding.Empty,
                 Padding = new Padding(0, 2, 0, 2), BackColor = Surface
@@ -418,7 +539,9 @@ namespace PrisonQoL
                 staffMoraleHelp = help;
             if (hasShortcut)
                 AddMapObjectPickerShortcut(row);
-            AppendFeatureRow(layout, row, hasShortcut ? 94F : 68F);
+            if (hasMultiplier)
+                AddGathererMultiplier(row);
+            AppendFeatureRow(layout, row, hasShortcut || hasMultiplier ? 94F : 68F);
             if (fitDescription)
             {
                 RowStyle style = layout.RowStyles[layout.GetRow(row)];
@@ -447,8 +570,39 @@ namespace PrisonQoL
             check.CheckedChanged += (sender, args) => {
                 if (id == DispatchConsoleFeature && !check.Checked && PreferredCapacitySelected)
                     fixedCapacity.Checked = true;
+                CheckBox dependency;
+                if (id == PlantOptions.SprinklerSeedSowing && check.Checked &&
+                    featureBoxes.TryGetValue(PlantOptions.AutoReplant, out dependency))
+                    dependency.Checked = true;
+                if (id == PlantOptions.AutoReplant && !check.Checked &&
+                    featureBoxes.TryGetValue(PlantOptions.SprinklerSeedSowing, out dependency))
+                    dependency.Checked = false;
                 UpdateButtons();
             };
+        }
+
+        private void AddPlantSearchCategories(TableLayoutPanel layout, IEnumerable<string> features)
+        {
+            var categories = new TableLayoutPanel {
+                ColumnCount = 2, Dock = DockStyle.Fill, Margin = new Padding(21, 0, 3, 0),
+                AccessibleName = "搜查保护范围"
+            };
+            categories.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+            categories.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+            string[] titles = { "农田", "菜园", "花卉", "果树" };
+            for (int index = 0; index < PlantOptions.SearchCategoryIds.Length; index++)
+            {
+                string id = PlantOptions.SearchCategoryIds[index];
+                if (!features.Contains(id))
+                    continue;
+                var check = new CheckBox {
+                    Text = titles[index], Dock = DockStyle.Fill, Margin = Padding.Empty
+                };
+                check.CheckedChanged += (sender, args) => UpdateButtons();
+                featureBoxes.Add(id, check);
+                categories.Controls.Add(check, index % 2, index / 2);
+            }
+            AppendFeatureRow(layout, categories, 55F);
         }
 
         private void AddMapObjectPickerShortcut(TableLayoutPanel row)
@@ -475,6 +629,28 @@ namespace PrisonQoL
             if (key == PatchCatalog.DefaultMapObjectPickerKey)
                 return "鼠标中键";
             return ((char)key).ToString();
+        }
+
+        private void AddGathererMultiplier(TableLayoutPanel row)
+        {
+            var settings = new FlowLayoutPanel {
+                Dock = DockStyle.Fill, Margin = Padding.Empty, WrapContents = false
+            };
+            settings.Controls.Add(new Label {
+                Text = "箱位倍数", AutoSize = true, Margin = new Padding(21, 6, 8, 0)
+            });
+            gathererMultiplier = new ComboBox {
+                AccessibleName = "自动收集器箱位倍数", DropDownStyle = ComboBoxStyle.DropDownList,
+                Width = 100, Margin = new Padding(0, 1, 0, 0)
+            };
+            gathererMultiplier.Items.AddRange(gathererModes.Select(id => {
+                int multiplier = Array.IndexOf(PlantOptions.GathererModes, id) + 2;
+                return multiplier + "× (" + (multiplier * 5) + ")";
+            }).ToArray());
+            gathererMultiplier.SelectedIndex = 0;
+            gathererMultiplier.SelectedIndexChanged += (sender, args) => UpdateButtons();
+            settings.Controls.Add(gathererMultiplier);
+            AppendFeatureRow(row, settings, 32F);
         }
 
         private static bool IsDispatchFeature(string id)
@@ -731,7 +907,12 @@ namespace PrisonQoL
                 return;
             var path = directoryBox.Text;
             var selection = restore ? new string[0] : ReadSelection().ToArray();
+            var plantOptions = ReadPlantOptions();
+            if (restore && plantOptions != null)
+                plantOptions = new PlantOptions(false, false, plantOptions.Categories);
             int pickerKey = SelectedMapObjectPickerKey;
+            bool preferencesOnly = !restore && !currentStatus.RequiresUpgrade &&
+                SelectionMatches(currentStatus, selection, pickerKey);
             SetBusy(true);
             SetStatus(restore ? "正在恢复原文件…" : "正在应用所选补丁…", false);
             try
@@ -740,13 +921,19 @@ namespace PrisonQoL
                 try
                 {
                     var updated = await Task.Run(() => {
-                        installer.ApplyWithPickerKey(path, selection, pickerKey);
+                        installer.ApplyWithOptions(path, selection, pickerKey, plantOptions);
                         return installer.Inspect(path);
                     });
                     SetInstalled(updated);
-                    if (updated.RequiresUpgrade || !SelectionMatches(updated, selection, pickerKey))
+                    if (updated.RequiresUpgrade || !SelectionMatches(updated, selection, pickerKey) ||
+                        (featureBoxes.ContainsKey(ConstructionMarkerBufferFeature) &&
+                         updated.ConstructionMarkerBufferPreference != selection.Contains(ConstructionMarkerBufferFeature)) ||
+                        (featureBoxes.ContainsKey(PlantOptions.SprinklerAutoFertilize) &&
+                         updated.SprinklerAutoFertilizePreference != selection.Contains(PlantOptions.SprinklerAutoFertilize)) ||
+                        (plantOptions != null && !plantOptions.SameAs(updated.PlantPreference)))
                         throw new IOException("实际启用的补丁与所选项目不一致。请复查当前目录。");
-                    SetStatus(selection.Length == 0 ? "已恢复应用前的版本。" : "已应用，可从 Steam 正常启动。", false);
+                    SetStatus(preferencesOnly ? "已保存补丁设置。" :
+                        selection.Length == 0 ? "已恢复应用前的版本。" : "已应用，可从 Steam 正常启动。", false);
                 }
                 catch (Exception exception)
                 {
@@ -774,11 +961,27 @@ namespace PrisonQoL
         private IEnumerable<string> ReadSelection()
         {
             bool useDispatch = DispatchOptionsEnabled;
+            bool useSearchProtection = IsFeatureChecked(PlantOptions.SearchProtection);
             foreach (var item in featureBoxes.Where(item =>
-                item.Value.Checked && (!IsDispatchFeature(item.Key) || useDispatch)))
-                yield return item.Key;
+                item.Value.Checked && (!IsDispatchFeature(item.Key) || useDispatch) &&
+                (!PlantOptions.IsSearchCategory(item.Key) || useSearchProtection)))
+                yield return PlantOptions.IsGathererMode(item.Key) ? gathererModes[gathererMultiplier.SelectedIndex] : item.Key;
             if (useDispatch && SelectedCapacityMode != null)
                 yield return SelectedCapacityMode;
+        }
+
+        private bool IsFeatureChecked(string id)
+        {
+            CheckBox check;
+            return featureBoxes.TryGetValue(id, out check) && check.Checked;
+        }
+
+        private PlantOptions ReadPlantOptions()
+        {
+            if (!featureBoxes.ContainsKey(PlantOptions.SearchProtection))
+                return null;
+            return new PlantOptions(IsFeatureChecked(PlantOptions.AutoReplant),
+                IsFeatureChecked(PlantOptions.SearchProtection), PlantOptions.ReadCategories(IsFeatureChecked));
         }
 
         private string SelectedCapacityMode {
@@ -813,6 +1016,9 @@ namespace PrisonQoL
                 return;
             if (dispatchToggle != null)
                 dispatchToggle.Checked = true;
+            CheckBox plantSearch;
+            if (featureBoxes.TryGetValue(PlantOptions.SearchProtection, out plantSearch))
+                plantSearch.Checked = true;
             foreach (var check in featureBoxes.Values.Where(item => item.Enabled))
                 check.Checked = true;
         }
@@ -826,11 +1032,20 @@ namespace PrisonQoL
                 Array.FindIndex(fixedCapacityModes, id => id != null && status.Enabled.Contains(id));
             bool keepUnselectedCapacity = dispatchConfigured && !status.Enabled.Any(PatchCatalog.IsTruckModeChoice);
             bool preferCapacity = preferredCapacity != null && fixedMode < 0 && !keepUnselectedCapacity;
+            var plantOptions = status == null ? null : PlantOptions.ForDisplay(status);
+            int installedMultiplier = status == null ? -1 : Array.FindIndex(gathererModes, status.Enabled.Contains);
+            if (gathererMultiplier != null)
+                gathererMultiplier.SelectedIndex = Math.Max(0, installedMultiplier);
             foreach (var item in featureBoxes)
-                item.Value.Checked = status != null &&
-                    (status.Enabled.Contains(item.Key) ||
-                     (item.Key == DispatchConsoleFeature && (firstApplication || preferCapacity)) ||
-                     (item.Key == BalancedPickupFeature && !dispatchConfigured));
+                item.Value.Checked = PlantOptions.IsPlantFeature(item.Key)
+                    ? plantOptions != null && plantOptions.IsChecked(item.Key)
+                    : PlantOptions.IsGathererMode(item.Key) ? installedMultiplier >= 0
+                    : status != null &&
+                        (status.Enabled.Contains(item.Key) ||
+                         (item.Key == DispatchConsoleFeature && (firstApplication || preferCapacity)) ||
+                         (item.Key == BalancedPickupFeature && !dispatchConfigured) ||
+                         (item.Key == ConstructionMarkerBufferFeature && status.ConstructionMarkerBufferPreference != false) ||
+                         (item.Key == PlantOptions.SprinklerAutoFertilize && status.SprinklerAutoFertilizePreference != false));
             if (mapObjectPickerShortcut != null)
             {
                 var installedKey = status == null ? PatchCatalog.DefaultMapObjectPickerKey : status.MapObjectPickerKey;
@@ -866,7 +1081,7 @@ namespace PrisonQoL
         {
             if (currentStatus != null)
             {
-                var count = currentStatus.Enabled.Count;
+                var count = currentStatus.Enabled.Count(id => !PlantOptions.IsSearchCategory(id));
                 if (currentStatus.RequiresUpgrade)
                     SetStatus("检测到旧版补丁。点击「应用」保留现有勾选并移除已停用的项目。", false);
                 else if (count == 0)
@@ -883,16 +1098,24 @@ namespace PrisonQoL
             UpdateButtons();
         }
 
+        private bool HasPendingOptOut(string id, bool? preference)
+        {
+            CheckBox check;
+            return preference != false && featureBoxes.TryGetValue(id, out check) && !check.Checked;
+        }
+
         private void UpdateButtons()
         {
             var ready = !busy && currentStatus != null;
             bool useDispatch = DispatchOptionsEnabled;
+            bool useSearchProtection = IsFeatureChecked(PlantOptions.SearchProtection);
             if (dispatchToggle != null)
                 dispatchToggle.Enabled = ready;
             foreach (var item in featureBoxes)
                 item.Value.Enabled = ready &&
                     (item.Key != PatchCatalog.StaffMoraleFeature || !currentStatus.HasTyrStaffMorale) &&
-                    (!IsDispatchFeature(item.Key) || useDispatch);
+                    (!IsDispatchFeature(item.Key) || useDispatch) &&
+                    (!PlantOptions.IsSearchCategory(item.Key) || useSearchProtection);
             if (preferredCapacity != null)
             {
                 preferredCapacity.Enabled = ready && useDispatch;
@@ -902,12 +1125,21 @@ namespace PrisonQoL
                 capacityPicker.Enabled = ready && useDispatch && !PreferredCapacitySelected;
             if (mapObjectPickerShortcut != null)
                 mapObjectPickerShortcut.Enabled = ready && featureBoxes[PatchCatalog.MapObjectPicker].Checked;
+            if (gathererMultiplier != null)
+                gathererMultiplier.Enabled = ready && IsFeatureChecked(gathererModes[0]);
             selectAllButton.Enabled = ready;
             detectButton.Enabled = !busy;
             browseButton.Enabled = !busy;
             refreshLink.Enabled = !busy && !String.IsNullOrWhiteSpace(directoryBox.Text);
+            bool optOutPending = ready &&
+                (HasPendingOptOut(ConstructionMarkerBufferFeature, currentStatus.ConstructionMarkerBufferPreference) ||
+                 HasPendingOptOut(PlantOptions.SprinklerAutoFertilize, currentStatus.SprinklerAutoFertilizePreference));
+            var plantOptions = ReadPlantOptions();
+            bool plantSettingsChanged = ready && plantOptions != null &&
+                !plantOptions.SameAs(currentStatus.PlantPreference);
             applyButton.Enabled = ready && (currentStatus.RequiresUpgrade ||
-                !SelectionMatches(currentStatus, ReadSelection(), SelectedMapObjectPickerKey));
+                !SelectionMatches(currentStatus, ReadSelection(), SelectedMapObjectPickerKey) || optOutPending ||
+                plantSettingsChanged);
             applyButton.BackColor = applyButton.Enabled ? Accent : DisabledAccent;
             applyButton.FlatAppearance.BorderColor = applyButton.BackColor;
             restoreButton.Enabled = ready && currentStatus.HasBackup &&
