@@ -4,6 +4,7 @@
 
 #define ENABLE_SPRINKLER_SEED
 #include "../plant_replant/pending.h"
+#include "../farm_automation_interval/cadence.h"
 
 typedef uint8_t Byte;
 
@@ -93,13 +94,12 @@ int ShouldDeferSeedPlot(Byte *world, const ReplantIntent *plot) {
     if (NativeSprinklerSeedingOpcode != 0xf8 || !world || !world[0x46a8]) return 0;
     const double now = READ(double, world, 0x80);
     if (!(now >= 0 && now < (UINT32_MAX >> REPLANT_SEED_TIME_SHIFT) - 1440)) return 0;
-    const int hours = NativeSprinklerCadenceOpcode == 0xf8 ? ReadSeedSprinklerInterval() : 0;
-    const int period = hours >= 2 && hours <= 24 ? hours * 60 : 720;
+    const int minutes = NativeSprinklerCadenceOpcode == 0xf8 ? ReadSeedSprinklerInterval() : 0;
+    const int period = ValidFarmInterval((uint32_t)minutes) ? minutes : StockSprinklerInterval;
     const int minute = (int)now;
-    int phase = (minute - 360) % period;
-    if (phase < 0) phase += period;
+    const int phase = SprinklerPhase(minute, period);
     /* Allow the sprinkler's update to run during the opening minutes of its cycle. */
-    if (phase >= 2 && phase < 60) return 0;
+    if (phase >= 2 && phase < SprinklerActiveMinutes(period)) return 0;
     const uint32_t due = (uint32_t)(phase < 2 ? minute - phase : minute + period - phase);
     if ((plot->reserved & REPLANT_SEED_WAIT) && due != (plot->reserved >> REPLANT_SEED_TIME_SHIFT)) return 0;
 

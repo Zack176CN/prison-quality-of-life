@@ -2,6 +2,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "../farm_automation_interval/cadence.h"
+
 typedef uint8_t Byte;
 typedef struct {
     uint64_t handle;
@@ -172,8 +174,8 @@ bool CheckHarvestMachine(const Byte *device) {
     }
     const double last = READ(float, device, scythe ? 0x258 : 0x260);
     if (last > now || !(last >= -3.5e38)) return false;
-    const int32_t hours = FarmAutomationHookOpcode == 0xf8 ? ReadFarmAutomationInterval() : 0;
-    const double start = last + (hours >= 2 && hours <= 24 ? hours * 60 : 360);
+    const int32_t minutes = FarmAutomationHookOpcode == 0xf8 ? ReadFarmAutomationInterval() : 0;
+    const double start = last + (ValidFarmInterval((uint32_t)minutes) ? minutes : 360);
     probe->device = handle;
     probe->due = active || start < now ? now : start;
     return true;

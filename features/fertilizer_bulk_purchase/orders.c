@@ -2,6 +2,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "../farm_automation_interval/cadence.h"
+
 enum {
     Compost = 0x174, Premium = 0x1aa, Shed = 0x179,
     CompostMode = 1, PremiumMode = 2, Garden = 0x2d, Orchard = 0x2e, Farm = 0x2f, FlowerGarden = 0x31,
@@ -10,7 +12,7 @@ enum {
     FirstCrop = 0x175, FirstFlower = 0x19e, LastFlower = 0x1a2, ShedSlotLimit = 34,
     EncodedOrderLength = 57, EncodedCadenceLength = 21,
     LedgerCheckInterval = 15, InitialBuyInterval = 120,
-    InitialSeedHours = 2, MaximumSeedHours = 24, MinutesPerHour = 60,
+    InitialSeedMinutes = 2 * FarmMinutesPerHour,
 };
 
 typedef unsigned char Byte;
@@ -29,11 +31,11 @@ typedef struct {
     uint32_t count;
     uint32_t buyAmount;
     uint32_t buyInterval;
-    uint32_t farmAutomationHours;
+    uint32_t farmAutomationMinutes;
     double nextBuyCheck;
     double nextSeedCheck;
     uint32_t seedBuyAmount;
-    uint32_t seedBuyHours;
+    uint32_t seedBuyMinutes;
 } OrderState;
 
 typedef struct {
@@ -43,7 +45,7 @@ typedef struct {
 } ObjectList;
 
 typedef struct {
-    const Byte **items;
+    Byte **items;
     int32_t capacity;
     int32_t count;
 } MaterialJobs;
@@ -70,6 +72,7 @@ extern Byte *FindRoomAtTile(Byte *world, int32_t x, int32_t y);
 extern void CollectRoomObjects(Byte *world, const uint64_t *room, ObjectList *out, int32_t kind);
 extern void FreeObjectList(void *items);
 extern const MaterialJobs *IndexFarmMaterialJobs(const Byte *index, uint32_t cargoUid);
+extern void RefreshFarmJob(Byte *queue, Byte *job);
 extern const Byte *FindShedSlotJob(const Byte *queue, const uint64_t *shed, int32_t type, int32_t slot);
 extern _Bool PutShedStack(Byte *shed, const uint64_t *cargo, int32_t slot);
 extern uint64_t ReadPendingSeedKinds(const void *world, uint64_t room);
@@ -129,12 +132,12 @@ static void ResetState(OrderState *state, Byte *world) {
     state->count = 0;
     state->buyAmount = 0;
     state->buyInterval = InitialBuyInterval;
-    state->farmAutomationHours = 0;
+    state->farmAutomationMinutes = 0;
     state->nextLedgerCheck = 0;
     state->nextBuyCheck = 0;
     state->nextSeedCheck = 0;
     state->seedBuyAmount = 0;
-    state->seedBuyHours = InitialSeedHours;
+    state->seedBuyMinutes = InitialSeedMinutes;
 }
 
 static OrderState *StateFor(Byte *world) {
@@ -220,38 +223,29 @@ void SetAutoSeedPurchaseAmount(Byte *world, uint32_t amount) {
     state->seedBuyAmount = amount <= MaxSeedBuyAmount ? amount : MaxSeedBuyAmount;
 }
 
-static int ValidSeedHours(uint32_t hours) {
-    return hours >= InitialSeedHours && hours <= MaximumSeedHours;
-}
-
 uint32_t ReadAutoSeedPurchaseInterval(Byte *world) {
-    return world && world == CurrentWorld() ? StateFor(world)->seedBuyHours : InitialSeedHours;
+    return world && world == CurrentWorld() ? StateFor(world)->seedBuyMinutes : InitialSeedMinutes;
 }
 
-void SetAutoSeedPurchaseInterval(Byte *world, uint32_t hours) {
-    if (!world || world != CurrentWorld() || !ValidSeedHours(hours)) return;
+void SetAutoSeedPurchaseInterval(Byte *world, uint32_t minutes) {
+    if (!world || world != CurrentWorld() || !ValidFarmInterval(minutes)) return;
     OrderState *state = StateFor(world);
     if (state->nextSeedCheck > 0) {
-        const double previousCheck = state->nextSeedCheck - state->seedBuyHours * MinutesPerHour;
-        const double next = previousCheck + hours * MinutesPerHour;
+        const double next = state->nextSeedCheck - state->seedBuyMinutes + minutes;
         state->nextSeedCheck = next > 0 ? next : 0;
     }
-    state->seedBuyHours = hours;
-}
-
-static int ValidAutomationInterval(uint32_t hours) {
-    return hours == 0 || (hours >= 2 && hours <= 24);
+    state->seedBuyMinutes = minutes;
 }
 
 int32_t ReadFarmAutomationInterval(void) {
     Byte *world = CurrentWorld();
-    return world ? (int32_t)StateFor(world)->farmAutomationHours : 0;
+    return world ? (int32_t)StateFor(world)->farmAutomationMinutes : 0;
 }
 
-void SetFarmAutomationInterval(int32_t hours) {
+void SetFarmAutomationInterval(int32_t minutes) {
     Byte *world = CurrentWorld();
-    if (world && ValidAutomationInterval((uint32_t)hours))
-        StateFor(world)->farmAutomationHours = (uint32_t)hours;
+    if (world && (minutes == 0 || ValidFarmInterval((uint32_t)minutes)))
+        StateFor(world)->farmAutomationMinutes = (uint32_t)minutes;
 }
 
 void SetAutoFertilizerThreshold(Byte *world, uint32_t amount) {
@@ -262,7 +256,7 @@ void SetAutoFertilizerThreshold(Byte *world, uint32_t amount) {
 
 static int ValidBuyInterval(uint32_t minutes) {
     switch (minutes) {
-        case 120: case 240: case 480: case 720: case 1440: case 2880: case 4320:
+        case 30: case 60: case 120: case 240: case 480: case 720: case 1440: case 2880: case 4320:
         case 7200: case 10080: return 1;
         default: return 0;
     }
@@ -380,17 +374,21 @@ static const Order *FindCargoOrder(const Byte *cargo) {
     return NULL;
 }
 
-static int IdleSeedWorkUsesCargo(const Byte *world, const Order *order) {
+static int IdleFarmInstallation(const Byte *job, uint32_t kind) {
+    return FIELD(const uint32_t, job, 0x20) == InstallObjectJob &&
+           FIELD(const uint32_t, job, 0x4c) == kind && !job[0x58] && !FIELD(const uint32_t, job, 0x5c) &&
+           FIELD(const uint64_t, job, 0x70) == NoHandle && FIELD(const uint64_t, job, 0x78) == NoHandle &&
+           FIELD(const uint64_t, job, 0x80) == NoHandle && FIELD(const uint64_t, job, 0xb8) == NoHandle;
+}
+
+static int OnlyIdleFarmInstallations(const Byte *world, const Order *order) {
     const MaterialJobs *jobs = IndexFarmMaterialJobs(world + 0x1d8, (uint32_t)order->cargo);
     if (!jobs || !jobs->items || jobs->count > jobs->capacity) return 0;
     int hasPlanting = 0;
     for (int32_t i = 0; i < jobs->count; ++i) {
         const Byte *job = jobs->items[i];
         if (!job || FIELD(const uint64_t, job, 0xc0) != order->cargo) continue;
-        if (FIELD(const uint32_t, job, 0x20) != InstallObjectJob ||
-            FIELD(const uint32_t, job, 0x4c) != order->kind || job[0x58] || FIELD(const uint32_t, job, 0x5c) ||
-            FIELD(const uint64_t, job, 0x70) != NoHandle || FIELD(const uint64_t, job, 0x78) != NoHandle ||
-            FIELD(const uint64_t, job, 0x80) != NoHandle || FIELD(const uint64_t, job, 0xb8) != NoHandle) return 0;
+        if (!IdleFarmInstallation(job, order->kind)) return 0;
         hasPlanting = 1;
     }
     return hasPlanting;
@@ -400,7 +398,7 @@ int HasBoundFertilizer(const Byte *cargo) {
     const Order *order = FindCargoOrder(cargo);
     if (!order) return 0;
     /* Native planting can stage this seed without changing the paid destination. */
-    return !SeedRoom(order->kind) || !IdleSeedWorkUsesCargo(CurrentWorld(), order);
+    return !SeedRoom(order->kind) || !OnlyIdleFarmInstallations(CurrentWorld(), order);
 }
 
 int BoundFarmDeliveryMatches(const Byte *cargo, const uint64_t *shed) {
@@ -519,38 +517,39 @@ static uint64_t UnstockedQueuedSeeds(Byte *world, const Byte *room, const Byte *
     return missing;
 }
 
-static Byte *IdleShedFertilizer(Byte *world, const Byte *shed, uint32_t slot) {
+static Byte *IdleShedStock(Byte *world, const Byte *shed, uint32_t slot) {
     const uint64_t *shedHandle = (const uint64_t *)(shed + 0x38);
     const uint64_t *handle = (const uint64_t *)(shed + 0xd8 + slot * 8);
     Byte *stack = ResolveObject(world, handle);
     if (!stack || stack[0x6c] || stack[0x70] || Kind(stack) != 2 ||
         FIELD(const uint64_t, stack, 0x98) != *shedHandle ||
-        !FertilizerKind(FIELD(const uint32_t, stack, 0x238))) return NULL;
+        !OrderLimit(FIELD(const uint32_t, stack, 0x238))) return NULL;
     const int32_t units = FIELD(const int32_t, stack, 0x23c);
-    if (units <= 0 || units > MaxBuyAmount || FindShedSlotJob(world + 0xe8, shedHandle, StoreInObjectJob, (int32_t)slot))
+    if (units <= 0 || units > 5000 || FindShedSlotJob(world + 0xe8, shedHandle, StoreInObjectJob, (int32_t)slot))
         return NULL;
     const MaterialJobs *source = IndexFarmMaterialJobs(world + 0x1d8, (uint32_t)*handle);
     const MaterialJobs *target = IndexFarmMaterialJobs(world + 0x220, (uint32_t)*handle);
     return (source && source->count) || (target && target->count) ? NULL : stack;
 }
 
-static void ConsolidateShedFertilizer(Byte *world, Byte *shed, uint32_t slots, uint32_t needed) {
+static int ConsolidateShedStock(Byte *world, Byte *shed, uint32_t slots, uint32_t needed) {
+    uint32_t freed = 0;
     for (uint32_t target = 0; target < slots; ++target) {
-        Byte *stock = IdleShedFertilizer(world, shed, target);
+        Byte *stock = IdleShedStock(world, shed, target);
         if (!stock) continue;
         for (uint32_t source = target + 1; source < slots; ++source) {
-            Byte *donor = IdleShedFertilizer(world, shed, source);
+            Byte *donor = IdleShedStock(world, shed, source);
             if (!donor || donor == stock || FIELD(uint32_t, stock, 0x238) != FIELD(uint32_t, donor, 0x238) ||
-                FIELD(uint32_t, stock, 0x44) != FIELD(uint32_t, donor, 0x44) ||
-                FIELD(int32_t, stock, 0x23c) + FIELD(int32_t, donor, 0x23c) > MaxBuyAmount) continue;
+                FIELD(uint32_t, stock, 0x44) != FIELD(uint32_t, donor, 0x44)) continue;
             uint64_t *sourceSlot = (uint64_t *)(shed + 0xd8 + source * 8);
             const uint64_t handle = *sourceSlot;
-            /* The stock intake otherwise counts the incoming crate twice against the shed total. */
+            /* Let native intake enforce the current capacity on the resulting total. */
             *sourceSlot = NoHandle;
             if (!PutShedStack(shed, &handle, (int32_t)target)) *sourceSlot = handle;
-            else if (--needed == 0) return;
+            else if (++freed == needed) return 1;
         }
     }
+    return freed != 0;
 }
 
 static uint32_t ReceivableReserved(Byte *shed, uint32_t slots, uint64_t reservations,
@@ -617,7 +616,7 @@ static void BuySeedsForShed(OrderState *state, Byte *shed, const Byte *room, uin
             const uint32_t kind = FirstCrop + (uint32_t)__builtin_ctzll(active);
             if (SeedRoom(kind) == roomKind && FindShedSlot(shed, kind, 0, 1) < 0) ++needed;
         }
-        if (needed) ConsolidateShedFertilizer(state->world, shed, slots, needed);
+        if (needed) ConsolidateShedStock(state->world, shed, slots, needed);
     }
 
     uint64_t reservations = 0;
@@ -629,28 +628,73 @@ static void BuySeedsForShed(OrderState *state, Byte *shed, const Byte *room, uin
     PurchaseSeedKinds(state, shed, slots, roomKind, existing, &reservations);
 }
 
+static uint32_t ReceivableFertilizer(OrderState *state, Byte *shed, uint32_t kind, uint32_t slots,
+                                    uint32_t limit, int outstandingSeed) {
+    if (!outstandingSeed) return ReceivableUnits(shed, kind, limit);
+    uint64_t reservations = 0;
+    uint64_t unsettledKinds = 0;
+    uint32_t slot;
+    ReserveOutstanding(state, shed, slots, &reservations, &unsettledKinds);
+    if (ShedAdmissionInstruction != 0xe9 && limit > CrateLimit(kind)) limit = CrateLimit(kind);
+    return ReceivableReserved(shed, slots, reservations, kind, limit, &slot);
+}
+
+static void ResumePaidFertilizer(Byte *world, Byte *shed, uint32_t slots, const Order *order) {
+    if (!ValidHandle(order->cargo) || BoundStoreJob(world, order, NULL)) return;
+    const Byte *cargo = ResolveObject(world, &order->cargo);
+    if (!cargo || cargo[0x6c] || cargo[0x6e] || cargo[0x70] || FIELD(const uint32_t, cargo, 0xa8) ||
+        ValidHandle(FIELD(const uint64_t, cargo, 0x98))) return;
+    const Byte *source = FindRoomAtTile(world, Tile(cargo, 0x48), Tile(cargo, 0x4c));
+    if (!source || source[0xc2]) return;
+    const uint32_t sourceKind = FIELD(const uint32_t, source, 0x38);
+    if (sourceKind != Storage && sourceKind != Deliveries) return;
+
+    const uint32_t subtype = FIELD(const uint32_t, cargo, 0x44);
+    int32_t slot = FindShedSlot(shed, order->kind, subtype, order->units);
+    if (slot < 0 && ConsolidateShedStock(world, shed, slots, 1))
+        slot = FindShedSlot(shed, order->kind, subtype, order->units);
+    if (slot < 0 || !OnlyIdleFarmInstallations(world, order)) return;
+
+    /* Recover a stored crate claimed by idle field work without cancelling that work. */
+    RouteBoundFertilizer(world, cargo);
+    if (!BoundStoreJob(world, order, NULL)) return;
+    for (;;) {
+        const MaterialJobs *jobs = IndexFarmMaterialJobs(world + 0x1d8, (uint32_t)order->cargo);
+        if (!jobs || !jobs->items || jobs->count > jobs->capacity) return;
+        Byte *job = NULL;
+        for (int32_t i = jobs->count; i-- > 0;) {
+            Byte *candidate = jobs->items[i];
+            if (candidate && FIELD(const uint64_t, candidate, 0xc0) == order->cargo &&
+                IdleFarmInstallation(candidate, order->kind)) {
+                job = candidate;
+                break;
+            }
+        }
+        if (!job) return;
+        FIELD(uint64_t, job, 0xc0) = NoHandle;
+        RefreshFarmJob(world + 0xe8, job);
+    }
+}
+
 static void BuyFertilizerForShed(OrderState *state, Byte *shed, uint32_t kind, uint32_t slots) {
     const uint64_t handle = Handle(shed);
+    Byte *world = state->world;
+    const int expanded = ShedAdmissionInstruction == 0xe9;
     int outstandingSeed = 0;
     for (uint32_t i = 0; i < state->count; ++i) {
         const Order *order = &state->orders[i];
         if (order->shed != handle) continue;
-        if (FertilizerKind(order->kind)) return;
+        if (FertilizerKind(order->kind)) {
+            if (expanded) ResumePaidFertilizer(world, shed, slots, order);
+            return;
+        }
         outstandingSeed = 1;
     }
-    Byte *world = state->world;
-    uint32_t limit = AffordableUnits(world, kind, state->buyAmount);
-    uint32_t units;
-    if (outstandingSeed) {
-        uint64_t reservations = 0;
-        uint64_t unsettledKinds = 0;
-        uint32_t slot;
-        ReserveOutstanding(state, shed, slots, &reservations, &unsettledKinds);
-        if (ShedAdmissionInstruction != 0xe9 && limit > CrateLimit(kind)) limit = CrateLimit(kind);
-        units = ReceivableReserved(shed, slots, reservations, kind, limit, &slot);
-    } else {
-        units = ReceivableUnits(shed, kind, limit);
-    }
+    const uint32_t limit = AffordableUnits(world, kind, state->buyAmount);
+    if (!limit) return;
+    uint32_t units = ReceivableFertilizer(state, shed, kind, slots, limit, outstandingSeed);
+    if (!units && expanded && ConsolidateShedStock(world, shed, slots, 1))
+        units = ReceivableFertilizer(state, shed, kind, slots, limit, outstandingSeed);
     if (units) BuyFertilizer(world, kind, shed, units);
 }
 
@@ -666,7 +710,7 @@ void CheckAutomaticFertilizer(Byte *ledger) {
     if (!state->count && !buyEnabled && !seedEnabled) return;
     /* A clock reset should neither stall future checks nor trigger an extra purchase. */
     if (state->nextBuyCheck - now > state->buyInterval + 1.0) state->nextBuyCheck = now + state->buyInterval;
-    const uint32_t seedInterval = state->seedBuyHours * MinutesPerHour;
+    const uint32_t seedInterval = state->seedBuyMinutes;
     if (state->nextSeedCheck - now > seedInterval + 1.0) state->nextSeedCheck = now + seedInterval;
     const int buyDue = buyEnabled && now >= state->nextBuyCheck;
     const int seedDue = seedEnabled && now >= state->nextSeedCheck;
@@ -725,6 +769,7 @@ static const NativeString OldPolicyKey = {.data.inlineText = "QoLFertPolicy", .l
 static const NativeString AmountKey = {.data.inlineText = "QoLFertBuyUnits", .length = 15, .capacity = 15};
 static const NativeString CadenceKey = {.data.inlineText = "QoLFertCadence", .length = 14, .capacity = 15};
 static const NativeString AutomationKey = {.data.inlineText = "QoLFarmAutoHrs", .length = 14, .capacity = 15};
+static const NativeString AutomationMinutesKey = {.data.inlineText = "QoLFarmAutoMin", .length = 14, .capacity = 15};
 static const NativeString SeedAmountKey = {.data.inlineText = "QoLSeedBuyUnits", .length = 15, .capacity = 15};
 static const NativeString SeedCadenceKey = {.data.inlineText = "QoLSeedCadence", .length = 14, .capacity = 15};
 
@@ -758,18 +803,25 @@ static uint32_t LoadCadence(void *root, const NativeString *key, double *nextChe
 void SaveFertilizerOrders(Byte *world, void *root) {
     if (!root || !world || world != CurrentWorld()) return;
     OrderState *state = StateFor(world);
-    if (state->farmAutomationHours || FarmAutomationPolicyEnabled()) {
+    if (state->farmAutomationMinutes || FarmAutomationPolicyEnabled()) {
+        const uint32_t minutes = state->farmAutomationMinutes;
+        /* Keep the whole-hour key readable by older patch versions. */
         Byte *automation = InsertSaveProperty(root, &AutomationKey);
         if (automation) {
             FIELD(uint32_t, automation, 0x20) = 1;
-            FIELD(uint32_t, automation, 0x24) = state->farmAutomationHours;
+            FIELD(uint32_t, automation, 0x24) = minutes / FarmMinutesPerHour;
+        }
+        automation = InsertSaveProperty(root, &AutomationMinutesKey);
+        if (automation) {
+            FIELD(uint32_t, automation, 0x20) = 1;
+            FIELD(uint32_t, automation, 0x24) = minutes;
         }
     }
     const int fertilizerActive = FarmPurchasePolicyEnabled();
     const int seedActive = FarmSeedPolicyEnabled();
     if (fertilizerActive || seedActive) PruneArrivedOrders(state);
-    if (seedActive || state->seedBuyAmount || state->seedBuyHours != InitialSeedHours || state->nextSeedCheck) {
-        SaveCadence(root, &SeedCadenceKey, state->seedBuyHours * MinutesPerHour, state->nextSeedCheck);
+    if (seedActive || state->seedBuyAmount || state->seedBuyMinutes != InitialSeedMinutes || state->nextSeedCheck) {
+        SaveCadence(root, &SeedCadenceKey, state->seedBuyMinutes, state->nextSeedCheck);
         Byte *seedAmount = InsertSaveProperty(root, &SeedAmountKey);
         if (seedAmount) {
             FIELD(uint32_t, seedAmount, 0x20) = 1;
@@ -809,7 +861,14 @@ void LoadFertilizerOrders(Byte *world, void *root) {
     const Byte *automation = FindSaveProperty(root, &AutomationKey);
     if (automation && FIELD(const uint32_t, automation, 0x20) == 1) {
         const uint32_t hours = FIELD(const uint32_t, automation, 0x24);
-        if (ValidAutomationInterval(hours)) state->farmAutomationHours = hours;
+        if (hours <= MaximumFarmInterval / FarmMinutesPerHour)
+            state->farmAutomationMinutes = hours * FarmMinutesPerHour;
+    }
+    automation = FindSaveProperty(root, &AutomationMinutesKey);
+    if (automation && FIELD(const uint32_t, automation, 0x20) == 1) {
+        const uint32_t minutes = FIELD(const uint32_t, automation, 0x24);
+        if (minutes == 0 || ValidFarmInterval(minutes))
+            state->farmAutomationMinutes = minutes;
     }
     double due;
     uint32_t interval = LoadCadence(root, &CadenceKey, &due);
@@ -818,8 +877,8 @@ void LoadFertilizerOrders(Byte *world, void *root) {
         state->nextBuyCheck = due;
     }
     interval = LoadCadence(root, &SeedCadenceKey, &due);
-    if (interval % MinutesPerHour == 0 && ValidSeedHours(interval / MinutesPerHour)) {
-        state->seedBuyHours = interval / MinutesPerHour;
+    if (ValidFarmInterval(interval)) {
+        state->seedBuyMinutes = interval;
         state->nextSeedCheck = due;
     }
     const Byte *seedAmount = FindSaveProperty(root, &SeedAmountKey);

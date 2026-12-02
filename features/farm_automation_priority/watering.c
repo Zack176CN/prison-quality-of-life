@@ -3,6 +3,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "../farm_automation_interval/cadence.h"
+
 typedef uint8_t Byte;
 #define READ(type, object, offset) (*(type const *)((object) + (offset)))
 
@@ -30,16 +32,15 @@ bool ReserveSprinklerWatering(Byte *sprinkler, Byte *crop) {
     const double last_water = READ(float, crop, 0x25c);
     if (!(now >= 0 && now < INT32_MAX - 1440 && last_water <= now && last_water >= 0)) return false;
 
-    const uint32_t hours = NativeSprinklerCadenceOpcode == 0xf8 ? ReadFarmAutomationInterval() : 0;
-    const int32_t period = hours - 2 <= 22 ? (int32_t)hours * 60 : 720;
-    const int32_t minute = (int32_t)now;
-    int32_t phase = (minute - 360) % period;
-    if (phase < 0) phase += period;
-    if (phase < 60 && now - last_water <= 1) return true;
-    if (phase >= 2 && phase < 60) return false;
+    const uint32_t minutes = NativeSprinklerCadenceOpcode == 0xf8 ? ReadFarmAutomationInterval() : 0;
+    const int32_t period = ValidFarmInterval(minutes) ? (int32_t)minutes : StockSprinklerInterval;
+    const int32_t active = SprinklerActiveMinutes(period);
+    const int32_t phase = SprinklerPhase((int32_t)now, period);
+    if (phase < active && now - last_water <= 1) return true;
+    if (phase >= 2 && phase < active) return false;
 
     const int32_t wait = phase < 2 ? 1 : period - phase + 1;
-    if (now - last_water + wait >= 1440 || (phase >= 60 && sprinkler[0x250])) return false;
+    if (now - last_water + wait >= 1440 || (phase >= active && sprinkler[0x250])) return false;
     *(float *)(crop + 0x250) = (float)wait;
     return true;
 }

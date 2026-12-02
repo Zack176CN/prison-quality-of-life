@@ -5,8 +5,6 @@ from struct import pack
 
 STOCK_THRESHOLD = 0xB1BB48
 STOCK_MINUTES = 360.0
-MIN_HOURS = 2
-MAX_HOURS = 24
 
 
 def call(origin, destination):
@@ -21,8 +19,9 @@ def threshold_reader(origin, interval_reader):
     # RCX can hold Game. XMM1 and XMM2 hold elapsed time and the world timestamp.
     code = bytes.fromhex("48 83 EC 38 F2 0F 11 4C 24 20 F2 0F 11 54 24 28 48 89 4C 24 30")
     code += call(origin + len(code), interval_reader)
-    use_stock = b"\x8D\x48" + pack("<b", -MIN_HOURS) + b"\x83\xF9" + bytes((MAX_HOURS - MIN_HOURS,))
-    custom = bytes.fromhex("6B C0 3C F2 0F 2A C0 EB 08")  # Convert hours to game minutes.
+    # The reader supplies game minutes (0 leaves the stock threshold in place).
+    use_stock = bytes.fromhex("8D 48 E2 81 F9") + pack("<I", 24 * 60 - 30)
+    custom = bytes.fromhex("F2 0F 2A C0 EB 08")
     code += use_stock + bytes((0x77, len(custom))) + custom
     load_stock = bytes.fromhex("F2 0F 10 05")
     code += load_stock + pack("<i", STOCK_THRESHOLD - (origin + len(code) + 8))

@@ -21,6 +21,8 @@ namespace PrisonQoL
         public bool? ConstructionMarkerBufferPreference { get; internal set; }
         internal PlantOptions PlantPreference { get; set; }
         internal bool? SprinklerAutoFertilizePreference { get; set; }
+        internal ShedCapacities ShedCapacityPreference { get; set; }
+        internal string[] DisabledCropSelection { get; set; }
 
         internal InstallStatus(string gamePath, string baseName, string backupPath,
             bool hasBackup, IEnumerable<string> enabled, bool hasTyrStaffMorale, bool requiresUpgrade = false,
@@ -45,6 +47,8 @@ namespace PrisonQoL
         private const string ConstructionMarkerPreferenceFile = "construction-marker-buffer-cleanup.txt";
         private const string PlantPreferenceFile = "plant-options.txt";
         private const string SprinklerPreferenceFile = "sprinkler-auto-fertilize.txt";
+        private const string ShedCapacityPreferenceFile = "shed-capacities.txt";
+        private const string CropSelectionPreferenceFile = "crop-management.txt";
         private static readonly StringComparer DigestComparer = StringComparer.OrdinalIgnoreCase;
         private readonly PatchCatalog catalog;
         private readonly bool hasConstructionMarkerBufferCleanup;
@@ -62,6 +66,7 @@ namespace PrisonQoL
         }
 
         internal IEnumerable<string> FeatureIds { get { return catalog.FeatureIds; } }
+        internal bool HasConfigurableShedCapacity { get { return catalog.HasConfigurableShedCapacity; } }
 
         public InstallStatus Inspect(string gameDirectory)
         {
@@ -73,6 +78,10 @@ namespace PrisonQoL
                 status.PlantPreference = ReadPlantPreference(backupFolder);
             if (hasSprinklerAutoFertilize)
                 status.SprinklerAutoFertilizePreference = ReadTogglePreference(backupFolder, SprinklerPreferenceFile);
+            if (HasConfigurableShedCapacity && status.ShedCapacityPreference == null)
+                status.ShedCapacityPreference = ReadShedCapacityPreference(backupFolder);
+            if (!status.Enabled.Any(PlantOptions.IsCropManagementFeature))
+                status.DisabledCropSelection = ReadDisabledCropSelection(backupFolder);
             return status;
         }
 
@@ -89,6 +98,18 @@ namespace PrisonQoL
         internal void ApplyWithOptions(string gameDirectory, IEnumerable<string> selected, int? mapObjectPickerKey,
             PlantOptions plantOptions)
         {
+            ApplyCore(gameDirectory, selected, mapObjectPickerKey, plantOptions, null, null, false);
+        }
+
+        internal void ApplyWithCropOptions(string gameDirectory, IEnumerable<string> selected, int? mapObjectPickerKey,
+            PlantOptions plantOptions, ShedCapacities shedCapacities, string[] disabledCropSelection)
+        {
+            ApplyCore(gameDirectory, selected, mapObjectPickerKey, plantOptions, shedCapacities, disabledCropSelection, true);
+        }
+
+        private void ApplyCore(string gameDirectory, IEnumerable<string> selected, int? mapObjectPickerKey,
+            PlantOptions plantOptions, ShedCapacities shedCapacities, string[] disabledCropSelection, bool updateCropManager)
+        {
             if (selected == null)
                 throw new ArgumentNullException("selected");
             var requested = new HashSet<string>(selected, StringComparer.Ordinal);
@@ -104,6 +125,12 @@ namespace PrisonQoL
             var backupFolder = Path.GetDirectoryName(initial.Status.BackupPath);
             bool cleanupConstructionMarkers = requested.Contains(PatchCatalog.ConstructionMarkerBufferCleanup);
             bool fertilizeWithSprinklers = requested.Contains(PlantOptions.SprinklerAutoFertilize);
+            var installedShedCapacities = initial.Status.ShedCapacityPreference;
+            if (HasConfigurableShedCapacity)
+                shedCapacities = shedCapacities ?? installedShedCapacities ?? ReadShedCapacityPreference(backupFolder);
+            if (disabledCropSelection != null && (requested.Any(PlantOptions.IsCropManagementFeature) ||
+                !disabledCropSelection.All(id => PlantOptions.IsCropManagementFeature(id) && FeatureIds.Contains(id))))
+                throw new ArgumentException("作物管理设置与所选补丁不一致。");
             if (hasPlantOptions)
             {
                 plantOptions = plantOptions ?? PlantOptions.FromSelection(requested, ReadPlantPreference(backupFolder));
@@ -111,12 +138,15 @@ namespace PrisonQoL
                     throw new ArgumentException("植物保护设置与所选补丁不一致。");
             }
             bool selectionUnchanged = !initial.Status.RequiresUpgrade && initial.Status.Enabled.SetEquals(requested) &&
-                initial.Status.MapObjectPickerKey == pickerKey;
+                initial.Status.MapObjectPickerKey == pickerKey && (installedShedCapacities == null ||
+                installedShedCapacities.SameAs(shedCapacities));
             if (selectionUnchanged && (!hasConstructionMarkerBufferCleanup ||
                 ReadTogglePreference(backupFolder, ConstructionMarkerPreferenceFile) == cleanupConstructionMarkers) &&
                 (!hasSprinklerAutoFertilize ||
                  ReadTogglePreference(backupFolder, SprinklerPreferenceFile) == fertilizeWithSprinklers) &&
-                (!hasPlantOptions || plantOptions.SameAs(ReadPlantPreference(backupFolder))))
+                (!hasPlantOptions || plantOptions.SameAs(ReadPlantPreference(backupFolder))) &&
+                (!HasConfigurableShedCapacity || shedCapacities.SameAs(ReadShedCapacityPreference(backupFolder))) &&
+                (!updateCropManager || SameCropSelection(disabledCropSelection, ReadDisabledCropSelection(backupFolder))))
                 return;
 
             Directory.CreateDirectory(backupFolder);
@@ -129,7 +159,7 @@ namespace PrisonQoL
 
                 if (!selectionUnchanged)
                 {
-                    var replacement = catalog.CreateImageWithPickerKey(current.Build, current.BaseImage, requested, pickerKey);
+                    var replacement = catalog.CreateImageWithOptions(current.Build, current.BaseImage, requested, pickerKey, shedCapacities);
                     var replacementHash = PatchCatalog.Hash(replacement);
                     EnsureBackup(current.Status.BackupPath, current.BaseImage);
                     if (!DigestComparer.Equals(current.InstalledHash, replacementHash))
@@ -143,7 +173,40 @@ namespace PrisonQoL
                 if (hasSprinklerAutoFertilize &&
                     ReadTogglePreference(backupFolder, SprinklerPreferenceFile) != fertilizeWithSprinklers)
                     WritePreference(backupFolder, SprinklerPreferenceFile, fertilizeWithSprinklers ? "on" : "off");
+                if (HasConfigurableShedCapacity && !shedCapacities.SameAs(ReadShedCapacityPreference(backupFolder)))
+                    WritePreference(backupFolder, ShedCapacityPreferenceFile, shedCapacities.PreferenceValue);
+                if (updateCropManager && !SameCropSelection(disabledCropSelection, ReadDisabledCropSelection(backupFolder)))
+                    WritePreference(backupFolder, CropSelectionPreferenceFile,
+                        disabledCropSelection == null ? "on" : "off:" + String.Join(",", disabledCropSelection));
             }
+        }
+
+        internal static bool SameCropSelection(string[] first, string[] second)
+        {
+            if (first == null || second == null)
+                return first == second;
+            return new HashSet<string>(first, StringComparer.Ordinal).SetEquals(second);
+        }
+
+        private string[] ReadDisabledCropSelection(string backupFolder)
+        {
+            string value = ReadPreference(backupFolder, CropSelectionPreferenceFile);
+            if (value == null || !value.StartsWith("off:", StringComparison.Ordinal))
+                return null;
+            return value.Substring(4).Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
+                .Where(id => PlantOptions.IsCropManagementFeature(id) && FeatureIds.Contains(id)).ToArray();
+        }
+
+        private static ShedCapacities ReadShedCapacityPreference(string backupFolder)
+        {
+            return ShedCapacities.ParsePreference(ReadPreference(backupFolder, ShedCapacityPreferenceFile)) ?? ShedCapacities.Default;
+        }
+
+        private static string ReadPreference(string backupFolder, string filename)
+        {
+            try { return File.ReadAllText(Path.Combine(backupFolder, filename)).Trim(); }
+            catch (IOException) { return null; }
+            catch (UnauthorizedAccessException) { return null; }
         }
 
         private static bool? ReadTogglePreference(string backupFolder, string filename)
@@ -229,21 +292,26 @@ namespace PrisonQoL
                     if (enabled != null)
                     {
                         int pickerKey = PatchCatalog.ReadMapObjectPickerKey(build, installed, enabled);
-                        var expected = catalog.CreateImageWithPickerKey(build, baseImage, enabled, pickerKey);
+                        var shedCapacities = PatchCatalog.ReadShedCapacities(build, installed, enabled);
+                        var expected = catalog.CreateImageWithOptions(build, baseImage, enabled, pickerKey, shedCapacities);
                         if (DigestComparer.Equals(PatchCatalog.Hash(expected), installedHash))
                         {
                             var status = new InstallStatus(gamePath, build.Name, backup, true, enabled, build.HasTyrStaffMorale,
                                 mapObjectPickerKey: pickerKey);
+                            status.ShedCapacityPreference = shedCapacities;
                             return new ResolvedInstall(status, build, baseImage, installedHash);
                         }
                     }
 
                     int legacyKey;
-                    var legacyFeatures = catalog.DetectPreviousFeatures(build, baseImage, installed, installedHash, out legacyKey);
+                    ShedCapacities legacyCapacities;
+                    var legacyFeatures = catalog.DetectPreviousOptions(build, baseImage, installed, installedHash,
+                        out legacyKey, out legacyCapacities);
                     if (legacyFeatures != null)
                     {
                         var status = new InstallStatus(gamePath, build.Name, backup, true, legacyFeatures, build.HasTyrStaffMorale,
                             true, legacyKey);
+                        status.ShedCapacityPreference = legacyCapacities;
                         return new ResolvedInstall(status, build, baseImage, installedHash);
                     }
                 }

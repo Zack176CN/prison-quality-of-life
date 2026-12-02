@@ -60,6 +60,13 @@ namespace PrisonQoL
             return id == AutoReplant || id == SearchProtection || IsSearchCategory(id);
         }
 
+        internal static bool IsCropManagementFeature(string id)
+        {
+            return IsPlantFeature(id) || id == SprinklerAutoFertilize || id == FertilizerShedCapacity2000 ||
+                id == FertilizerBulkPurchase || id == FarmAutomationInterval || id == SprinklerSeedSowing ||
+                id == FarmAutomationPriority || IsGathererMode(id);
+        }
+
         internal static int ReadCategories(Func<string, bool> isChecked)
         {
             int categories = 0;

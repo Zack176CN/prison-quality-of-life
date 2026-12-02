@@ -1,4 +1,4 @@
-/* Add one row per fertilizer to the expanded Shed's stock hover tooltip. */
+/* Summarize the expanded Shed's stock while retaining native seed names. */
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -24,6 +24,7 @@ extern const Byte *Game;
 extern const void *LanguageLibrary;
 extern const NativeName GameLanguage;
 extern const char CompostNameKey[], PremiumNameKey[];
+extern const int32_t ShedFertilizerCapacity;
 
 enum { SHED = 0x179, COMPOST = 0x174, PREMIUM = 0x1aa, MAX_SLOTS = 5, LINE_CAPACITY = 92 };
 
@@ -56,24 +57,59 @@ static void fertilizer_label(uint32_t *text, unsigned *length, bool premium, boo
     while (*label) text[(*length)++] = *label++;
 }
 
-static void append_stock(void *tooltip, uint64_t units, bool premium, bool use_chinese) {
-    uint32_t text[LINE_CAPACITY];
-    unsigned length = 0;
-    fertilizer_label(text, &length, premium, use_chinese);
-    text[length++] = use_chinese ? U'：' : ':';
-    if (!use_chinese) text[length++] = ' ';
+static void append_units(uint32_t *text, unsigned *length, uint64_t units) {
     uint32_t digits[20];
     unsigned count = 0;
     do {
         digits[count++] = '0' + (uint32_t)(units % 10);
         units /= 10;
     } while (units);
-    while (count) text[length++] = digits[--count];
-    const uint32_t *capacity = U"/2000";
-    while (*capacity) text[length++] = *capacity++;
+    while (count) text[(*length)++] = digits[--count];
+}
+
+static void append_stock(void *tooltip, uint64_t units, bool premium, bool use_chinese) {
+    uint32_t text[LINE_CAPACITY];
+    unsigned length = 0;
+    fertilizer_label(text, &length, premium, use_chinese);
+    text[length++] = use_chinese ? U'：' : ':';
+    if (!use_chinese) text[length++] = ' ';
+    append_units(text, &length, units);
+    text[length++] = '/';
+    append_units(text, &length, (uint32_t)ShedFertilizerCapacity);
     text[length] = 0;
     const WideText line = {{.long_text = text}, length, LINE_CAPACITY - 1};
     AppendStyledShedTooltipLine(tooltip, &line, 1);
+}
+
+static bool shed_stock(const Byte *world, const Byte *object, int32_t slot,
+                       uint32_t *kind, int32_t *units) {
+    const uint64_t *handles = (const uint64_t *)(object + 0xd8);
+    for (int32_t previous = 0; previous < slot; ++previous) {
+        if (handles[previous] == handles[slot]) return false;
+    }
+    const Byte *cargo = ResolveShedCargo(world, handles + slot);
+    if (!cargo || FIELD(uint64_t, cargo, 0x98) != FIELD(uint64_t, object, 0x38)) return false;
+    const uint32_t type = FIELD(uint32_t, cargo, 0x40);
+    *units = type == 2 ? FIELD(int32_t, cargo, 0x23c) : 1;
+    *kind = type == 2 || (type == 1 && !cargo[0x23d]) ? FIELD(uint32_t, cargo, 0x238) : type;
+    return *units > 0;
+}
+
+int32_t SumShedSeedRow(const Byte *object, const Byte *definition, uint32_t product, int32_t current_slot) {
+    const Byte *world = Game ? FIELD(Byte *, Game, 0x198) : 0;
+    const int32_t slots = FIELD(int32_t, definition, 0x7c);
+    if (!world || current_slot < 0 || current_slot >= slots || slots > MAX_SLOTS) return 0;
+
+    uint32_t kind;
+    int32_t units;
+    if (!shed_stock(world, object, current_slot, &kind, &units) || kind != product) return 0;
+    int64_t total = units;
+    for (int32_t slot = 0; slot < slots; ++slot) {
+        if (slot == current_slot || !shed_stock(world, object, slot, &kind, &units) || kind != product) continue;
+        if (slot < current_slot) return 0;
+        total += units;
+    }
+    return total <= INT32_MAX ? (int32_t)total : INT32_MAX;
 }
 
 void RenderExpandedShedStock(const Byte *object, const Byte *definition, void *tooltip, bool show_capacity) {
@@ -83,18 +119,10 @@ void RenderExpandedShedStock(const Byte *object, const Byte *definition, void *t
     const int32_t slots = FIELD(int32_t, definition, 0x7c);
     uint64_t compost = 0, premium = 0;
     if (world && slots > 0 && slots <= MAX_SLOTS) {
-        const uint64_t *handles = (const uint64_t *)(object + 0xd8);
-        const uint64_t shed_id = FIELD(uint64_t, object, 0x38);
         for (int32_t i = 0; i < slots; ++i) {
-            bool repeated = false;
-            for (int32_t previous = 0; previous < i; ++previous) repeated |= handles[previous] == handles[i];
-            if (repeated) continue;
-            const Byte *cargo = ResolveShedCargo(world, handles + i);
-            if (!cargo || FIELD(uint64_t, cargo, 0x98) != shed_id) continue;
-            uint32_t kind = FIELD(uint32_t, cargo, 0x40);
-            const int32_t units = kind == 2 ? FIELD(int32_t, cargo, 0x23c) : 1;
-            if (units <= 0) continue;
-            if (kind == 2 || (kind == 1 && !cargo[0x23d])) kind = FIELD(uint32_t, cargo, 0x238);
+            uint32_t kind;
+            int32_t units;
+            if (!shed_stock(world, object, i, &kind, &units)) continue;
             if (kind == COMPOST) compost += (uint32_t)units;
             if (kind == PREMIUM) premium += (uint32_t)units;
         }

@@ -59,10 +59,9 @@ IFDEF POLICY_TIMING
     cmp FarmAutomationHookOpcode, 0F8h
     jne load_phase
     call ReadFarmAutomationInterval
-    lea edx, [rax - 2]
-    cmp edx, 22
+    lea edx, [rax - 30]
+    cmp edx, 1410
     ja load_phase
-    imul eax, eax, 60
     mov [rsp + 44h], eax
 load_phase:
     mov rax, [rsp + 30h]
@@ -88,7 +87,17 @@ ELSE
     div r8d
 ENDIF
     mov [rsp + 40h], edx
+IFDEF POLICY_TIMING
+    mov eax, 60
+    cmp r8d, 120
+    jge check_spray_window
+    mov eax, r8d
+    shr eax, 1
+check_spray_window:
+    cmp edx, eax
+ELSE
     cmp edx, 60
+ENDIF
     jb check_active_spray
 
     ; One unfertilized crop grows by at most 2 units per native game minute.

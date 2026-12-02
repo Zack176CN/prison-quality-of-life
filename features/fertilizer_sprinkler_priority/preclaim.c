@@ -2,6 +2,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "../farm_automation_interval/cadence.h"
+
 typedef uint8_t Byte;
 
 extern Byte *Game;
@@ -20,7 +22,6 @@ extern const Byte *FindShedStock(Byte *world, const Byte *sprinkler, uint32_t ki
 #define FIELD(type, ptr, offset) (*(type const *)((ptr) + (offset)))
 
 enum {
-    StockSprinklerInterval = 720, SprinklerAnchor = 360, MinutesPerHour = 60,
     BeforeCycleMinutes = 8, FirstCycleMinutes = 2,
     FertilizerInstall = 2, Workman = 0x68, Farmer = 0x173, Compost = 0x174, Premium = 0x1aa,
 };
@@ -28,10 +29,9 @@ enum {
 static bool waiting_for_pulse(Byte *world, const Byte *job, uint32_t kind) {
     const double now = FIELD(double, world, 0x80);
     if (!(now >= 0 && now < 2147483647.0)) return false;
-    const int32_t hours = FarmAutomationHookOpcode == 0xf8 ? ReadFarmAutomationInterval() : 0;
-    const int32_t interval = hours >= 2 && hours <= 24 ? hours * MinutesPerHour : StockSprinklerInterval;
-    int32_t phase = ((int32_t)now - SprinklerAnchor) % interval;
-    if (phase < 0) phase += interval;
+    const int32_t minutes = FarmAutomationHookOpcode == 0xf8 ? ReadFarmAutomationInterval() : 0;
+    const int32_t interval = ValidFarmInterval((uint32_t)minutes) ? minutes : StockSprinklerInterval;
+    const int32_t phase = SprinklerPhase((int32_t)now, interval);
     if (phase >= FirstCycleMinutes && phase < interval - BeforeCycleMinutes) return false;
 
     const int32_t x = FIELD(int32_t, job, 0x24), y = FIELD(int32_t, job, 0x28);

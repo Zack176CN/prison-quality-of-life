@@ -3,6 +3,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "../farm_automation_interval/cadence.h"
+
 typedef struct {
     union { char inline_text[16]; const char *long_text; } value;
     uint64_t length, capacity;
@@ -67,9 +69,9 @@ extern void SetAutoFertilizerInterval(void *world, uint32_t minutes);
 extern uint32_t ReadAutoSeedPurchaseAmount(const void *world);
 extern void SetAutoSeedPurchaseAmount(void *world, uint32_t amount);
 extern uint32_t ReadAutoSeedPurchaseInterval(const void *world);
-extern void SetAutoSeedPurchaseInterval(void *world, uint32_t hours);
+extern void SetAutoSeedPurchaseInterval(void *world, uint32_t minutes);
 extern int32_t ReadFarmAutomationInterval(void);
-extern void SetFarmAutomationInterval(int32_t hours);
+extern void SetFarmAutomationInterval(int32_t minutes);
 extern bool FarmPurchasePolicyEnabled(void);
 extern bool FarmAutomationPolicyEnabled(void);
 extern bool FarmSeedPolicyEnabled(void);
@@ -101,8 +103,10 @@ static const NativeName seed_frequency_label_name = {{.inline_text = "AutoSeedFr
 
 static const struct {
     int32_t minutes;
-    uint32_t english[16], chinese[16];
+    uint32_t english[17], chinese[17];
 } intervals[] = {
+    {MinimumFarmInterval, U"Every 30 minutes", U"每 30 分钟"},
+    {FarmMinutesPerHour, U"Every 1 hour", U"每 1 小时"},
     {120, U"Every 2 hours", U"每 2 小时"},
     {240, U"Every 4 hours", U"每 4 小时"},
     {480, U"Every 8 hours", U"每 8 小时"},
@@ -320,35 +324,35 @@ static void format_frequency_caption(uint8_t *label, FrequencyKind kind) {
     set_wide_caption(label, text, length);
 }
 
-static void add_frequency_options(uint8_t *dropdown) {
-    const bool chinese = is_name(&GameLanguage, "simplifiedchinese", 17);
-    for (size_t i = 0; i < sizeof(intervals) / sizeof(*intervals); ++i) {
-        const uint32_t *text = chinese ? intervals[i].chinese : intervals[i].english;
-        size_t length = 0;
-        while (text[length]) ++length;
-        const WideText option = {text, 0, length, 15};
-        AddNativeDropdownOption(dropdown, &option, intervals[i].minutes, true);
-    }
+static void add_frequency_option(uint8_t *dropdown, const uint32_t *text, int32_t minutes) {
+    size_t length = 0;
+    while (text[length]) ++length;
+    const WideText option = {text, 0, length, length > 15 ? length : 15};
+    AddNativeDropdownOption(dropdown, &option, minutes, true);
 }
 
-static void add_hour_options(uint8_t *dropdown, bool include_original) {
+static void add_frequency_options(uint8_t *dropdown, FrequencyKind kind) {
     const bool chinese = is_name(&GameLanguage, "simplifiedchinese", 17);
-    if (include_original) {
-        const WideText vanilla = {chinese ? U"原版频率" : U"Original timing", 0, chinese ? 4 : 15, 15};
-        AddNativeDropdownOption(dropdown, &vanilla, 0, true);
+    if (kind == AutomationFrequency)
+        add_frequency_option(dropdown, chinese ? U"原版频率" : U"Original timing", 0);
+    if (kind != FertilizerFrequency) {
+        for (size_t i = 0; i < 2; ++i)
+            add_frequency_option(dropdown, chinese ? intervals[i].chinese : intervals[i].english, intervals[i].minutes);
+        for (uint32_t hours = 2; hours <= MaximumFarmInterval / FarmMinutesPerHour; ++hours) {
+            uint32_t text[16];
+            size_t length = 0;
+            const uint32_t *prefix = chinese ? U"每 " : U"Every ";
+            while (*prefix) text[length++] = *prefix++;
+            length += write_amount(text + length, hours);
+            const uint32_t *suffix = chinese ? U" 小时" : U" hours";
+            while (*suffix) text[length++] = *suffix++;
+            text[length] = 0;
+            add_frequency_option(dropdown, text, (int32_t)(hours * FarmMinutesPerHour));
+        }
+        return;
     }
-    for (int32_t hours = 2; hours <= 24; ++hours) {
-        uint32_t text[16];
-        size_t length = 0;
-        const uint32_t *prefix = chinese ? U"每 " : U"Every ";
-        while (*prefix) text[length++] = *prefix++;
-        if (hours >= 10) text[length++] = '0' + (uint32_t)hours / 10;
-        text[length++] = '0' + (uint32_t)hours % 10;
-        const uint32_t *suffix = chinese ? U" 小时" : U" hours";
-        while (*suffix) text[length++] = *suffix++;
-        text[length] = 0;
-        const WideText option = {text, 0, length, 15};
-        AddNativeDropdownOption(dropdown, &option, hours, true);
+    for (size_t i = 0; i < sizeof(intervals) / sizeof(*intervals); ++i) {
+        add_frequency_option(dropdown, chinese ? intervals[i].chinese : intervals[i].english, intervals[i].minutes);
     }
 }
 
@@ -377,19 +381,20 @@ void SelectAutoPurchaseFrequency(uint8_t *dropdown, int32_t minutes) {
     SelectNativeDropdownOption(dropdown, minutes);
 }
 
-static void select_automation_frequency(uint8_t *dropdown, int32_t hours) {
+static void select_automation_frequency(uint8_t *dropdown, int32_t minutes) {
     void *world = current_world();
-    if (world && world == frequency_state(dropdown)->world && (hours == 0 || (hours >= 2 && hours <= 24))) {
-        if (hours != ReadFarmAutomationInterval()) SetFarmAutomationInterval(hours);
-        SelectNativeDropdownOption(dropdown, hours);
+    if (world && world == frequency_state(dropdown)->world && (minutes == 0 || ValidFarmInterval((uint32_t)minutes))) {
+        if (minutes != ReadFarmAutomationInterval()) SetFarmAutomationInterval(minutes);
+        SelectNativeDropdownOption(dropdown, minutes);
     }
 }
 
-static void select_seed_frequency(uint8_t *dropdown, int32_t hours) {
+static void select_seed_frequency(uint8_t *dropdown, int32_t minutes) {
     void *world = current_world();
-    if (world && world == frequency_state(dropdown)->world && hours >= 2 && hours <= 24) {
-        if ((uint32_t)hours != ReadAutoSeedPurchaseInterval(world)) SetAutoSeedPurchaseInterval(world, (uint32_t)hours);
-        SelectNativeDropdownOption(dropdown, hours);
+    if (world && world == frequency_state(dropdown)->world && ValidFarmInterval((uint32_t)minutes)) {
+        if ((uint32_t)minutes != ReadAutoSeedPurchaseInterval(world))
+            SetAutoSeedPurchaseInterval(world, (uint32_t)minutes);
+        SelectNativeDropdownOption(dropdown, minutes);
     }
 }
 
@@ -413,8 +418,7 @@ static void initialize_frequency(void *report, void *world, FrequencyKind kind) 
             state->table[i] = NativeDropdownVtableWithLocator[i];
         state->table[1] = (uintptr_t)&DestroyAutoPurchaseFrequency;
         state->table[5] = selected;
-        if (kind == FertilizerFrequency) add_frequency_options(dropdown);
-        else add_hour_options(dropdown, kind == AutomationFrequency);
+        add_frequency_options(dropdown, kind);
         *(const uintptr_t **)dropdown = state->table + 1;
     }
     state->world = world;

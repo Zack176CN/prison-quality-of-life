@@ -40,6 +40,7 @@ namespace PrisonQoL
         }
 
         public IEnumerable<string> FeatureIds { get { return Array.AsReadOnly(featureIds); } }
+        internal bool HasConfigurableShedCapacity { get { return builds.Any(build => build.HasShedCapacitySlots); } }
 
         public static PatchCatalog Load(Stream stream)
         {
@@ -161,7 +162,15 @@ namespace PrisonQoL
         internal IEnumerable<string> DetectPreviousFeatures(Build build, byte[] source, byte[] current, string checksum,
             out int mapObjectPickerKey)
         {
+            ShedCapacities ignored;
+            return DetectPreviousOptions(build, source, current, checksum, out mapObjectPickerKey, out ignored);
+        }
+
+        internal IEnumerable<string> DetectPreviousOptions(Build build, byte[] source, byte[] current, string checksum,
+            out int mapObjectPickerKey, out ShedCapacities shedCapacities)
+        {
             mapObjectPickerKey = DefaultMapObjectPickerKey;
+            shedCapacities = null;
             string[] known;
             if (build.TryGetLegacyFeatures(checksum, out known))
                 return known;
@@ -178,10 +187,12 @@ namespace PrisonQoL
                 if (enabled == null)
                     continue;
                 int previousKey = ReadMapObjectPickerKey(previous, current, enabled);
-                if (Hash(CreateImageWithPickerKey(previous, source, enabled, previousKey)) != checksum)
+                var previousCapacities = ReadShedCapacities(previous, current, enabled);
+                if (Hash(CreateImageWithOptions(previous, source, enabled, previousKey, previousCapacities)) != checksum)
                     continue;
                 if (featureIds.Contains(MapObjectPicker))
                     mapObjectPickerKey = previousKey;
+                shedCapacities = previousCapacities;
                 return featureIds.Where(enabled.Contains);
             }
             return null;
@@ -213,6 +224,9 @@ namespace PrisonQoL
             if (enabled.Contains(MapObjectPicker) &&
                 !MapObjectPickerKeys.Contains(BitConverter.ToInt32(current, build.MapObjectPickerKeyOffset.Value)))
                 return null;
+            if (enabled.Contains(PlantOptions.FertilizerShedCapacity2000) && build.ShedCapacityOffsets != null &&
+                !build.ShedCapacityOffsets.All(offset => ShedCapacities.IsValid(BitConverter.ToInt32(current, offset))))
+                return null;
             return enabled.Count == 0 ? null : enabled;
         }
 
@@ -233,6 +247,17 @@ namespace PrisonQoL
                 return DefaultMapObjectPickerKey;
             build = build.LayoutFor(enabled);
             return BitConverter.ToInt32(image, build.MapObjectPickerKeyOffset.Value);
+        }
+
+        internal static ShedCapacities ReadShedCapacities(Build build, byte[] image, HashSet<string> enabled)
+        {
+            if (!enabled.Contains(PlantOptions.FertilizerShedCapacity2000))
+                return null;
+            var offsets = build.LayoutFor(enabled).ShedCapacityOffsets;
+            if (offsets == null)
+                return null;
+            return new ShedCapacities(BitConverter.ToInt32(image, offsets[0]), BitConverter.ToInt32(image, offsets[1]),
+                BitConverter.ToInt32(image, offsets[2]));
         }
 
         private static bool MatchesChoice(byte[] image, Edit[] alternatives, Edit[] activeEdits)
@@ -299,6 +324,12 @@ namespace PrisonQoL
 
         internal byte[] CreateImageWithPickerKey(Build build, byte[] source, IEnumerable<string> selected, int pickerKey)
         {
+            return CreateImageWithOptions(build, source, selected, pickerKey, null);
+        }
+
+        internal byte[] CreateImageWithOptions(Build build, byte[] source, IEnumerable<string> selected, int pickerKey,
+            ShedCapacities shedCapacities)
+        {
             if (build == null || source == null || source.Length != build.SourceLength || Hash(source) != build.SourceHash)
                 throw new InvalidDataException("源游戏文件已变化，应用已取消。");
             var enabled = new HashSet<string>(selected, StringComparer.Ordinal);
@@ -348,6 +379,15 @@ namespace PrisonQoL
             }
             if (enabled.Contains(MapObjectPicker) && pickerKey != DefaultMapObjectPickerKey)
                 Buffer.BlockCopy(BitConverter.GetBytes(pickerKey), 0, image, build.MapObjectPickerKeyOffset.Value, sizeof(int));
+            if (enabled.Contains(PlantOptions.FertilizerShedCapacity2000) && shedCapacities != null &&
+                !shedCapacities.SameAs(ShedCapacities.Default))
+            {
+                if (build.ShedCapacityOffsets == null)
+                    throw new InvalidDataException("当前补丁布局不支持调整小屋容量。");
+                for (int index = 0; index < build.ShedCapacityOffsets.Length; index++)
+                    Buffer.BlockCopy(BitConverter.GetBytes(shedCapacities[index]), 0, image,
+                        build.ShedCapacityOffsets[index], sizeof(int));
+            }
             return image;
         }
 
@@ -383,6 +423,7 @@ namespace PrisonQoL
             internal readonly string[] GathererModes;
             internal readonly int SourceLength;
             internal readonly int? MapObjectPickerKeyOffset;
+            internal readonly int[] ShedCapacityOffsets;
             private readonly byte[] tail;
             private readonly SourceSpanRecord appendFromSource;
             private readonly Dictionary<string, string[]> legacyOutputs;
@@ -512,8 +553,31 @@ namespace PrisonQoL
                     appendFromSource.tailOffset < 0 || appendFromSource.tailOffset > tail.Length))
                     throw new InvalidDataException("补丁数据中的本地游戏数据范围无效。");
                 if (Features.ContainsKey(MapObjectPicker) != MapObjectPickerKeyOffset.HasValue ||
-                    MapObjectPickerKeyOffset.HasValue && !HasValidMapObjectPickerSlot(MapObjectPickerKeyOffset.Value))
+                    MapObjectPickerKeyOffset.HasValue && !HasValidTailDword(MapObjectPickerKeyOffset.Value, DefaultMapObjectPickerKey))
                     throw new InvalidDataException("地图物件取样的快捷键记录无效。");
+                if (record.shedCapacityOffsets != null)
+                {
+                    var offsets = record.shedCapacityOffsets;
+                    if (!Features.ContainsKey(PlantOptions.FertilizerShedCapacity2000) ||
+                        !new HashSet<string>(offsets.Keys, StringComparer.Ordinal).SetEquals(ShedCapacities.Keys))
+                        throw new InvalidDataException("小屋容量记录无效。");
+                    ShedCapacityOffsets = ShedCapacities.Keys.Select(key => offsets[key]).ToArray();
+                    var orderedOffsets = ShedCapacityOffsets.OrderBy(offset => offset).ToArray();
+                    if (ShedCapacityOffsets.Where((offset, index) =>
+                        (MapObjectPickerKeyOffset.HasValue && Math.Abs((long)offset - MapObjectPickerKeyOffset.Value) < sizeof(int)) ||
+                        !HasValidTailDword(offset, ShedCapacities.Default[index])).Any() ||
+                        orderedOffsets.Skip(1).Where((offset, index) => (long)offset - orderedOffsets[index] < sizeof(int)).Any())
+                        throw new InvalidDataException("小屋容量记录无效。");
+                }
+            }
+
+            internal bool HasShedCapacitySlots
+            {
+                get {
+                    return ShedCapacityOffsets != null || FertilizerShedLayout != null && FertilizerShedLayout.ShedCapacityOffsets != null ||
+                        CropLogisticsLayout != null && CropLogisticsLayout.ShedCapacityOffsets != null ||
+                        NativeEnhancementLayout != null && NativeEnhancementLayout.ShedCapacityOffsets != null;
+                }
             }
 
             private static Build LoadExtension(BuildRecord record, BuildRecord extension, IEnumerable<string> expected)
@@ -552,7 +616,7 @@ namespace PrisonQoL
                 return NativeEnhancementFeatures.Any(enabled.Contains) || nativeEnhancementTriggers.Any(enabled.Contains);
             }
 
-            private bool HasValidMapObjectPickerSlot(int offset)
+            private bool HasValidTailDword(int offset, int expected)
             {
                 if (offset < SourceLength || (long)offset + sizeof(int) > (long)SourceLength + OutputTailLength)
                     return false;
@@ -563,7 +627,7 @@ namespace PrisonQoL
                         return false;
                     index -= appendFromSource.length;
                 }
-                return BitConverter.ToInt32(tail, index) == DefaultMapObjectPickerKey;
+                return BitConverter.ToInt32(tail, index) == expected;
             }
 
             internal bool TryGetLegacyFeatures(string checksum, out string[] selected)
@@ -637,6 +701,7 @@ namespace PrisonQoL
             public string sourceSha256 { get; set; }
             public int sourceLength { get; set; }
             public int? mapObjectPickerKeyOffset { get; set; }
+            public Dictionary<string, int> shedCapacityOffsets { get; set; }
             public string allFeaturesSha256 { get; set; }
             public string truckCapacity8AllFeaturesSha256 { get; set; }
             public string truckCapacity16AllFeaturesSha256 { get; set; }

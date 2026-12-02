@@ -1,4 +1,4 @@
-"""Use the native Shed slots for 2,000 units of each fertilizer type."""
+"""Apply per-product limits to the native Shed slots."""
 
 import json
 import struct
@@ -29,13 +29,23 @@ SYMBOLS = {
     "ContinueMerge": 0x7C5AC3,
 }
 ALLOCATION_UNWIND = bytes.fromhex("01 04 01 00 04 c2 00 00")
+CAPACITIES = {"fertilizer": 2000, "fruitSeeds": 200, "cropSeeds": 500}
+CAPACITY_SYMBOLS = dict(zip(CAPACITIES, ("ShedFertilizerCapacity", "ShedFruitSeedCapacity", "ShedCropSeedCapacity")))
 
 
-def apply(image, *, independent=True):
+def apply(image, *, independent=True, custom=False):
     if image.read(0x7DF73B, 5) != bytes.fromhex("e8 d0 61 fe ff"):
         raise ValueError(f"{image.build}: unexpected Shed merge call")
 
-    filename = "thunks.json" if independent else "legacy_shared_thunks.json"
+    capacities = {}
+    symbols = SYMBOLS.copy()
+    if custom:
+        settings = image.add_code(lambda _: struct.pack("<III", *CAPACITIES.values()))
+        capacities = {key: settings + index * 4 for index, key in enumerate(CAPACITIES)}
+        symbols.update({CAPACITY_SYMBOLS[key]: capacity for key, capacity in capacities.items()})
+        filename = "custom_thunks.json"
+    else:
+        filename = "thunks.json" if independent else "legacy_shared_thunks.json"
     payload = json.loads(Path(__file__).with_name(filename).read_text(encoding="utf-8"))
     code = bytes.fromhex(payload["code"])
     procedures = payload["procedures"]
@@ -44,7 +54,7 @@ def apply(image, *, independent=True):
         linked = bytearray(code)
         for offset, adjustment, name in payload["relocations"]:
             displacement_end = origin + offset + 4 + adjustment
-            struct.pack_into("<i", linked, offset, SYMBOLS[name] - displacement_end)
+            struct.pack_into("<i", linked, offset, symbols[name] - displacement_end)
         return linked
 
     base = image.add_code(link)
@@ -56,8 +66,9 @@ def apply(image, *, independent=True):
         image.patch(rva, before, near_jump(rva, base + start).ljust(len(before), b"\x90"))
         image.add_runtime_function(base + start, base + ends[start], unwind_from=rva)
 
-    start = procedures["HasShedFertilizerRoom"]
+    start = procedures["HasShedStockRoom" if custom else "HasShedFertilizerRoom"]
     image.add_runtime_function(base + start, base + ends[start], unwind=ALLOCATION_UNWIND)
+    return capacities
 
 
 if __name__ == "__main__":
@@ -67,16 +78,16 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("object_file", type=Path)
     args = parser.parse_args()
-    names = (*[name for _, _, name in HOOKS], "HasShedFertilizerRoom", "FertilizerUnits")
+    names = (*[name for _, _, name in HOOKS], "HasShedStockRoom", "StockUnits", "CapacityForKind")
     payload = export(args.object_file.read_bytes(), names)
     code = bytearray.fromhex(payload["code"])
     external = []
     for offset, adjustment, symbol, addend in payload["relocations"]:
         if isinstance(symbol, int):
             struct.pack_into("<i", code, offset, symbol - offset - adjustment - 4)
-        elif symbol not in SYMBOLS:
+        elif symbol not in SYMBOLS and symbol not in CAPACITY_SYMBOLS.values():
             raise ValueError(f"Unexpected native relocation for {symbol}")
         else:
             external.append([offset, adjustment - addend, symbol])
     payload = {"code": code.hex(), "procedures": payload["procedures"], "relocations": external}
-    Path(__file__).with_name("thunks.json").write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    Path(__file__).with_name("custom_thunks.json").write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")

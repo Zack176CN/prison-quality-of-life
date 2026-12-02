@@ -13,11 +13,13 @@ EXTERN IntakeRequestedSlot:PROC
 EXTERN RejectIntake:PROC
 EXTERN ShedMergeReturn:PROC
 EXTERN ContinueMerge:PROC
+EXTERN ShedFertilizerCapacity:DWORD
+EXTERN ShedFruitSeedCapacity:DWORD
+EXTERN ShedCropSeedCapacity:DWORD
 
 ShedKind EQU 179h
 CompostKind EQU 174h
 PremiumKind EQU 1AAh
-FertilizerCapacity EQU 2000
 
 _TEXT SEGMENT
 
@@ -27,15 +29,14 @@ AdmissionLimit PROC
     mov rcx, [rsp + 60h]
     cmp dword ptr [rcx + 40h], ShedKind
     jne slot_search
-    cmp r15d, CompostKind
-    je check_admission
-    cmp r15d, PremiumKind
-    jne slot_search
-check_admission:
+    mov eax, r15d
+    call CapacityForKind
+    test eax, eax
+    jz slot_search
     mov edx, [rsp + 78h]
     xor r8d, r8d
     mov r9d, r15d
-    call HasShedFertilizerRoom
+    call HasShedStockRoom
     test al, al
     jz no_slot
 slot_search:
@@ -48,19 +49,19 @@ AdmissionLimit ENDP
 
 PUBLIC ShedSlotLimit
 ShedSlotLimit PROC
-    mov eax, [rsp + 78h]
-    add eax, r8d
     cmp dword ptr [r11 + 40h], ShedKind
     jne stock_slot_limit
-    cmp r15d, CompostKind
-    je fertilizer_slot_limit
-    cmp r15d, PremiumKind
-    jne stock_slot_limit
-fertilizer_slot_limit:
-    cmp eax, FertilizerCapacity
-    jg skip_slot
+    mov eax, r15d
+    call CapacityForKind
+    test eax, eax
+    jz stock_slot_limit
+    sub eax, [rsp + 78h]
+    cmp eax, r8d
+    jl skip_slot
     jmp SlotWithinLimit
 stock_slot_limit:
+    mov eax, [rsp + 78h]
+    add eax, r8d
     cmp eax, [r14 + 5Ch]
     jge skip_slot
     jmp SlotWithinLimit
@@ -70,20 +71,21 @@ ShedSlotLimit ENDP
 
 PUBLIC IntakeLimit
 IntakeLimit PROC
-    ; Recheck this fertilizer's total at commit after other possible deliveries.
+    ; Recheck this product's total at commit after other possible deliveries.
     cmp dword ptr [rsi + 40h], ShedKind
     jne stock_intake
     mov rbx, r10                 ; World register; stock clears RBX next.
     mov rcx, r13
-    call FertilizerUnits
-    test eax, eax
-    js invalid_intake
-    jz continue_intake
-    mov r9d, edx                 ; FertilizerUnits returns the resolved product in EDX.
-    mov rcx, rsi
+    call StockUnits
+    mov r9d, edx
     mov edx, eax
+    mov eax, r9d
+    call CapacityForKind
+    test eax, eax
+    jz continue_intake
+    mov rcx, rsi
     mov r8, r13
-    call HasShedFertilizerRoom
+    call HasShedStockRoom
     test al, al
     jz invalid_intake
 continue_intake:
@@ -117,31 +119,30 @@ MergeLimit PROC
     jne merge_kind
     mov eax, [rbx + 238h]
 merge_kind:
-    cmp eax, CompostKind
-    je fertilizer_merge
-    cmp eax, PremiumKind
-    jne resume_merge
-fertilizer_merge:
-    mov r9d, FertilizerCapacity
+    call CapacityForKind
+    test eax, eax
+    cmovnz r9d, eax
 resume_merge:
     cmp r8d, 2
     jmp ContinueMerge
 MergeLimit ENDP
 
-PUBLIC HasShedFertilizerRoom
-HasShedFertilizerRoom PROC
+PUBLIC HasShedStockRoom
+HasShedStockRoom PROC
     sub rsp, 68h
     test edx, edx
     jle too_full
-    mov eax, FertilizerCapacity
+    mov eax, r9d
+    call CapacityForKind
     sub eax, edx
     js too_full
     mov [rsp + 54h], eax
     mov [rsp + 58h], r8          ; Ignore an exact incoming object already counted here.
-    mov [rsp + 60h], r9d         ; Compost and premium each have their own 2,000-unit total.
+    mov [rsp + 60h], r9d         ; Count this exact product only.
     mov rax, [rcx + 38h]
     mov [rsp + 38h], rax         ; Shed UID and slot.
     lea rax, [rcx + 0D8h]
+    mov [rsp + 30h], rax
     mov [rsp + 48h], rax
     mov rax, Game
     mov rax, [rax + 198h]
@@ -160,8 +161,18 @@ HasShedFertilizerRoom PROC
     mov [rsp + 50h], eax
 
 count_slot:
-    mov rcx, [rsp + 40h]
     mov rdx, [rsp + 48h]
+    mov rax, [rsp + 30h]
+    mov r8, [rdx]
+compare_previous_slot:
+    cmp rax, rdx
+    je resolve_slot
+    cmp [rax], r8
+    je next_count
+    add rax, 8
+    jmp compare_previous_slot
+resolve_slot:
+    mov rcx, [rsp + 40h]
     call ResolveObject
     test rax, rax
     jz next_count
@@ -171,7 +182,7 @@ count_slot:
     cmp rax, [rsp + 58h]
     je next_count
     mov rcx, rax
-    call FertilizerUnits
+    call StockUnits
     cmp edx, [rsp + 60h]
     jne next_count
     test eax, eax
@@ -189,34 +200,62 @@ too_full:
 finish_count:
     add rsp, 68h
     ret
-HasShedFertilizerRoom ENDP
+HasShedStockRoom ENDP
 
-PUBLIC FertilizerUnits
-FertilizerUnits PROC
+PUBLIC StockUnits
+StockUnits PROC
     ; EDX returns the product kind. Bags count as one and Stacks carry a quantity.
     mov edx, [rcx + 40h]
     mov eax, 1
     cmp edx, 2
     je crate_units
     cmp edx, 1
-    jne check_fertilizer
+    jne done_units
     cmp byte ptr [rcx + 23Dh], 0
-    jne other_goods
+    jne done_units
     mov edx, [rcx + 238h]
-    jmp check_fertilizer
+    ret
 crate_units:
     mov edx, [rcx + 238h]
     mov eax, [rcx + 23Ch]
-check_fertilizer:
-    cmp edx, CompostKind
-    je done_units
-    cmp edx, PremiumKind
-    je done_units
-other_goods:
-    xor eax, eax
 done_units:
     ret
-FertilizerUnits ENDP
+StockUnits ENDP
+
+PUBLIC CapacityForKind
+CapacityForKind PROC
+    ; Returns the Shed-only limit, or zero for products handled by the stock code.
+    cmp eax, CompostKind
+    je fertilizer
+    cmp eax, PremiumKind
+    je fertilizer
+    cmp eax, 175h
+    jb stock_capacity
+    cmp eax, 178h
+    jbe crop_seed
+    cmp eax, 17Ah
+    jb stock_capacity
+    cmp eax, 17Dh
+    jbe fruit_seed
+    cmp eax, 180h
+    jbe crop_seed
+    cmp eax, 19Eh
+    jb stock_capacity
+    cmp eax, 1A2h
+    jbe crop_seed
+stock_capacity:
+    xor eax, eax
+    ret
+fertilizer:
+    mov eax, ShedFertilizerCapacity
+    ret
+fruit_seed:
+    mov eax, ShedFruitSeedCapacity
+    ret
+crop_seed:
+    mov eax, ShedCropSeedCapacity
+    ret
+CapacityForKind ENDP
 
 _TEXT ENDS
 END

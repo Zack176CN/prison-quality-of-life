@@ -32,6 +32,7 @@ ORDER_NATIVE = {
     "FindRoomAtTile": 0x7BEAD0,
     "ResolveObject": 0x7BADC0,
     "IndexFarmMaterialJobs": 0x793970,
+    "RefreshFarmJob": 0x7A8160,
     "FindShedSlotJob": 0x7952D0,
     "PutShedStack": 0x7DF590,
     "CollectRoomObjects": 0x7C3F70,

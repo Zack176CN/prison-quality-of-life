@@ -37,11 +37,13 @@ namespace PrisonQoL
         private readonly LinkLabel refreshLink;
         private Label staffMoraleHelp;
         private CheckBox dispatchToggle;
+        private CheckBox cropManagementToggle;
         private RadioButton preferredCapacity;
         private RadioButton fixedCapacity;
         private ComboBox capacityPicker;
         private ComboBox mapObjectPickerShortcut;
         private ComboBox gathererMultiplier;
+        private NumericUpDown[] shedCapacityFields;
         private readonly string[] gathererModes;
         private readonly string[] fixedCapacityModes;
         private InstallStatus currentStatus;
@@ -240,7 +242,7 @@ namespace PrisonQoL
 
         private void RegisterLocalizedControls(Control control)
         {
-            string text = control is TextBoxBase || control is ComboBox ? null : control.Text;
+            string text = control is TextBoxBase || control is ComboBox || control is UpDownBase ? null : control.Text;
             string name = control.AccessibleName;
             string description = control.AccessibleDescription;
             if (!String.IsNullOrEmpty(text) || name != null || description != null)
@@ -311,7 +313,7 @@ namespace PrisonQoL
             var features = installer.FeatureIds.ToArray();
             AddFeatureHeading(layout, "体验优化");
             foreach (var feature in features.Where(id =>
-                    !IsRepairFeature(id) && !IsDispatchFeature(id) && !IsCropManagementFeature(id) &&
+                    !IsRepairFeature(id) && !IsDispatchFeature(id) && !PlantOptions.IsCropManagementFeature(id) &&
                     !IsPerformanceFeature(id)))
                 AddFeature(layout, feature);
             if (features.Any(IsDispatchFeature))
@@ -335,17 +337,41 @@ namespace PrisonQoL
         private void AddCropManagementGroup(TableLayoutPanel layout, string[] features)
         {
             var cropFeatures = features.Where(id =>
-                IsCropManagementFeature(id) && !PlantOptions.IsSearchCategory(id) &&
+                PlantOptions.IsCropManagementFeature(id) && !PlantOptions.IsSearchCategory(id) &&
                 (!PlantOptions.IsGathererMode(id) || id == gathererModes[0])).ToArray();
             if (cropFeatures.Length == 0)
                 return;
-            AddFeatureHeading(layout, "作物管理", true);
+            cropManagementToggle = new CheckBox {
+                Text = "作物管理", Dock = DockStyle.Fill, Margin = Padding.Empty,
+                Font = new Font(Font.FontFamily, 10F, FontStyle.Bold),
+                AccessibleDescription = "控制下方的作物管理选项，并保留各项设置。"
+            };
+            cropManagementToggle.CheckedChanged += (sender, args) => UpdateButtons();
+            AppendFeatureRow(layout, cropManagementToggle, 28F);
+
+            var group = new GroupBox {
+                AccessibleName = "作物管理选项", Dock = DockStyle.Fill, Padding = new Padding(11, 5, 11, 5),
+                Margin = new Padding(0, 0, 0, 8)
+            };
+            var options = new TableLayoutPanel {
+                Dock = DockStyle.Fill, ColumnCount = 1, GrowStyle = TableLayoutPanelGrowStyle.AddRows,
+                Margin = Padding.Empty, Padding = new Padding(18, 0, 0, 0)
+            };
+            options.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             foreach (var feature in cropFeatures)
             {
-                AddFeature(layout, feature);
+                AddFeature(options, feature);
                 if (feature == PlantOptions.SearchProtection)
-                    AddPlantSearchCategories(layout, features);
+                    AddPlantSearchCategories(options, features);
             }
+            group.Controls.Add(options);
+            AppendFeatureRow(layout, group, options.RowStyles.Cast<RowStyle>().Sum(style => style.Height) + 18F);
+            var groupStyle = layout.RowStyles[layout.GetRow(group)];
+            options.Layout += (sender, args) => {
+                float height = options.RowStyles.Cast<RowStyle>().Sum(style => style.Height) + 18F;
+                if (groupStyle.Height != height)
+                    groupStyle.Height = height;
+            };
         }
 
         private void AddFeatureHeading(TableLayoutPanel layout, string title, bool subsection = false)
@@ -361,15 +387,6 @@ namespace PrisonQoL
         {
             return id == PatchCatalog.StaffMoraleFeature || id == "reformProgramProgress" ||
                 id == ConstructionMarkerBufferFeature;
-        }
-
-        private static bool IsCropManagementFeature(string id)
-        {
-            return PlantOptions.IsPlantFeature(id) || id == PlantOptions.SprinklerAutoFertilize ||
-                id == PlantOptions.FertilizerShedCapacity2000 || id == PlantOptions.FertilizerBulkPurchase ||
-                id == PlantOptions.FarmAutomationInterval || id == PlantOptions.SprinklerSeedSowing ||
-                id == PlantOptions.FarmAutomationPriority ||
-                PlantOptions.IsGathererMode(id);
         }
 
         private static bool IsPerformanceFeature(string id)
@@ -463,23 +480,25 @@ namespace PrisonQoL
                     fitDescription = true;
                     break;
                 case PlantOptions.FertilizerShedCapacity2000:
-                    title = "小屋肥料容量提高至每种 2,000 袋";
-                    description = "默认关闭。每间小屋可分别存放 2,000 袋堆肥和 2,000 袋优质肥料。悬停可查看各类库存和各自上限。";
+                    title = installer.HasConfigurableShedCapacity ? "调整小屋肥料和种子容量" : "小屋肥料容量提高至每种 2,000 袋";
+                    description = installer.HasConfigurableShedCapacity
+                        ? "默认关闭。每间小屋的每种肥料、果树种子和农作物种子各有独立上限。初始值分别为 2,000、200、500，均可设至 5,000。"
+                        : "默认关闭。每间小屋可分别存放 2,000 袋堆肥和 2,000 袋优质肥料。悬停可查看各类库存和各自上限。";
                     fitDescription = true;
                     break;
                 case PlantOptions.FertilizerBulkPurchase:
                     title = "肥料自动补货";
-                    description = "默认关闭。在「报告 → 政策 → 农业政策」设置每次购买量和补货频率，间隔从 2 小时到 7 个游戏日。每间小屋按剩余容量下单。";
+                    description = "默认关闭。在「报告 → 政策 → 农业政策」设置每次购买量和补货频率，最短 30 游戏分钟，最长 7 游戏日。每间小屋按剩余容量下单。";
                     fitDescription = true;
                     break;
                 case PlantOptions.FarmAutomationInterval:
                     title = "自动装置频率";
-                    description = "在「报告 → 政策 → 农业政策」为自动喷洒、收割和收集装置设置 2 至 24 游戏小时的启动间隔。默认沿用原版，设置随监狱存档保存。";
+                    description = "在「报告 → 政策 → 农业政策」为自动喷洒、收割和收集装置选择原版、30 游戏分钟或 1 至 24 游戏小时。设置随监狱存档保存。";
                     fitDescription = true;
                     break;
                 case PlantOptions.SprinklerSeedSowing:
                     title = "喷洒播种与自动购种";
-                    description = "同区小屋有种子时，喷洒装置按记录补种。自动镰刀或收割装置收完后，对覆盖内的收割地块补喷一次。开启自动施肥时可同时施肥。农业政策可设购种量和 2–24 游戏小时的频率。此项需要作物自动补种。";
+                    description = "同区小屋有种子时，喷洒装置按记录补种。自动镰刀或收割装置收完后，对覆盖内的收割地块补喷一次。开启自动施肥时可同时施肥。农业政策可设购种量，频率可选 30 游戏分钟或 1 至 24 游戏小时。此项需要作物自动补种。";
                     fitDescription = true;
                     break;
                 case PlantOptions.FarmAutomationPriority:
@@ -516,8 +535,9 @@ namespace PrisonQoL
 
             bool hasShortcut = id == PatchCatalog.MapObjectPicker;
             bool hasMultiplier = PlantOptions.IsGathererMode(id);
+            bool hasShedCapacities = id == PlantOptions.FertilizerShedCapacity2000 && installer.HasConfigurableShedCapacity;
             var row = new TableLayoutPanel {
-                ColumnCount = 1, RowCount = hasShortcut || hasMultiplier ? 3 : 2,
+                ColumnCount = 1, RowCount = hasShortcut || hasMultiplier || hasShedCapacities ? 3 : 2,
                 Dock = fitDescription ? DockStyle.Fill : DockStyle.Top,
                 Height = 68, Margin = Padding.Empty,
                 Padding = new Padding(0, 2, 0, 2), BackColor = Surface
@@ -541,7 +561,9 @@ namespace PrisonQoL
                 AddMapObjectPickerShortcut(row);
             if (hasMultiplier)
                 AddGathererMultiplier(row);
-            AppendFeatureRow(layout, row, hasShortcut || hasMultiplier ? 94F : 68F);
+            if (hasShedCapacities)
+                AddShedCapacityFields(row);
+            AppendFeatureRow(layout, row, hasShedCapacities ? 188F : hasShortcut || hasMultiplier ? 94F : 68F);
             if (fitDescription)
             {
                 RowStyle style = layout.RowStyles[layout.GetRow(row)];
@@ -651,6 +673,33 @@ namespace PrisonQoL
             gathererMultiplier.SelectedIndexChanged += (sender, args) => UpdateButtons();
             settings.Controls.Add(gathererMultiplier);
             AppendFeatureRow(row, settings, 32F);
+        }
+
+        private void AddShedCapacityFields(TableLayoutPanel row)
+        {
+            var settings = new TableLayoutPanel {
+                ColumnCount = 2, RowCount = 3, Dock = DockStyle.Fill, Margin = new Padding(21, 0, 3, 0)
+            };
+            settings.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 176F));
+            settings.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            string[] labels = { "每种肥料（袋）", "每种果树种子", "每种农作物种子" };
+            shedCapacityFields = new NumericUpDown[ShedCapacities.Keys.Length];
+            for (int index = 0; index < labels.Length; index++)
+            {
+                settings.RowStyles.Add(new RowStyle(SizeType.Absolute, 29F));
+                settings.Controls.Add(new Label {
+                    Text = labels[index], TextAlign = ContentAlignment.MiddleLeft, Dock = DockStyle.Fill,
+                    Margin = Padding.Empty
+                }, 0, index);
+                var field = new NumericUpDown {
+                    AccessibleName = labels[index], Minimum = ShedCapacities.Minimum, Maximum = ShedCapacities.Maximum,
+                    Value = ShedCapacities.Default[index], Width = 104, Margin = new Padding(0, 1, 0, 0)
+                };
+                shedCapacityFields[index] = field;
+                settings.Controls.Add(field, 1, index);
+                field.TextChanged += (sender, args) => UpdateButtons();
+            }
+            AppendFeatureRow(row, settings, 87F);
         }
 
         private static bool IsDispatchFeature(string id)
@@ -910,9 +959,15 @@ namespace PrisonQoL
             var plantOptions = ReadPlantOptions();
             if (restore && plantOptions != null)
                 plantOptions = new PlantOptions(false, false, plantOptions.Categories);
+            var shedCapacities = restore ? currentStatus.ShedCapacityPreference : ReadShedCapacities();
+            if (ShedCapacityFieldsEnabled && !restore && shedCapacities == null)
+                return;
+            shedCapacities = shedCapacities ?? currentStatus.ShedCapacityPreference;
+            var disabledCropSelection = restore ? currentStatus.DisabledCropSelection : ReadDisabledCropSelection();
             int pickerKey = SelectedMapObjectPickerKey;
             bool preferencesOnly = !restore && !currentStatus.RequiresUpgrade &&
-                SelectionMatches(currentStatus, selection, pickerKey);
+                SelectionMatches(currentStatus, selection, pickerKey) &&
+                (!ShedCapacityFieldsEnabled || shedCapacities.SameAs(currentStatus.ShedCapacityPreference));
             SetBusy(true);
             SetStatus(restore ? "正在恢复原文件…" : "正在应用所选补丁…", false);
             try
@@ -921,7 +976,7 @@ namespace PrisonQoL
                 try
                 {
                     var updated = await Task.Run(() => {
-                        installer.ApplyWithOptions(path, selection, pickerKey, plantOptions);
+                        installer.ApplyWithCropOptions(path, selection, pickerKey, plantOptions, shedCapacities, disabledCropSelection);
                         return installer.Inspect(path);
                     });
                     SetInstalled(updated);
@@ -930,7 +985,9 @@ namespace PrisonQoL
                          updated.ConstructionMarkerBufferPreference != selection.Contains(ConstructionMarkerBufferFeature)) ||
                         (featureBoxes.ContainsKey(PlantOptions.SprinklerAutoFertilize) &&
                          updated.SprinklerAutoFertilizePreference != selection.Contains(PlantOptions.SprinklerAutoFertilize)) ||
-                        (plantOptions != null && !plantOptions.SameAs(updated.PlantPreference)))
+                        (plantOptions != null && !plantOptions.SameAs(updated.PlantPreference)) ||
+                        (shedCapacities != null && !shedCapacities.SameAs(updated.ShedCapacityPreference)) ||
+                        !PatchInstaller.SameCropSelection(disabledCropSelection, updated.DisabledCropSelection))
                         throw new IOException("实际启用的补丁与所选项目不一致。请复查当前目录。");
                     SetStatus(preferencesOnly ? "已保存补丁设置。" :
                         selection.Length == 0 ? "已恢复应用前的版本。" : "已应用，可从 Steam 正常启动。", false);
@@ -961,11 +1018,13 @@ namespace PrisonQoL
         private IEnumerable<string> ReadSelection()
         {
             bool useDispatch = DispatchOptionsEnabled;
+            bool useCropManagement = CropManagementEnabled;
             bool useSearchProtection = IsFeatureChecked(PlantOptions.SearchProtection);
             foreach (var item in featureBoxes.Where(item =>
                 item.Value.Checked && (!IsDispatchFeature(item.Key) || useDispatch) &&
+                (!PlantOptions.IsCropManagementFeature(item.Key) || useCropManagement) &&
                 (!PlantOptions.IsSearchCategory(item.Key) || useSearchProtection)))
-                yield return PlantOptions.IsGathererMode(item.Key) ? gathererModes[gathererMultiplier.SelectedIndex] : item.Key;
+                yield return SelectedFeatureId(item.Key);
             if (useDispatch && SelectedCapacityMode != null)
                 yield return SelectedCapacityMode;
         }
@@ -980,8 +1039,33 @@ namespace PrisonQoL
         {
             if (!featureBoxes.ContainsKey(PlantOptions.SearchProtection))
                 return null;
-            return new PlantOptions(IsFeatureChecked(PlantOptions.AutoReplant),
-                IsFeatureChecked(PlantOptions.SearchProtection), PlantOptions.ReadCategories(IsFeatureChecked));
+            return new PlantOptions(CropManagementEnabled && IsFeatureChecked(PlantOptions.AutoReplant),
+                CropManagementEnabled && IsFeatureChecked(PlantOptions.SearchProtection), PlantOptions.ReadCategories(IsFeatureChecked));
+        }
+
+        private string SelectedFeatureId(string id)
+        {
+            return PlantOptions.IsGathererMode(id) ? gathererModes[gathererMultiplier.SelectedIndex] : id;
+        }
+
+        private string[] ReadDisabledCropSelection()
+        {
+            return CropManagementEnabled ? null : featureBoxes.Where(item =>
+                item.Value.Checked && PlantOptions.IsCropManagementFeature(item.Key))
+                .Select(item => SelectedFeatureId(item.Key)).ToArray();
+        }
+
+        private ShedCapacities ReadShedCapacities()
+        {
+            if (shedCapacityFields == null || shedCapacityFields.Any(field => field == null))
+                return null;
+            var values = new int[shedCapacityFields.Length];
+            for (int index = 0; index < values.Length; index++)
+            {
+                if (!Int32.TryParse(shedCapacityFields[index].Text, out values[index]) || !ShedCapacities.IsValid(values[index]))
+                    return null;
+            }
+            return new ShedCapacities(values[0], values[1], values[2]);
         }
 
         private string SelectedCapacityMode {
@@ -1009,6 +1093,9 @@ namespace PrisonQoL
 
         private bool PreferredCapacitySelected { get { return preferredCapacity != null && preferredCapacity.Checked; } }
         private bool DispatchOptionsEnabled { get { return dispatchToggle == null || dispatchToggle.Checked; } }
+        private bool CropManagementEnabled { get { return cropManagementToggle == null || cropManagementToggle.Checked; } }
+        private bool ShedCapacityFieldsEnabled { get { return shedCapacityFields != null && CropManagementEnabled &&
+            IsFeatureChecked(PlantOptions.FertilizerShedCapacity2000); } }
 
         private void SelectAllCompatibleFeatures()
         {
@@ -1016,6 +1103,8 @@ namespace PrisonQoL
                 return;
             if (dispatchToggle != null)
                 dispatchToggle.Checked = true;
+            if (cropManagementToggle != null)
+                cropManagementToggle.Checked = true;
             CheckBox plantSearch;
             if (featureBoxes.TryGetValue(PlantOptions.SearchProtection, out plantSearch))
                 plantSearch.Checked = true;
@@ -1032,12 +1121,19 @@ namespace PrisonQoL
                 Array.FindIndex(fixedCapacityModes, id => id != null && status.Enabled.Contains(id));
             bool keepUnselectedCapacity = dispatchConfigured && !status.Enabled.Any(PatchCatalog.IsTruckModeChoice);
             bool preferCapacity = preferredCapacity != null && fixedMode < 0 && !keepUnselectedCapacity;
-            var plantOptions = status == null ? null : PlantOptions.ForDisplay(status);
-            int installedMultiplier = status == null ? -1 : Array.FindIndex(gathererModes, status.Enabled.Contains);
+            var plantOptions = status == null ? null : status.RequiresUpgrade
+                ? PlantOptions.FromSelection(status.Enabled, status.PlantPreference) : PlantOptions.ForDisplay(status);
+            var dormantCrops = status == null ? null : status.DisabledCropSelection;
+            int installedMultiplier = status == null ? -1 : Array.FindIndex(gathererModes,
+                id => dormantCrops == null ? status.Enabled.Contains(id) : dormantCrops.Contains(id));
             if (gathererMultiplier != null)
                 gathererMultiplier.SelectedIndex = Math.Max(0, installedMultiplier);
+            if (cropManagementToggle != null)
+                cropManagementToggle.Checked = status != null && dormantCrops == null;
             foreach (var item in featureBoxes)
-                item.Value.Checked = PlantOptions.IsPlantFeature(item.Key)
+                item.Value.Checked = dormantCrops != null && PlantOptions.IsCropManagementFeature(item.Key)
+                    ? PlantOptions.IsGathererMode(item.Key) ? installedMultiplier >= 0 : dormantCrops.Contains(item.Key)
+                    : PlantOptions.IsPlantFeature(item.Key)
                     ? plantOptions != null && plantOptions.IsChecked(item.Key)
                     : PlantOptions.IsGathererMode(item.Key) ? installedMultiplier >= 0
                     : status != null &&
@@ -1045,7 +1141,17 @@ namespace PrisonQoL
                          (item.Key == DispatchConsoleFeature && (firstApplication || preferCapacity)) ||
                          (item.Key == BalancedPickupFeature && !dispatchConfigured) ||
                          (item.Key == ConstructionMarkerBufferFeature && status.ConstructionMarkerBufferPreference != false) ||
-                         (item.Key == PlantOptions.SprinklerAutoFertilize && status.SprinklerAutoFertilizePreference != false));
+                         (item.Key == PlantOptions.SprinklerAutoFertilize && !status.RequiresUpgrade &&
+                          status.SprinklerAutoFertilizePreference != false));
+            if (shedCapacityFields != null)
+            {
+                var limits = status == null ? ShedCapacities.Default : status.ShedCapacityPreference ?? ShedCapacities.Default;
+                for (int index = 0; index < shedCapacityFields.Length; index++)
+                {
+                    shedCapacityFields[index].Value = limits[index];
+                    shedCapacityFields[index].Text = limits[index].ToString();
+                }
+            }
             if (mapObjectPickerShortcut != null)
             {
                 var installedKey = status == null ? PatchCatalog.DefaultMapObjectPickerKey : status.MapObjectPickerKey;
@@ -1108,13 +1214,17 @@ namespace PrisonQoL
         {
             var ready = !busy && currentStatus != null;
             bool useDispatch = DispatchOptionsEnabled;
+            bool useCropManagement = CropManagementEnabled;
             bool useSearchProtection = IsFeatureChecked(PlantOptions.SearchProtection);
             if (dispatchToggle != null)
                 dispatchToggle.Enabled = ready;
+            if (cropManagementToggle != null)
+                cropManagementToggle.Enabled = ready;
             foreach (var item in featureBoxes)
                 item.Value.Enabled = ready &&
                     (item.Key != PatchCatalog.StaffMoraleFeature || !currentStatus.HasTyrStaffMorale) &&
                     (!IsDispatchFeature(item.Key) || useDispatch) &&
+                    (!PlantOptions.IsCropManagementFeature(item.Key) || useCropManagement) &&
                     (!PlantOptions.IsSearchCategory(item.Key) || useSearchProtection);
             if (preferredCapacity != null)
             {
@@ -1126,7 +1236,10 @@ namespace PrisonQoL
             if (mapObjectPickerShortcut != null)
                 mapObjectPickerShortcut.Enabled = ready && featureBoxes[PatchCatalog.MapObjectPicker].Checked;
             if (gathererMultiplier != null)
-                gathererMultiplier.Enabled = ready && IsFeatureChecked(gathererModes[0]);
+                gathererMultiplier.Enabled = ready && useCropManagement && IsFeatureChecked(gathererModes[0]);
+            if (shedCapacityFields != null)
+                foreach (var field in shedCapacityFields.Where(field => field != null))
+                    field.Enabled = ready && ShedCapacityFieldsEnabled;
             selectAllButton.Enabled = ready;
             detectButton.Enabled = !busy;
             browseButton.Enabled = !busy;
@@ -1137,9 +1250,13 @@ namespace PrisonQoL
             var plantOptions = ReadPlantOptions();
             bool plantSettingsChanged = ready && plantOptions != null &&
                 !plantOptions.SameAs(currentStatus.PlantPreference);
-            applyButton.Enabled = ready && (currentStatus.RequiresUpgrade ||
+            var shedCapacities = ReadShedCapacities();
+            bool capacityChanged = ready && shedCapacities != null && !shedCapacities.SameAs(currentStatus.ShedCapacityPreference);
+            bool cropSelectionChanged = ready && !PatchInstaller.SameCropSelection(
+                ReadDisabledCropSelection(), currentStatus.DisabledCropSelection);
+            applyButton.Enabled = ready && (!ShedCapacityFieldsEnabled || shedCapacities != null) && (currentStatus.RequiresUpgrade ||
                 !SelectionMatches(currentStatus, ReadSelection(), SelectedMapObjectPickerKey) || optOutPending ||
-                plantSettingsChanged);
+                plantSettingsChanged || capacityChanged || cropSelectionChanged);
             applyButton.BackColor = applyButton.Enabled ? Accent : DisabledAccent;
             applyButton.FlatAppearance.BorderColor = applyButton.BackColor;
             restoreButton.Enabled = ready && currentStatus.HasBackup &&

@@ -162,6 +162,7 @@ def generate_build(build: str, source: bytes, features: dict, cleanup_constructi
     by_feature = {}
     dispatch = None
     picker_key_rva = None
+    shed_capacity_rvas = None
     for feature, apply_steps in features.items():
         if tyr_staff_morale_installed and feature == STAFF_MORALE:
             continue
@@ -254,11 +255,13 @@ def generate_build(build: str, source: bytes, features: dict, cleanup_constructi
         from features.fertilizer_shed_capacity.feature import apply as increase_fertilizer_capacity
 
         def install_fertilizer_capacity(image):
-            increase_fertilizer_capacity(image, independent=bool(enhancements))
+            nonlocal shed_capacity_rvas
+            shed_capacity_rvas = increase_fertilizer_capacity(
+                image, independent=bool(enhancements), custom=bool(enhancements))
             if enhancements:
                 from features.fertilizer_shed_tooltip.feature import apply as summarize_fertilizer_stock
 
-                summarize_fertilizer_stock(image)
+                summarize_fertilizer_stock(image, shed_capacity_rvas)
 
         add_feature_edits(image, by_feature, FERTILIZER_SHED_CAPACITY, install_fertilizer_capacity)
 
@@ -331,6 +334,16 @@ def generate_build(build: str, source: bytes, features: dict, cleanup_constructi
     picker_key_offset = align(len(source), image.file_alignment) + picker_key_rva - image.new_section_rva
     if output[picker_key_offset:picker_key_offset + 4] != b"\x04\x00\x00\x00":
         raise ValueError(f"Invalid default map object picker key on {build}")
+    shed_capacity_offsets = {}
+    if enhancements:
+        defaults = {"fertilizer": 2000, "fruitSeeds": 200, "cropSeeds": 500}
+        if set(shed_capacity_rvas or {}) != set(defaults):
+            raise ValueError(f"Missing shed capacity settings on {build}")
+        for name, default in defaults.items():
+            offset = picker_key_offset + shed_capacity_rvas[name] - picker_key_rva
+            if output[offset:offset + 4] != default.to_bytes(4, "little"):
+                raise ValueError(f"Invalid default shed capacity for {name} on {build}")
+            shed_capacity_offsets[name] = offset
     fixed_base = bytearray(output)
     for offset, before, _ in long_truck_edits:
         fixed_base[offset:offset + len(before)] = before
@@ -370,6 +383,7 @@ def generate_build(build: str, source: bytes, features: dict, cleanup_constructi
         "appendFromSource": source_span,
         "features": by_feature,
         "mapObjectPickerKeyOffset": picker_key_offset,
+        **({"shedCapacityOffsets": shed_capacity_offsets} if shed_capacity_offsets else {}),
         "tyrStaffMoraleInstalled": tyr_staff_morale_installed,
     }
 
@@ -405,6 +419,8 @@ def main() -> None:
     previous_pinyin_search_layout = load_legacy_catalog("legacy_pinyin_search_layout.json")
     previous_dispatch_save_layout = load_legacy_catalog("legacy_dispatch_save_layout.json")
     previous_layout = load_legacy_catalog("legacy_performance_layout.json")
+    previous_stock_consolidation = load_legacy_catalog("legacy_before_shed_stock_consolidation.json")
+    previous_farm_capacity = load_legacy_catalog("legacy_before_configurable_shed_capacity.json")
     previous_harvest_sprinkler = load_legacy_catalog("legacy_before_post_harvest_sprinkler.json")
     previous_crop_queue = load_legacy_catalog("legacy_before_crop_queue_fix.json")
     previous_crop_stall = load_legacy_catalog("legacy_before_crop_stall_fix.json")
@@ -456,6 +472,8 @@ def main() -> None:
             sprinkler_feature=True, fertilizer_capacity=True, crop_logistics=True, enhancements=enhancements)
         source_hash = record["sourceSha256"]
         record["previousNativeEnhancementLayouts"] = [
+            previous_stock_consolidation[source_hash]["nativeEnhancementLayout"],
+            previous_farm_capacity[source_hash]["nativeEnhancementLayout"],
             previous_harvest_sprinkler[source_hash]["nativeEnhancementLayout"],
             previous_crop_queue[source_hash]["nativeEnhancementLayout"],
             previous_crop_stall[source_hash]["nativeEnhancementLayout"],
@@ -473,6 +491,8 @@ def main() -> None:
             *(layout[source_hash] for layout in previous_staff_layouts),
         ]
         record["previousCropLogisticsLayouts"] = [
+            previous_stock_consolidation[source_hash]["cropLogisticsLayout"],
+            previous_farm_capacity[source_hash]["cropLogisticsLayout"],
             previous_crop_queue[source_hash]["cropLogisticsLayout"],
             previous_crop_stall[source_hash]["cropLogisticsLayout"],
             previous_seed_frequency[source_hash]["cropLogisticsLayout"],
