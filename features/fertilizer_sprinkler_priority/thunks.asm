@@ -13,6 +13,7 @@ EXTERN WorkingDamageLimit:DWORD
 EXTERN WaterPressureThreshold:DWORD
 IFDEF POLICY_TIMING
 EXTERN FarmAutomationHookOpcode:BYTE
+EXTERN FarmPriorityWaterOpcode:BYTE
 EXTERN ReadFarmAutomationInterval:PROC
 ENDIF
 
@@ -191,6 +192,11 @@ check_first_update:
     cmp dword ptr [rsp + 40h], 2
     jae original_job
 check_stock:
+IFDEF POLICY_TIMING
+    ; Let the shared job gate limit the number of plots waiting for a pulse.
+    cmp FarmPriorityWaterOpcode, 0E9h
+    je original_job
+ENDIF
     mov rcx, [rsp + 30h]
     mov rdx, [rsp + 48h]
     mov r8d, [rsp + 28h]
@@ -222,10 +228,21 @@ ScheduleFertilizer ENDP
 
 PUBLIC FindNearbySprinkler
 FindNearbySprinkler PROC
+IFDEF POLICY_TIMING
+    xor r9d, r9d
+    jmp FindNearbySprinklerForPulse
+FindNearbySprinkler ENDP
+
+PUBLIC FindNearbySprinklerForPulse
+FindNearbySprinklerForPulse PROC
+ENDIF
     sub rsp, 68h
     mov [rsp + 20h], rcx
     mov [rsp + 28h], edx
     mov [rsp + 2Ch], r8d
+IFDEF POLICY_TIMING
+    mov [rsp + 50h], r9b          ; Require a device whose current pulse has not run.
+ENDIF
     lea eax, [r8 - 2]
     mov [rsp + 30h], eax
 next_row:
@@ -274,7 +291,16 @@ next_object:
     jz next_object
     cmp dword ptr [rax + 40h], 18Bh ; Native outdoor sprayer factory case.
     jne next_object
+IFDEF POLICY_TIMING
+    cmp byte ptr [rax + 1E8h], 1
+    jne next_object
+    cmp byte ptr [rsp + 50h], 0
+    je check_sprinkler_range
+    cmp byte ptr [rax + 250h], 0
+    jne next_object
 
+check_sprinkler_range:
+ENDIF
     ; Replicate the exact start and exclusive end of native WateringArea.
     movss xmm2, SprinklerRange
     movss xmm0, dword ptr [rax + 48h]
@@ -319,7 +345,11 @@ no_sprinkler:
     xor eax, eax
     add rsp, 68h
     ret
+IFDEF POLICY_TIMING
+FindNearbySprinklerForPulse ENDP
+ELSE
 FindNearbySprinkler ENDP
+ENDIF
 
 PUBLIC CanSprinklerWater
 CanSprinklerWater PROC

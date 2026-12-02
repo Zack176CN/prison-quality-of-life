@@ -20,6 +20,20 @@ ONGOING_SPRAY = 0x628AA0
 ENTRY = "SeedSprinklerArea"
 DEFER = "ShouldDeferSeedPlot"
 HARVESTED = "SeedHarvestedPlot"
+STOCK_AVAILABLE = "SprinklerStockAvailable"
+RESERVED_STOCK = "ReservedSprinklerStock"
+FINISH_RESERVATION = "FinishSprinklerReservation"
+SEED_DISPATCH_STOCK = "GetSeedDispatchStock"
+FERTILIZER_DISPATCH_STOCK = "GetFertilizerDispatchStock"
+PRIORITY_FERTILIZER_STOCK = "FindPriorityFertilizerStock"
+IDLE_SHED_BINDING = "CanUseIdleShedBinding"
+AUTOMATION_UNITS = "ShedAutomationUnits"
+UNLIMITED_AUTOMATION_UNITS = bytes.fromhex("B8 FF FF FF FF C3")
+RESERVATION_STUBS = {
+    STOCK_AVAILABLE: b"\x31\xc0\xff\xc0\xc3",
+    RESERVED_STOCK: RETURN_FALSE,
+    FINISH_RESERVATION: RETURN_FALSE,
+}
 NATIVE = {
     "Game": 0xD57900,
     "ObjectDefinitions": 0xDECCA0,
@@ -29,6 +43,7 @@ NATIVE = {
     "NativeFindRoom": 0x7BEAD0,
     "NativeResolveSeedObject": 0x7BADC0,
     "NativeFindSeedMaterialJob": 0x7A02D0,
+    "NativeSeedMaterialJobs": 0x793970,
     "NativePlaceSeedPlant": 0x606A80,
     "NativeFinishSeedPlant": 0x7D7D40,
     "NativeChangeSeedStack": 0x729B10,
@@ -37,6 +52,7 @@ NATIVE = {
     "NativeFreeSeedVector": 0x8252F0,
     "NativeSprinklerSeedingOpcode": SPRAY_SEED_SITE,
     "NativeSprinklerCadenceOpcode": SPRINKLER_SITE,
+    "NativeSprinklerPriorityOpcode": 0x5917D8,
 }
 
 
@@ -61,6 +77,27 @@ def _bind(image, stub, target):
 def bind_interval_reader(image, replant_symbols, reader):
     """Use the shared cadence policy when that independent feature is installed."""
     _bind(image, replant_symbols[SEED_INTERVAL], reader)
+
+
+def bind_reservation_helpers(image, seed_symbols, reservation_symbols):
+    """Connect both seed consumers to the optional shared priority reservations."""
+    for name, expected in RESERVATION_STUBS.items():
+        stub = seed_symbols[name]
+        begin = stub - image.new_section_rva
+        end = begin + len(expected)
+        if image.payload[begin:end] != expected:
+            raise ValueError(f"Unexpected sprinkler reservation helper at RVA 0x{stub:X}")
+        image.payload[begin:end] = near_jump(stub, reservation_symbols[name])
+
+
+def bind_automation_units(image, seed_symbols, helper):
+    """Limit shed material to the units available for the machine."""
+    stub = seed_symbols[AUTOMATION_UNITS]
+    begin = stub - image.new_section_rva
+    end = begin + len(UNLIMITED_AUTOMATION_UNITS)
+    if image.payload[begin:end] != UNLIMITED_AUTOMATION_UNITS:
+        raise ValueError(f"Unexpected sprinkler supply guard at RVA 0x{stub:X}")
+    image.payload[begin:end] = near_jump(stub, helper) + b"\x90"
 
 
 def link_water_detector(image, *, entry="FindNearbySprinkler", require_cached_readiness=True):
@@ -98,9 +135,13 @@ def link_water_detector(image, *, entry="FindNearbySprinkler", require_cached_re
 
 def apply(image, replant_symbols):
     payload = json.loads((HERE / "seed.json").read_text(encoding="utf-8"))
+    reservations = {name: image.add_code(lambda _, code=code: code)
+                    for name, code in RESERVATION_STUBS.items()}
+    automation_units = image.add_code(lambda _: UNLIMITED_AUTOMATION_UNITS)
     symbols = NATIVE | replant_symbols | {
         "FindNearbySprinkler": link_water_detector(image, require_cached_readiness=False),
-    }
+        AUTOMATION_UNITS: automation_units,
+    } | reservations
 
     def link(origin):
         code = bytearray.fromhex(payload["code"])
@@ -117,7 +158,9 @@ def apply(image, replant_symbols):
     gate = image.add_code(lambda origin: _entry(origin, entry), unwind_from=SPRAY_SEED_SITE)
     redirect = b"\xF8" + branch(0x83, SPRAY_SEED_SITE + 1, gate)
     image.patch(SPRAY_SEED_SITE, STOCK, redirect.ljust(len(STOCK), b"\x90"))
-    return {ENTRY: entry, HARVESTED: base + payload["procedures"][HARVESTED]}
+    return {name: base + payload["procedures"][name] for name in (
+        ENTRY, HARVESTED, SEED_DISPATCH_STOCK, FERTILIZER_DISPATCH_STOCK, PRIORITY_FERTILIZER_STOCK, IDLE_SHED_BINDING,
+    )} | reservations | {AUTOMATION_UNITS: automation_units}
 
 
 if __name__ == "__main__":
@@ -126,5 +169,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("object_file", type=Path)
     args = parser.parse_args()
-    payload = export(args.object_file.read_bytes(), (ENTRY, DEFER, HARVESTED))
+    payload = export(args.object_file.read_bytes(), (
+        ENTRY, DEFER, HARVESTED, SEED_DISPATCH_STOCK, FERTILIZER_DISPATCH_STOCK, PRIORITY_FERTILIZER_STOCK,
+        IDLE_SHED_BINDING,
+    ))
     (HERE / "seed.json").write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")

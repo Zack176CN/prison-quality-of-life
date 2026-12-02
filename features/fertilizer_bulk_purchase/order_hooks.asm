@@ -7,7 +7,6 @@ EXTERN CheckAutomaticFertilizer:PROC
 EXTERN WriteNativeGrid:PROC
 EXTERN AssignNativeText:PROC
 EXTERN UpdateNativeSupply:PROC
-EXTERN QueuePurchase:PROC
 
 .code
 
@@ -70,13 +69,5 @@ SetInstantCrateQuantity PROC
     add rsp, 28h
     ret
 SetInstantCrateQuantity ENDP
-
-PUBLIC QueueFertilizerExactly
-QueueFertilizerExactly PROC
-    sub rsp, 28h
-    call QueuePurchase
-    add rsp, 28h
-    ret
-QueueFertilizerExactly ENDP
 
 END

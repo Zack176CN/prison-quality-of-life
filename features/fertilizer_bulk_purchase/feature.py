@@ -1,4 +1,4 @@
-"""Add paid farm-supply deliveries bound to the requesting Shed."""
+"""Stock paid farm supplies directly in the requesting Shed."""
 
 from __future__ import annotations
 
@@ -12,7 +12,6 @@ from patch_image import align, near_jump
 AUTO_PURCHASE_MARKER = 0x7351E6
 MARKER_PADDING = b"\xCC" * 10
 AUTO_PURCHASE_ENABLED = b"\x90" + MARKER_PADDING[1:]
-PACK_ROUNDING = 0x734D27
 HERE = Path(__file__).resolve().parent
 
 ORDER_NATIVE = {
@@ -23,7 +22,9 @@ ORDER_NATIVE = {
     "FarmPurchaseHookOpcode": AUTO_PURCHASE_MARKER,
     "FarmAutomationHookOpcode": 0x628A59,
     "FarmSeedHookOpcode": 0x628A86,
-    "QueuePurchase": 0x734CF0,
+    "SprinklerFertilizeOpcode": 0x628A8F,
+    "SpawnSupplyCrate": 0x608780,
+    "RemoveSupplyCrate": 0x7BAC70,
     "MakeTransactionKey": 0x101F80,
     "ObjectKeyPrefix": 0xAC0EF8,
     "AddTransaction": 0x5A0410,
@@ -33,6 +34,8 @@ ORDER_NATIVE = {
     "ResolveObject": 0x7BADC0,
     "IndexFarmMaterialJobs": 0x793970,
     "RefreshFarmJob": 0x7A8160,
+    "LookupFarmJobNode": 0x148CF0,
+    "DropReturnedSupply": 0x543C90,
     "FindShedSlotJob": 0x7952D0,
     "PutShedStack": 0x7DF590,
     "CollectRoomObjects": 0x7C3F70,
@@ -55,29 +58,20 @@ POLICY_SAVE_HOOKS = (
 )
 
 
-def conditional(origin, opcode, target):
-    return bytes((0x0F, opcode)) + struct.pack("<i", target - origin - 6)
-
-
-def pack_rounding_gate(origin, exact_return):
-    code = bytearray(b"\x48\x8d\x0d" + struct.pack("<i", exact_return - origin - 7))
-    code.extend(bytes.fromhex("48 39 4c 24 28"))   # The stock QueuePurchase return address.
-    stock_size = 3 + 6 + 6
-    code.extend(conditional(origin + len(code), 0x84, origin + len(code) + 6 + stock_size))
-    code.extend(bytes.fromhex("83 f8 01"))
-    code.extend(conditional(origin + len(code), 0x8E, 0x734DB3))
-    code.extend(conditional(origin + len(code), 0x8F, 0x734D30))
-    code.extend(bytes.fromhex("44 8b c3"))      # Keep the requested quantity for this paid batch.
-    for kind in (0x174, 0x1AA):
-        code.extend(b"\x41\x81\xfa" + struct.pack("<I", kind))  # R10D keeps the native material id.
-        code.extend(conditional(origin + len(code), 0x84, 0x734D87))
-    code.extend(near_jump(origin + len(code), 0x734DB3))  # Only fertilizer updates its dedicated counter.
-    return code
-
-
-def attach_policy_persistence(image, entries):
+def attach_policy_persistence(image, entries, *, after_load=None):
     for site, signature, name in POLICY_SAVE_HOOKS:
-        replacement = b"\xE8" + near_jump(site, entries[name])[1:]
+        entry = entries[name]
+        if after_load is not None and name == "LoadOrderProperties":
+            def load_and_reset(origin):
+                code = bytearray(bytes.fromhex("48 83 EC 38"))
+                code.extend(b"\xE8" + near_jump(origin + len(code), entry)[1:])
+                code.extend(bytes.fromhex("48 89 44 24 20"))
+                code.extend(b"\xE8" + near_jump(origin + len(code), after_load)[1:])
+                code.extend(bytes.fromhex("48 8B 44 24 20 48 83 C4 38 C3"))
+                return code
+
+            entry = image.add_code(load_and_reset, unwind=bytes.fromhex("01 04 01 00 04 62 00 00"))
+        replacement = b"\xE8" + near_jump(site, entry)[1:]
         image.patch(site, bytes.fromhex(signature), replacement)
 
 
@@ -86,18 +80,14 @@ def attach_order_runtime(image, entries):
         original = bytes.fromhex(signature)
         replacement = b"\xE8" + near_jump(site, entries[name])[1:]
         image.patch(site, original, replacement.ljust(len(original), b"\x90"))
-    exact_queue = entries["QueueFertilizerExactly"]
-    gate = image.add_code(lambda at: pack_rounding_gate(at, exact_queue + 9), unwind_from=PACK_ROUNDING)
-    image.patch(PACK_ROUNDING, bytes.fromhex("83 f8 01 0f 8e 83 00 00 00"),
-                b"\x39\xc0" + conditional(PACK_ROUNDING + 2, 0x84, gate) + b"\x90")
 
 
 def prepare(image, *, install_runtime=True, install_persistence=True, pending_seed_mask=None, queued_seed_mask=None):
-    """Link native paid orders, cargo bindings, and saved policy settings."""
+    """Link direct restocking, persisted settings, and saved shipment recovery."""
     payloads = []
     entries = {}
     size = 0
-    for filename in ("orders.json", "purchase_thunks.json", "order_hooks.json"):
+    for filename in ("orders.json", "order_hooks.json"):
         payload = json.loads((HERE / filename).read_text(encoding="utf-8"))
         start = align(size, 16)
         raw = bytes.fromhex(payload["code"])
@@ -105,7 +95,7 @@ def prepare(image, *, install_runtime=True, install_persistence=True, pending_se
         payloads.append((start, raw, payload))
         size = start + len(raw)
 
-    state = image.add_zeroed_state(64)
+    state = image.add_zeroed_state(112)
     if pending_seed_mask is None or queued_seed_mask is None:
         no_seed_mask = image.add_code(lambda _: bytes.fromhex("31 C0 C3"))
         if pending_seed_mask is None:
@@ -134,10 +124,8 @@ def prepare(image, *, install_runtime=True, install_persistence=True, pending_se
         if "runtime" in payload:
             continue
         procedures = sorted(payload["procedures"].items(), key=lambda procedure: procedure[1])
-        for (name, begin), end in zip(procedures, [offset for _, offset in procedures[1:]] + [len(raw)]):
-            stack_size = 0x68 if name == "BuyFertilizer" else 0x28
-            allocation = ((stack_size - 8) // 8 << 4) | 2
-            unwind = bytes((1, 4, 1, 0, 4, allocation, 0, 0))
+        for (_, begin), end in zip(procedures, [offset for _, offset in procedures[1:]] + [len(raw)]):
+            unwind = bytes.fromhex("01 04 01 00 04 42 00 00")
             image.add_runtime_function(origin + start + begin, origin + start + end, unwind=unwind)
 
     entries = {name: origin + offset for name, offset in entries.items()}

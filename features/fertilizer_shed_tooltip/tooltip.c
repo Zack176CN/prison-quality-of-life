@@ -25,6 +25,7 @@ extern const void *LanguageLibrary;
 extern const NativeName GameLanguage;
 extern const char CompostNameKey[], PremiumNameKey[];
 extern const int32_t ShedFertilizerCapacity;
+extern bool ReadShedReserveSummary(const Byte *shed, uint32_t totals[6]);
 
 enum { SHED = 0x179, COMPOST = 0x174, PREMIUM = 0x1aa, MAX_SLOTS = 5, LINE_CAPACITY = 92 };
 
@@ -81,6 +82,24 @@ static void append_stock(void *tooltip, uint64_t units, bool premium, bool use_c
     AppendStyledShedTooltipLine(tooltip, &line, 1);
 }
 
+static void append_reserve(void *tooltip, const uint32_t totals[3], bool seeds, bool use_chinese) {
+    uint32_t text[LINE_CAPACITY];
+    unsigned length = 0;
+    const uint32_t *labels[3] = {
+        use_chinese ? (seeds ? U"种子  设备 " : U"肥料  设备 ") :
+                      (seeds ? U"Seeds  Device " : U"Fertilizer  Device "),
+        use_chinese ? U"  人工 " : U"  Manual ",
+        use_chinese ? U"  已领 " : U"  Issued ",
+    };
+    for (unsigned i = 0; i < 3; ++i) {
+        for (const uint32_t *letter = labels[i]; *letter; ++letter) text[length++] = *letter;
+        append_units(text, &length, totals[i]);
+    }
+    text[length] = 0;
+    const WideText line = {{.long_text = text}, length, LINE_CAPACITY - 1};
+    AppendStyledShedTooltipLine(tooltip, &line, 1);
+}
+
 static bool shed_stock(const Byte *world, const Byte *object, int32_t slot,
                        uint32_t *kind, int32_t *units) {
     const uint64_t *handles = (const uint64_t *)(object + 0xd8);
@@ -130,4 +149,9 @@ void RenderExpandedShedStock(const Byte *object, const Byte *definition, void *t
     const bool use_chinese = chinese();
     append_stock(tooltip, compost, false, use_chinese);
     append_stock(tooltip, premium, true, use_chinese);
+    uint32_t totals[6];
+    if (ReadShedReserveSummary(object, totals)) {
+        append_reserve(tooltip, totals, false, use_chinese);
+        append_reserve(tooltip, totals + 3, true, use_chinese);
+    }
 }

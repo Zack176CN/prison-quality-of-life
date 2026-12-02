@@ -41,12 +41,14 @@ def apply(image, purchase):
     payload = json.loads((HERE / "thunks.json").read_text(encoding="utf-8"))
     bindings = NATIVE | purchase
     seed_symbols = {"FarmSeedPolicyEnabled", "ReadAutoSeedPurchaseAmount", "SetAutoSeedPurchaseAmount",
-                    "ReadAutoSeedPurchaseInterval", "SetAutoSeedPurchaseInterval"}
+                    "ReadAutoSeedPurchaseInterval", "SetAutoSeedPurchaseInterval",
+                    "ReadManualSeedReserve", "SetManualSeedReserve"}
     if seed_symbols.isdisjoint(purchase):
         disabled = image.add_code(lambda _: b"\x31\xc0\xc3\xc3")
         bindings.update(FarmSeedPolicyEnabled=disabled, ReadAutoSeedPurchaseAmount=disabled,
                         SetAutoSeedPurchaseAmount=disabled + 3, ReadAutoSeedPurchaseInterval=disabled,
-                        SetAutoSeedPurchaseInterval=disabled + 3)
+                        SetAutoSeedPurchaseInterval=disabled + 3, ReadManualSeedReserve=disabled,
+                        SetManualSeedReserve=disabled + 3)
 
     def link(base):
         code = bytearray.fromhex(payload["code"])

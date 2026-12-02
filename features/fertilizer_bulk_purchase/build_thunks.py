@@ -1,4 +1,4 @@
-"""Build native farm supply ordering and its persistent delivery routing."""
+"""Build native farm supply restocking and legacy delivery compatibility."""
 
 import argparse
 import json
@@ -12,14 +12,22 @@ from features.multicore_circuits.build_thunks import export as export_c
 
 HERE = Path(__file__).resolve().parent
 ORDER_ENTRIES = (
-    "BindFertilizerOrder", "CapAndTagFertilizer", "HasBoundFertilizer", "RouteBoundFertilizer",
-    "BoundFarmDeliveryMatches", "GetFarmOrderDefinition",
+    "BuyDirectForShed", "CapAndTagFertilizer", "HasBoundFertilizer", "RouteBoundFertilizer",
+    "BoundFarmDeliveryMatches", "AllowFarmCargoStorage",
     "ReadAutoFertilizerThreshold", "SetAutoFertilizerThreshold", "CheckAutomaticFertilizer",
     "ReadAutoFertilizerInterval", "SetAutoFertilizerInterval",
     "FarmPurchasePolicyEnabled", "FarmAutomationPolicyEnabled",
     "FarmSeedPolicyEnabled", "ReadAutoSeedPurchaseAmount", "SetAutoSeedPurchaseAmount",
     "ReadAutoSeedPurchaseInterval", "SetAutoSeedPurchaseInterval",
     "ReadFarmAutomationInterval", "SetFarmAutomationInterval",
+    "ReadManualFertilizerReserve", "SetManualFertilizerReserve",
+    "ReadManualSeedReserve", "SetManualSeedReserve", "ShedManualPolicyActive",
+    "MayUseShedLoan", "ShedCheckoutAllowed", "RegisterShedCheckout", "CompleteShedCheckout",
+    "BeginShedLoanCancellation",
+    "ShedAutomationUnits",
+    "ReadShedManualFertilizerSetting", "CycleShedManualFertilizerSetting",
+    "ReadShedManualSeedSetting", "CycleShedManualSeedSetting",
+    "ReadShedReserveSummary",
     "SaveFertilizerOrders", "LoadFertilizerOrders",
 )
 
@@ -40,13 +48,11 @@ def main():
             "-o", str(helpers),
         ], check=True)
         records = {"orders": export_c(helpers.read_bytes(), ORDER_ENTRIES)}
-        for name in ("purchase", "order_hooks"):
-            assembly = build / f"{name}.obj"
-            subprocess.run([args.ml64, "/nologo", "/c", f"/Fo{assembly}", str(HERE / f"{name}.asm")], check=True)
-            records[name] = export_asm(assembly.read_bytes())
+        assembly = build / "order_hooks.obj"
+        subprocess.run([args.ml64, "/nologo", "/c", f"/Fo{assembly}", str(HERE / "order_hooks.asm")], check=True)
+        records["order_hooks"] = export_asm(assembly.read_bytes())
         for name, payload in records.items():
-            suffix = "_thunks" if name == "purchase" else ""
-            (HERE / f"{name}{suffix}.json").write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+            (HERE / f"{name}.json").write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

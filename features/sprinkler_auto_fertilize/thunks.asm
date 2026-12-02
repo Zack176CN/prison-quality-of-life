@@ -14,6 +14,10 @@ EXTERN RemoveObject:PROC
 EXTERN ChangeCrateCount:PROC
 EXTERN CancelJob:PROC
 EXTERN FindShedStock:PROC
+IFDEF POLICY_KIND
+EXTERN FinishSprinklerReservation:PROC
+EXTERN CanUseIdleShedBinding:PROC
+ENDIF
 EXTERN FreeVector:PROC
 IFDEF POLICY_KIND
 EXTERN FarmPriorityWaterOpcode:BYTE
@@ -188,6 +192,10 @@ use_plan_kind:
 ENDIF
     mov rdx, [rsp + 40h]
     mov r9, [rsp + 50h]
+IFDEF POLICY_KIND
+    mov eax, [rsp + 88h]
+    mov [rsp + 20h], eax        ; Exact native plan ID, or -1 for an application without a job.
+ENDIF
     call FindShedStock
     test rax, rax
     je end_tile
@@ -291,6 +299,13 @@ consume_loose:
     call RemoveObject
 
 finish_plan:
+IFDEF POLICY_KIND
+    mov rcx, [rsp + 38h]
+    mov edx, [rsp + 94h]
+    mov r8d, [rsp + 98h]
+    mov r9d, [rsp + 90h]
+    call FinishSprinklerReservation
+ENDIF
     mov edx, [rsp + 88h]
     test edx, edx
     js end_tile
@@ -547,8 +562,18 @@ resolve_material:
     jne keep_plan
     cmp dword ptr [rax + 23Ch], 0
     jle keep_plan
-    cmp qword ptr [rax + 98h], -1  ; Never interfere with a carried or stored box.
-    jne keep_plan
+    cmp qword ptr [rax + 98h], -1
+    je inspect_loose_material
+    cmp byte ptr [rsp + 30h], 0
+    je keep_plan
+    mov rcx, [rsp + 20h]
+    mov rdx, [rsp + 28h]
+    call CanUseIdleShedBinding  ; Same job, same shed, and no active native use of the box.
+    test al, al
+    jz keep_plan
+    mov r11, [rsp + 28h]
+    jmp same_plan
+inspect_loose_material:
     cmp byte ptr [rax + 1E8h], 1
     jne keep_plan
     cmp byte ptr [rax + 6Ch], 0

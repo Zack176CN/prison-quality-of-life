@@ -75,7 +75,8 @@ def registered_features():
     from features.trees.feature import apply as remove_stumps
     from features.door_replacement.feature import apply as replace_with_door
     from features.wall_replacement.feature import apply as replace_with_wall
-    from features.construction_clearance.feature import apply as clear_construction_sites
+    from features.wall_replacement.feature import apply_dedup as deduplicate_wall_plans
+    from features.construction_clearance.feature import apply as add_construction_clearance
     from features.balanced_pickups.feature import apply as balance_pickups
     from features.staff_morale_decay.feature import apply as decay_staff_morale
     from features.native_road_dispatch.console import apply as add_native_dispatch
@@ -88,6 +89,10 @@ def registered_features():
     def replace_doors(image):
         recover_old_door = replace_with_door(image)
         replace_with_wall(image, recovery=recover_old_door)
+
+    def clear_construction_sites(image):
+        callbacks = deduplicate_wall_plans(image)
+        add_construction_clearance(image, wall_disposition=callbacks.disposition, wall_cost=callbacks.revise_cost)
 
     return {
         "removeTreeStumps": (remove_stumps,),
@@ -241,27 +246,31 @@ def generate_build(build: str, source: bytes, features: dict, cleanup_constructi
 
         add_feature_edits(image, by_feature, SPRINKLER_AUTO_FERTILIZE, install_sprinkler)
 
+    seed_symbols = None
     if enhancements:
         from features.sprinkler_auto_seed.feature import apply as install_sprinkler_seeding
         from features.post_harvest_sprinkler.feature import apply as link_harvest_sprinkler
 
         def install_sprinkler_seed_and_followup(image):
-            seeds = install_sprinkler_seeding(image, replant_symbols)
-            link_harvest_sprinkler(image, replant_symbols, seeds["SeedHarvestedPlot"], sprinkler_symbols["FertilizeTile"])
+            nonlocal seed_symbols
+            seed_symbols = install_sprinkler_seeding(image, replant_symbols)
+            link_harvest_sprinkler(image, replant_symbols, seed_symbols["SeedHarvestedPlot"],
+                                    sprinkler_symbols["FertilizeTile"])
         add_feature_edits(image, by_feature, SPRINKLER_SEED_SOWING,
                           install_sprinkler_seed_and_followup)
 
+    shed_tooltip = None
     if fertilizer_capacity:
         from features.fertilizer_shed_capacity.feature import apply as increase_fertilizer_capacity
 
         def install_fertilizer_capacity(image):
-            nonlocal shed_capacity_rvas
+            nonlocal shed_capacity_rvas, shed_tooltip
             shed_capacity_rvas = increase_fertilizer_capacity(
                 image, independent=bool(enhancements), custom=bool(enhancements))
             if enhancements:
                 from features.fertilizer_shed_tooltip.feature import apply as summarize_fertilizer_stock
 
-                summarize_fertilizer_stock(image, shed_capacity_rvas)
+                shed_tooltip = summarize_fertilizer_stock(image, shed_capacity_rvas)
 
         add_feature_edits(image, by_feature, FERTILIZER_SHED_CAPACITY, install_fertilizer_capacity)
 
@@ -269,9 +278,12 @@ def generate_build(build: str, source: bytes, features: dict, cleanup_constructi
     common_policy_edits = []
     if crop_logistics:
         from features.agricultural_auto_purchase_policy.feature import apply as add_purchase_policy
+        from features.farm_automation_priority.shed_work import apply as protect_shed_checkout
         from features.fertilizer_bulk_purchase.feature import (
             apply as add_fertilizer_purchase, attach_order_runtime, attach_policy_persistence)
         from features.fertilizer_shed_haul.feature import apply as stock_fertilizer_sheds
+        from features.fertilizer_shed_stock.feature import bind_automation_units as bind_fertilizer_quota
+        from features.shed_manual_reserve_menu.feature import apply as add_shed_reserve_menu
 
         start = len(image.edits)
         purchase = add_fertilizer_purchase(
@@ -279,36 +291,62 @@ def generate_build(build: str, source: bytes, features: dict, cleanup_constructi
             pending_seed_mask=replant_symbols["replant_pending_room_mask"] if replant_symbols else None,
             queued_seed_mask=replant_symbols["replant_queued_room_mask"] if replant_symbols else None)
         by_feature[FERTILIZER_BULK_PURCHASE] = [edit(*write) for write in sorted(image.edits[start:])]
+        bind_fertilizer_quota(image, sprinkler_symbols["FindShedStock"], purchase["ShedAutomationUnits"])
+        if seed_symbols:
+            from features.sprinkler_auto_seed.feature import bind_automation_units as bind_seed_quota
+
+            bind_seed_quota(image, seed_symbols, purchase["ShedAutomationUnits"])
         start = len(image.edits)
-        attach_policy_persistence(image, purchase)
         add_purchase_policy(image, purchase)
+        add_shed_reserve_menu(image, purchase)
+        if shed_tooltip:
+            from features.fertilizer_shed_tooltip.feature import bind_reserve_summary
+
+            bind_reserve_summary(image, shed_tooltip, purchase["ReadShedReserveSummary"])
         common_policy_edits = [edit(*write) for write in sorted(image.edits[start:])]
+        reset_sprinkler_reservations = None
         if enhancements:
             from features.farm_automation_interval.feature import apply as set_automation_cadence
             from features.farm_automation_priority.gather import apply as prioritize_auto_gather
             from features.farm_automation_priority.harvest import apply as prioritize_auto_harvest
             from features.farm_automation_priority.watering import apply as prioritize_sprinkler_water
             from features.fertilizer_sprinkler_priority.feature import apply as prioritize_sprinklers
-            from features.sprinkler_auto_seed.feature import bind_interval_reader
+            from features.fertilizer_sprinkler_priority.feature import apply_dispatch_gate
+            from features.sprinkler_auto_fertilize.feature import bind_reservation_helpers as bind_fertilizer_reservations
+            from features.sprinkler_auto_seed.feature import bind_interval_reader, bind_reservation_helpers
 
             bind_interval_reader(image, replant_symbols, purchase["ReadFarmAutomationInterval"])
             add_feature_edits(image, by_feature, FARM_AUTOMATION_INTERVAL,
                               lambda image: set_automation_cadence(image, purchase["ReadFarmAutomationInterval"]))
+
+            start = len(image.edits)
+            sprinkler_schedule = prioritize_sprinklers(
+                image, sprinkler_symbols, interval_reader=purchase["ReadFarmAutomationInterval"])
+            by_feature[SPRINKLER_AUTO_FERTILIZE].extend(edit(*write) for write in sorted(image.edits[start:]))
+
             def install_automation_priority(image):
+                nonlocal reset_sprinkler_reservations
                 reader = purchase["ReadFarmAutomationInterval"]
                 prioritize_sprinkler_water(image, reader)
                 prioritize_auto_harvest(image, interval_reader=reader)
                 prioritize_auto_gather(image, interval_reader=reader)
+                reservation = apply_dispatch_gate(image, sprinkler_schedule, seed_symbols)
+                bind_reservation_helpers(image, seed_symbols, reservation)
+                bind_fertilizer_reservations(image, sprinkler_symbols,
+                                             find_stock=seed_symbols["FindPriorityFertilizerStock"],
+                                             finish_reservation=reservation["FinishSprinklerReservation"],
+                                             can_use_idle_binding=seed_symbols["CanUseIdleShedBinding"])
+                reset_sprinkler_reservations = reservation["ResetSprinklerReservations"]
 
             add_feature_edits(image, by_feature, FARM_AUTOMATION_PRIORITY, install_automation_priority)
-            if sprinkler_symbols is not None:
-                start = len(image.edits)
-                prioritize_sprinklers(image, sprinkler_symbols, interval_reader=purchase["ReadFarmAutomationInterval"])
-                by_feature[SPRINKLER_AUTO_FERTILIZE].extend(edit(*write) for write in sorted(image.edits[start:]))
+        start = len(image.edits)
+        attach_policy_persistence(image, purchase, after_load=reset_sprinkler_reservations)
+        common_policy_edits.extend(edit(*write) for write in sorted(image.edits[start:]))
         start = len(image.edits)
         if enhancements:
             attach_order_runtime(image, purchase)
         stock_fertilizer_sheds(image, purchase)
+        protect_shed_checkout(image, purchase)
         shared_crop_edits = [edit(*write) for write in sorted(image.edits[start:])]
         if not shared_crop_edits:
             raise ValueError(f"No fertilizer hauling edits were registered on {build}")
@@ -419,6 +457,12 @@ def main() -> None:
     previous_pinyin_search_layout = load_legacy_catalog("legacy_pinyin_search_layout.json")
     previous_dispatch_save_layout = load_legacy_catalog("legacy_dispatch_save_layout.json")
     previous_layout = load_legacy_catalog("legacy_performance_layout.json")
+    previous_wall_clearance = load_legacy_catalog("legacy_before_wall_clearance.json")
+    previous_wall_billing = load_legacy_catalog("legacy_before_wall_billing.json")
+    previous_sprinkler_dispatch = load_legacy_catalog("legacy_before_sprinkler_dispatch.json")
+    previous_farm_deliveries = load_legacy_catalog("legacy_before_direct_farm_purchase.json")
+    previous_shed_checkout = load_legacy_catalog("legacy_before_manual_shed_checkout.json")
+    previous_fertilizer_packing = load_legacy_catalog("legacy_before_dynamic_fertilizer_packing.json")
     previous_stock_consolidation = load_legacy_catalog("legacy_before_shed_stock_consolidation.json")
     previous_farm_capacity = load_legacy_catalog("legacy_before_configurable_shed_capacity.json")
     previous_harvest_sprinkler = load_legacy_catalog("legacy_before_post_harvest_sprinkler.json")
@@ -472,6 +516,9 @@ def main() -> None:
             sprinkler_feature=True, fertilizer_capacity=True, crop_logistics=True, enhancements=enhancements)
         source_hash = record["sourceSha256"]
         record["previousNativeEnhancementLayouts"] = [
+            previous_shed_checkout[source_hash]["nativeEnhancementLayout"],
+            previous_farm_deliveries[source_hash]["nativeEnhancementLayout"],
+            previous_fertilizer_packing[source_hash]["nativeEnhancementLayout"],
             previous_stock_consolidation[source_hash]["nativeEnhancementLayout"],
             previous_farm_capacity[source_hash]["nativeEnhancementLayout"],
             previous_harvest_sprinkler[source_hash]["nativeEnhancementLayout"],
@@ -491,6 +538,9 @@ def main() -> None:
             *(layout[source_hash] for layout in previous_staff_layouts),
         ]
         record["previousCropLogisticsLayouts"] = [
+            previous_shed_checkout[source_hash]["cropLogisticsLayout"],
+            previous_farm_deliveries[source_hash]["cropLogisticsLayout"],
+            previous_fertilizer_packing[source_hash]["cropLogisticsLayout"],
             previous_stock_consolidation[source_hash]["cropLogisticsLayout"],
             previous_farm_capacity[source_hash]["cropLogisticsLayout"],
             previous_crop_queue[source_hash]["cropLogisticsLayout"],
@@ -520,6 +570,9 @@ def main() -> None:
         ],
         "builds": builds,
         "previousCatalogs": [
+            previous_sprinkler_dispatch,
+            previous_wall_billing,
+            previous_wall_clearance,
             previous_pinyin_search_layout, previous_map_picker_focus_layout, previous_map_picker_material_layout,
             previous_map_picker_toolbar_layout, previous_map_picker_layout,
             previous_dispatch_save_layout, previous_dispatch_layout,

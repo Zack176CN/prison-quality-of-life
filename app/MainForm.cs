@@ -8,7 +8,7 @@ using System.Windows.Forms;
 
 namespace PrisonQoL
 {
-    internal sealed class MainForm : Form
+    internal sealed partial class MainForm : Form
     {
         private const string PatchTitle = "生活与质量更新补丁";
         private static readonly Color Ink = Color.FromArgb(31, 43, 54);
@@ -62,59 +62,71 @@ namespace PrisonQoL
             }.Where(installer.FeatureIds.Contains)).ToArray();
             Text = PatchTitle;
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(752, 714);
-            MinimumSize = new Size(640, 500);
-            BackColor = Color.FromArgb(243, 246, 248);
+            ClientSize = new Size(940, 710);
+            MinimumSize = new Size(720, 550);
+            BackColor = Color.FromArgb(243, 246, 246);
             ForeColor = Ink;
             Font = new Font("Microsoft YaHei UI", 9F);
             AutoScaleMode = AutoScaleMode.Dpi;
             AutoScaleDimensions = new SizeF(96, 96);
             AllowDrop = true;
+            var appIcon = System.Drawing.Icon.ExtractAssociatedIcon(System.Reflection.Assembly.GetExecutingAssembly().Location);
+            if (appIcon != null) Icon = appIcon;
+            Disposed += (sender, args) => {
+                foreach (Image image in managedImages) image.Dispose();
+                if (appIcon != null) appIcon.Dispose();
+            };
 
             var layout = new TableLayoutPanel {
-                Dock = DockStyle.Fill, Padding = new Padding(23, 16, 23, 15), RowCount = 5, ColumnCount = 1
+                Dock = DockStyle.Fill, Padding = new Padding(20, 15, 20, 14), RowCount = 5, ColumnCount = 1
             };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 61F));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 68F));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 65F));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 64F));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 52F));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 46F));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 45F));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48F));
             Controls.Add(layout);
 
             var heading = new TableLayoutPanel {
-                Dock = DockStyle.Fill, Margin = Padding.Empty, RowCount = 1, ColumnCount = 2
+                Dock = DockStyle.Fill, Margin = Padding.Empty, RowCount = 1, ColumnCount = 3
             };
+            heading.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 53F));
             heading.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             heading.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 128F));
+            heading.Controls.Add(new PictureBox {
+                BackColor = Accent, Margin = new Padding(0, 2, 11, 0), Size = new Size(42, 42),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left, SizeMode = PictureBoxSizeMode.CenterImage,
+                Image = FeatureIcon("brand", 26, Color.White)
+            }, 0, 0);
             var headingText = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
             headingText.Controls.Add(new Label {
-                Text = PatchTitle, ForeColor = Ink, Font = new Font(Font.FontFamily, 19F, FontStyle.Bold),
+                Text = PatchTitle, ForeColor = Ink, Font = new Font(Font.FontFamily, 18F, FontStyle.Bold),
                 Location = new Point(0, 0), AutoSize = true
             });
             headingText.Controls.Add(new Label {
                 Text = "勾选功能并应用，之后可直接从 Steam 启动游戏。", ForeColor = Muted,
-                Location = new Point(1, 35), AutoSize = true
+                Location = new Point(1, 34), AutoSize = true
             });
-            heading.Controls.Add(headingText, 0, 0);
-            languageButton = CreateButton("English", false);
+            heading.Controls.Add(headingText, 1, 0);
+            languageButton = CreateButton("English", false, "globe");
             languageButton.AccessibleName = "切换语言";
             languageButton.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             languageButton.Margin = new Padding(0, 2, 0, 0);
-            languageButton.Size = new Size(104, 34);
+            languageButton.Size = new Size(110, 34);
             languageButton.Click += (sender, args) => {
                 ManagerLanguage.Toggle();
                 ApplyLanguage();
             };
-            heading.Controls.Add(languageButton, 1, 0);
+            heading.Controls.Add(languageButton, 2, 0);
             layout.Controls.Add(heading, 0, 0);
 
             var location = new TableLayoutPanel {
                 Dock = DockStyle.Fill, Margin = Padding.Empty, RowCount = 2, ColumnCount = 3
             };
             location.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            location.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 104F));
-            location.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110F));
+            location.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 116F));
+            location.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 132F));
             location.RowStyles.Add(new RowStyle(SizeType.Absolute, 22F));
             location.RowStyles.Add(new RowStyle(SizeType.Absolute, 36F));
             location.Controls.Add(new Label {
@@ -126,11 +138,11 @@ namespace PrisonQoL
                 BackColor = Surface, Margin = new Padding(0, 0, 11, 0)
             };
             location.Controls.Add(directoryBox, 0, 1);
-            detectButton = CreateButton("自动检测", false);
+            detectButton = CreateButton("自动检测", false, "locate");
             detectButton.Dock = DockStyle.Fill;
             detectButton.Margin = new Padding(0, 2, 10, 2);
             location.Controls.Add(detectButton, 1, 1);
-            browseButton = CreateButton("选择目录…", false);
+            browseButton = CreateButton("选择目录…", false, "folder");
             browseButton.Dock = DockStyle.Fill;
             browseButton.Margin = new Padding(0, 2, 0, 2);
             location.Controls.Add(browseButton, 2, 1);
@@ -140,40 +152,27 @@ namespace PrisonQoL
                 BackColor = Surface, Dock = DockStyle.Fill, Margin = Padding.Empty, ColumnCount = 1, RowCount = 2
             };
             featuresPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            featuresPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 39F));
+            featuresPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 47F));
             featuresPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             var featureActions = new TableLayoutPanel {
-                ColumnCount = 2, RowCount = 1, Dock = DockStyle.Fill, Margin = new Padding(13, 5, 13, 0)
+                ColumnCount = 2, RowCount = 1, Dock = DockStyle.Fill, Margin = new Padding(18, 7, 12, 7)
             };
             featureActions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             featureActions.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 104F));
-            featureActions.Controls.Add(new Label {
-                Text = "可选功能", ForeColor = Muted, Dock = DockStyle.Fill, Margin = Padding.Empty,
-                TextAlign = ContentAlignment.MiddleLeft
-            }, 0, 0);
-            selectAllButton = CreateButton("全选", false);
-            selectAllButton.AccessibleDescription = "选择两个分组中与当前游戏版本兼容的补丁。";
+            featurePageHeading = new Label {
+                ForeColor = Ink, Dock = DockStyle.Fill, Margin = Padding.Empty,
+                TextAlign = ContentAlignment.MiddleLeft, Font = new Font(Font.FontFamily, 11F, FontStyle.Bold)
+            };
+            featureActions.Controls.Add(featurePageHeading, 0, 0);
+            selectAllButton = CreateButton("全选", false, "check");
+            selectAllButton.AccessibleDescription = "勾选各分类中与当前游戏版本兼容的补丁。";
             selectAllButton.Dock = DockStyle.Fill;
             selectAllButton.Margin = Padding.Empty;
             selectAllButton.Click += (sender, args) => SelectAllCompatibleFeatures();
             featureActions.Controls.Add(selectAllButton, 1, 0);
             featuresPanel.Controls.Add(featureActions, 0, 0);
 
-            var featureScroll = new Panel {
-                BackColor = Surface, Dock = DockStyle.Fill, AutoScroll = true, Margin = Padding.Empty,
-                AccessibleName = "可选功能"
-            };
-            var featureLayout = new TableLayoutPanel {
-                ColumnCount = 1, Dock = DockStyle.Top, AutoSize = true, Margin = Padding.Empty,
-                Padding = new Padding(13, 5, 13, 5), GrowStyle = TableLayoutPanelGrowStyle.AddRows
-            };
-            featureLayout.SizeChanged += (sender, args) => {
-                featureScroll.AutoScrollMinSize = new Size(0, featureLayout.Height);
-            };
-            featureLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            AddFeatureGroups(featureLayout);
-            featureScroll.Controls.Add(featureLayout);
-            featuresPanel.Controls.Add(featureScroll, 0, 1);
+            featuresPanel.Controls.Add(CreateFeatureWorkspace(), 0, 1);
             layout.Controls.Add(featuresPanel, 0, 2);
 
             var note = new Label {
@@ -181,14 +180,23 @@ namespace PrisonQoL
                 ForeColor = Muted, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft,
                 Margin = new Padding(1, 4, 1, 2)
             };
-            layout.Controls.Add(note, 0, 3);
+            var guidance = new TableLayoutPanel {
+                ColumnCount = 2, RowCount = 1, Dock = DockStyle.Fill, Margin = Padding.Empty
+            };
+            guidance.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            guidance.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 112F));
+            guidance.Controls.Add(note, 0, 0);
+            var installHelp = CreateDetailsButton("install", () => ManagerLanguage.Translate("安装说明"), "安装说明");
+            installHelp.Margin = new Padding(0, 6, 0, 6);
+            guidance.Controls.Add(installHelp, 1, 0);
+            layout.Controls.Add(guidance, 0, 3);
 
             var footer = new TableLayoutPanel {
                 ColumnCount = 3, RowCount = 1, Dock = DockStyle.Fill, Margin = Padding.Empty
             };
             footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            footer.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 124F));
-            footer.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 119F));
+            footer.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 153F));
+            footer.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130F));
             footer.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             var feedback = new TableLayoutPanel {
                 ColumnCount = 1, RowCount = 2, Dock = DockStyle.Fill, Margin = new Padding(0, 0, 10, 0)
@@ -208,11 +216,11 @@ namespace PrisonQoL
             feedback.Controls.Add(refreshLink, 0, 1);
             footer.Controls.Add(feedback, 0, 0);
 
-            restoreButton = CreateButton("恢复原文件", false);
+            restoreButton = CreateButton("恢复原文件", false, "restore");
             restoreButton.Dock = DockStyle.Fill;
             restoreButton.Margin = new Padding(0, 5, 9, 4);
             footer.Controls.Add(restoreButton, 1, 0);
-            applyButton = CreateButton("应用", true);
+            applyButton = CreateButton("应用", true, "apply");
             applyButton.AccessibleName = "应用所选补丁";
             applyButton.Dock = DockStyle.Fill;
             applyButton.Margin = new Padding(0, 5, 0, 4);
@@ -266,6 +274,7 @@ namespace PrisonQoL
                 foreach (var localize in localizeControls)
                     localize();
                 languageButton.Text = ManagerLanguage.IsEnglish ? "简体中文" : "English";
+                UpdateFeaturePageHeading();
                 LocalizeOptions(mapObjectPickerShortcut, PatchCatalog.MapObjectPickerKeys.Select(DescribePickerKey));
                 LocalizeOptions(capacityPicker, fixedCapacityModes.Select(DescribeCapacityMode));
                 UpdateStaffMoraleHelp();
@@ -295,43 +304,22 @@ namespace PrisonQoL
             }
         }
 
-        private static Button CreateButton(string text, bool primary)
+        private Button CreateButton(string text, bool primary, string icon = null)
         {
-            var control = new Button { Text = text, Cursor = Cursors.Hand, UseVisualStyleBackColor = !primary };
-            if (primary)
+            var control = new Button {
+                Text = text, Cursor = Cursors.Hand, UseVisualStyleBackColor = false,
+                FlatStyle = FlatStyle.Flat, BackColor = primary ? Accent : Surface,
+                ForeColor = primary ? Color.White : Ink
+            };
+            control.FlatAppearance.BorderColor = primary ? Accent : Rule;
+            control.FlatAppearance.MouseOverBackColor = primary ? Color.FromArgb(21, 115, 112) : NavigationSurface;
+            control.FlatAppearance.MouseDownBackColor = primary ? Color.FromArgb(15, 81, 82) : SelectedSurface;
+            if (icon != null)
             {
-                control.FlatStyle = FlatStyle.Flat;
-                control.FlatAppearance.BorderColor = Accent;
-                control.BackColor = Accent;
-                control.ForeColor = Color.White;
+                control.Image = FeatureIcon(icon, 15, primary ? Color.White : Accent);
+                control.TextImageRelation = TextImageRelation.ImageBeforeText;
             }
             return control;
-        }
-
-        private void AddFeatureGroups(TableLayoutPanel layout)
-        {
-            var features = installer.FeatureIds.ToArray();
-            AddFeatureHeading(layout, "体验优化");
-            foreach (var feature in features.Where(id =>
-                    !IsRepairFeature(id) && !IsDispatchFeature(id) && !PlantOptions.IsCropManagementFeature(id) &&
-                    !IsPerformanceFeature(id)))
-                AddFeature(layout, feature);
-            if (features.Any(IsDispatchFeature))
-                AddDispatchGroup(layout);
-            AddCropManagementGroup(layout, features);
-            var performance = features.Where(IsPerformanceFeature).ToArray();
-            if (performance.Length != 0)
-            {
-                AddFeatureHeading(layout, "性能优化", true);
-                foreach (var feature in performance)
-                    AddFeature(layout, feature);
-            }
-            var repairs = features.Where(IsRepairFeature).ToArray();
-            if (repairs.Length == 0)
-                return;
-            AddFeatureHeading(layout, "补丁修复");
-            foreach (var feature in repairs)
-                AddFeature(layout, feature);
         }
 
         private void AddCropManagementGroup(TableLayoutPanel layout, string[] features)
@@ -342,45 +330,18 @@ namespace PrisonQoL
             if (cropFeatures.Length == 0)
                 return;
             cropManagementToggle = new CheckBox {
-                Text = "作物管理", Dock = DockStyle.Fill, Margin = Padding.Empty,
+                Text = "启用作物管理", Dock = DockStyle.Fill, Margin = Padding.Empty,
                 Font = new Font(Font.FontFamily, 10F, FontStyle.Bold),
                 AccessibleDescription = "控制下方的作物管理选项，并保留各项设置。"
             };
             cropManagementToggle.CheckedChanged += (sender, args) => UpdateButtons();
-            AppendFeatureRow(layout, cropManagementToggle, 28F);
-
-            var group = new GroupBox {
-                AccessibleName = "作物管理选项", Dock = DockStyle.Fill, Padding = new Padding(11, 5, 11, 5),
-                Margin = new Padding(0, 0, 0, 8)
-            };
-            var options = new TableLayoutPanel {
-                Dock = DockStyle.Fill, ColumnCount = 1, GrowStyle = TableLayoutPanelGrowStyle.AddRows,
-                Margin = Padding.Empty, Padding = new Padding(18, 0, 0, 0)
-            };
-            options.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            AppendFeatureRow(layout, CreateOptionHeader(cropManagementToggle, "cropManagementGroup", "crops"), 37F);
             foreach (var feature in cropFeatures)
             {
-                AddFeature(options, feature);
+                AddFeature(layout, feature);
                 if (feature == PlantOptions.SearchProtection)
-                    AddPlantSearchCategories(options, features);
+                    AddPlantSearchCategories(layout, features);
             }
-            group.Controls.Add(options);
-            AppendFeatureRow(layout, group, options.RowStyles.Cast<RowStyle>().Sum(style => style.Height) + 18F);
-            var groupStyle = layout.RowStyles[layout.GetRow(group)];
-            options.Layout += (sender, args) => {
-                float height = options.RowStyles.Cast<RowStyle>().Sum(style => style.Height) + 18F;
-                if (groupStyle.Height != height)
-                    groupStyle.Height = height;
-            };
-        }
-
-        private void AddFeatureHeading(TableLayoutPanel layout, string title, bool subsection = false)
-        {
-            AppendFeatureRow(layout, new Label {
-                Text = title, ForeColor = subsection ? Ink : Accent,
-                Font = new Font(Font.FontFamily, subsection ? 10F : 11F, FontStyle.Bold),
-                Dock = DockStyle.Fill, Margin = Padding.Empty, TextAlign = ContentAlignment.MiddleLeft
-            }, 32F);
         }
 
         private static bool IsRepairFeature(string id)
@@ -412,7 +373,8 @@ namespace PrisonQoL
                     break;
                 case "clearTreesForConstruction":
                     title = "建门和墙前自动清理树木";
-                    description = "墙线、单格门或双格门覆盖树木或树桩时，工人先清理，再开始施工。";
+                    description = "无障碍墙格可先施工。门会等到整个占地清理完。重复规划同种墙时，只提交新增的格子。";
+                    fitDescription = true;
                     break;
                 case PatchCatalog.MapObjectPicker:
                     title = "地图物件取样";
@@ -488,7 +450,7 @@ namespace PrisonQoL
                     break;
                 case PlantOptions.FertilizerBulkPurchase:
                     title = "肥料自动补货";
-                    description = "默认关闭。在「报告 → 政策 → 农业政策」设置每次购买量和补货频率，最短 30 游戏分钟，最长 7 游戏日。每间小屋按剩余容量下单。";
+                    description = "默认关闭。在「报告 → 政策 → 农业政策」设置每次购买量和补货频率。按小屋剩余容量直接入库，成功后才扣款。";
                     fitDescription = true;
                     break;
                 case PlantOptions.FarmAutomationInterval:
@@ -498,12 +460,12 @@ namespace PrisonQoL
                     break;
                 case PlantOptions.SprinklerSeedSowing:
                     title = "喷洒播种与自动购种";
-                    description = "同区小屋有种子时，喷洒装置按记录补种。自动镰刀或收割装置收完后，对覆盖内的收割地块补喷一次。开启自动施肥时可同时施肥。农业政策可设购种量，频率可选 30 游戏分钟或 1 至 24 游戏小时。此项需要作物自动补种。";
+                    description = "喷洒装置用同区种子按记录补种，自动收割后可补喷一次。在「农业政策」设置购种量和频率，购买成功后直接计入该小屋库存。此项需要作物自动补种。";
                     fitDescription = true;
                     break;
                 case PlantOptions.FarmAutomationPriority:
                     title = "农业自动化优先";
-                    description = "工作正常且覆盖目标的农业设备优先作业。设备无法完成时由农民补位，员工已接手的工单照常执行。";
+                    description = "设备优先处理能按时完成的任务。喷洒装置按可用库存为下一轮保留播种和施肥工单。缺料、断水或错过喷洒时，由员工补位。";
                     fitDescription = true;
                     break;
                 case BalancedPickupFeature:
@@ -537,24 +499,21 @@ namespace PrisonQoL
             bool hasMultiplier = PlantOptions.IsGathererMode(id);
             bool hasShedCapacities = id == PlantOptions.FertilizerShedCapacity2000 && installer.HasConfigurableShedCapacity;
             var row = new TableLayoutPanel {
-                ColumnCount = 1, RowCount = hasShortcut || hasMultiplier || hasShedCapacities ? 3 : 2,
-                Dock = fitDescription ? DockStyle.Fill : DockStyle.Top,
-                Height = 68, Margin = Padding.Empty,
-                Padding = new Padding(0, 2, 0, 2), BackColor = Surface
+                Name = "feature-" + id, ColumnCount = 1, Dock = DockStyle.Fill,
+                Margin = Padding.Empty, Padding = new Padding(0, 5, 0, 3), BackColor = Surface,
+                GrowStyle = TableLayoutPanelGrowStyle.AddRows
             };
             row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            row.RowStyles.Add(new RowStyle(SizeType.Absolute, 24F));
-            row.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             var check = new CheckBox {
                 Text = title, AccessibleDescription = description, Dock = DockStyle.Fill,
-                Font = new Font(Font.FontFamily, 10F, FontStyle.Bold), Margin = Padding.Empty
+                Name = "option-" + id, Font = new Font(Font.FontFamily, 10F, FontStyle.Bold), Margin = Padding.Empty
             };
             var help = new Label {
                 Text = description, Dock = DockStyle.Fill, ForeColor = Muted,
-                Margin = new Padding(21, 0, 3, fitDescription ? 2 : 0)
+                Margin = new Padding(45, 1, 8, 4)
             };
-            row.Controls.Add(check, 0, 0);
-            row.Controls.Add(help, 0, 1);
+            AppendFeatureRow(row, CreateOptionHeader(check, id), 33F);
+            AppendFeatureRow(row, help, fitDescription ? 42F : 32F);
             if (id == PatchCatalog.StaffMoraleFeature)
                 staffMoraleHelp = help;
             if (hasShortcut)
@@ -563,31 +522,11 @@ namespace PrisonQoL
                 AddGathererMultiplier(row);
             if (hasShedCapacities)
                 AddShedCapacityFields(row);
-            AppendFeatureRow(layout, row, hasShedCapacities ? 188F : hasShortcut || hasMultiplier ? 94F : 68F);
-            if (fitDescription)
-            {
-                RowStyle style = layout.RowStyles[layout.GetRow(row)];
-                MethodInvoker fitRowToDescription = () => {
-                    int width = help.ClientSize.Width;
-                    if (width <= 0)
-                        return;
-                    int height = help.GetPreferredSize(new Size(width, 0)).Height;
-                    float fixedHeight = row.RowStyles.Cast<RowStyle>()
-                        .Where(item => item.SizeType == SizeType.Absolute).Sum(item => item.Height);
-                    height += row.Padding.Vertical + help.Margin.Vertical + (int)Math.Ceiling(fixedHeight);
-                    if (style.Height != height)
-                        style.Height = height;
-                };
-                EventHandler queueFit = (sender, args) => {
-                    // Measure after the current layout pass so the scroll range uses the new row height.
-                    if (help.IsHandleCreated)
-                        help.BeginInvoke(fitRowToDescription);
-                };
-                help.HandleCreated += queueFit;
-                help.SizeChanged += queueFit;
-                help.FontChanged += queueFit;
-                help.TextChanged += queueFit;
-            }
+            AppendFeatureRow(row, new Panel {
+                Dock = DockStyle.Fill, BackColor = Rule, Margin = new Padding(27, 3, 0, 0)
+            }, 4F);
+            AppendFeatureRow(layout, row, row.RowStyles.Cast<RowStyle>().Sum(style => style.Height) + row.Padding.Vertical);
+            FitFeatureDescription(layout.RowStyles[layout.GetRow(row)], row, help);
             featureBoxes.Add(id, check);
             check.CheckedChanged += (sender, args) => {
                 if (id == DispatchConsoleFeature && !check.Checked && PreferredCapacitySelected)
@@ -603,10 +542,38 @@ namespace PrisonQoL
             };
         }
 
+        private static void FitFeatureDescription(RowStyle outerStyle, TableLayoutPanel row, Label summary)
+        {
+            RowStyle summaryStyle = row.RowStyles[row.GetRow(summary)];
+            bool pending = false;
+            EventHandler measure = (sender, args) => {
+                if (pending || !summary.IsHandleCreated || !summary.Visible)
+                    return;
+                pending = true;
+                summary.BeginInvoke((MethodInvoker)(() => {
+                    pending = false;
+                    int width = summary.ClientSize.Width;
+                    if (summary.IsDisposed || !summary.Visible || width <= 0)
+                        return;
+                    int height = summary.GetPreferredSize(new Size(width, 0)).Height + summary.Margin.Vertical;
+                    if (summaryStyle.Height != height)
+                        summaryStyle.Height = height;
+                    float rowHeight = row.RowStyles.Cast<RowStyle>().Sum(style => style.Height) + row.Padding.Vertical;
+                    if (outerStyle.Height != rowHeight)
+                        outerStyle.Height = rowHeight;
+                }));
+            };
+            summary.HandleCreated += measure;
+            summary.VisibleChanged += measure;
+            summary.SizeChanged += measure;
+            summary.FontChanged += measure;
+            summary.TextChanged += measure;
+        }
+
         private void AddPlantSearchCategories(TableLayoutPanel layout, IEnumerable<string> features)
         {
             var categories = new TableLayoutPanel {
-                ColumnCount = 2, Dock = DockStyle.Fill, Margin = new Padding(21, 0, 3, 0),
+                ColumnCount = 2, Dock = DockStyle.Fill, Margin = new Padding(27, 0, 3, 0),
                 AccessibleName = "搜查保护范围"
             };
             categories.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
@@ -622,9 +589,11 @@ namespace PrisonQoL
                 };
                 check.CheckedChanged += (sender, args) => UpdateButtons();
                 featureBoxes.Add(id, check);
-                categories.Controls.Add(check, index % 2, index / 2);
+                categories.Controls.Add(CreateOptionHeader(check, id, "crops"), index % 2, index / 2);
             }
-            AppendFeatureRow(layout, categories, 55F);
+            categories.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
+            categories.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
+            AppendFeatureRow(layout, categories, 76F);
         }
 
         private void AddMapObjectPickerShortcut(TableLayoutPanel row)
@@ -633,7 +602,7 @@ namespace PrisonQoL
                 Dock = DockStyle.Fill, Margin = Padding.Empty, WrapContents = false
             };
             shortcutRow.Controls.Add(new Label {
-                Text = "快捷键", AutoSize = true, Margin = new Padding(21, 6, 8, 0)
+                Text = "快捷键", AutoSize = true, Margin = new Padding(45, 6, 8, 0)
             });
             mapObjectPickerShortcut = new ComboBox {
                 AccessibleName = "地图物件取样快捷键", DropDownStyle = ComboBoxStyle.DropDownList,
@@ -659,7 +628,7 @@ namespace PrisonQoL
                 Dock = DockStyle.Fill, Margin = Padding.Empty, WrapContents = false
             };
             settings.Controls.Add(new Label {
-                Text = "箱位倍数", AutoSize = true, Margin = new Padding(21, 6, 8, 0)
+                Text = "箱位倍数", AutoSize = true, Margin = new Padding(45, 6, 8, 0)
             });
             gathererMultiplier = new ComboBox {
                 AccessibleName = "自动收集器箱位倍数", DropDownStyle = ComboBoxStyle.DropDownList,
@@ -678,9 +647,9 @@ namespace PrisonQoL
         private void AddShedCapacityFields(TableLayoutPanel row)
         {
             var settings = new TableLayoutPanel {
-                ColumnCount = 2, RowCount = 3, Dock = DockStyle.Fill, Margin = new Padding(21, 0, 3, 0)
+                ColumnCount = 2, RowCount = 3, Dock = DockStyle.Fill, Margin = new Padding(45, 0, 3, 0)
             };
-            settings.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 176F));
+            settings.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 188F));
             settings.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             string[] labels = { "每种肥料（袋）", "每种果树种子", "每种农作物种子" };
             shedCapacityFields = new NumericUpDown[ShedCapacities.Keys.Length];
@@ -710,32 +679,19 @@ namespace PrisonQoL
         private void AddDispatchGroup(TableLayoutPanel layout)
         {
             dispatchToggle = new CheckBox {
-                Text = "出货调度", Dock = DockStyle.Fill, Margin = Padding.Empty,
+                Text = "启用出货调度", Dock = DockStyle.Fill, Margin = Padding.Empty,
                 Font = new Font(Font.FontFamily, 10F, FontStyle.Bold),
                 AccessibleDescription = "控制下方的出货调度台、均衡取货和供给货车容量。"
             };
             dispatchToggle.CheckedChanged += (sender, args) => UpdateButtons();
-            AppendFeatureRow(layout, dispatchToggle, 28F);
-
-            var group = new GroupBox {
-                AccessibleName = "出货调度选项", Dock = DockStyle.Fill, Padding = new Padding(11, 5, 11, 5),
-                Margin = new Padding(0, 0, 0, 8)
-            };
-            var options = new TableLayoutPanel {
-                Dock = DockStyle.Fill, ColumnCount = 1, GrowStyle = TableLayoutPanelGrowStyle.AddRows,
-                Margin = Padding.Empty, Padding = new Padding(18, 0, 0, 0)
-            };
-            options.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            AppendFeatureRow(layout, CreateOptionHeader(dispatchToggle, "dispatchGroup", "truck"), 37F);
             if (installer.FeatureIds.Contains(DispatchConsoleFeature))
-                AddFeature(options, DispatchConsoleFeature);
+                AddFeature(layout, DispatchConsoleFeature);
             if (installer.FeatureIds.Contains(BalancedPickupFeature))
-                AddFeature(options, BalancedPickupFeature);
+                AddFeature(layout, BalancedPickupFeature);
             bool hasPreferredMode = installer.FeatureIds.Contains(PatchCatalog.LongTruckFleet);
             if (hasPreferredMode || fixedCapacityModes.Any(mode => mode != null))
-                AddCapacityPicker(options, hasPreferredMode);
-            group.Controls.Add(options);
-            float optionsHeight = options.RowStyles.Cast<RowStyle>().Sum(style => style.Height);
-            AppendFeatureRow(layout, group, optionsHeight + 18F);
+                AddCapacityPicker(layout, hasPreferredMode);
         }
 
         private void AddCapacityPicker(TableLayoutPanel layout, bool hasPreferredMode)
@@ -744,19 +700,20 @@ namespace PrisonQoL
                 ColumnCount = 1, Dock = DockStyle.Fill, GrowStyle = TableLayoutPanelGrowStyle.AddRows, Margin = Padding.Empty
             };
             row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            AppendFeatureRow(row, new Label {
+            var heading = new Label {
                 Text = "供给货车容量", Font = new Font(Font.FontFamily, 10F, FontStyle.Bold),
-                Dock = DockStyle.Fill, Margin = new Padding(1, 2, 0, 0)
-            }, 24F);
+                Dock = DockStyle.Fill, Margin = Padding.Empty, TextAlign = ContentAlignment.MiddleLeft
+            };
+            AppendFeatureRow(row, CreateOptionHeader(heading, "truckCapacity", "truck"), 33F);
             if (hasPreferredMode)
             {
                 preferredCapacity = new RadioButton {
                     Text = "首选方案  在游戏内通过出货调度台调整车长", AccessibleName = "首选方案", Checked = true,
-                    Dock = DockStyle.Fill, Margin = new Padding(18, 0, 1, 0)
+                    Dock = DockStyle.Fill, Margin = new Padding(29, 0, 1, 0)
                 };
                 fixedCapacity = new RadioButton {
                     Text = "备选方案  固定容量", AccessibleName = "备选方案",
-                    Dock = DockStyle.Fill, Margin = new Padding(18, 0, 1, 0)
+                    Dock = DockStyle.Fill, Margin = new Padding(29, 0, 1, 0)
                 };
                 AppendFeatureRow(row, preferredCapacity, 24F);
                 AppendFeatureRow(row, fixedCapacity, 24F);
@@ -776,7 +733,7 @@ namespace PrisonQoL
             capacityPicker.SelectedIndex = 0;
             capacityPicker.SelectedIndexChanged += (sender, args) => UpdateButtons();
             AppendFeatureRow(row, capacityPicker, 39F);
-            AppendFeatureRow(layout, row, hasPreferredMode ? 111F : 63F);
+            AppendFeatureRow(layout, row, row.RowStyles.Cast<RowStyle>().Sum(style => style.Height));
         }
 
         private static string DescribeCapacityMode(string id)

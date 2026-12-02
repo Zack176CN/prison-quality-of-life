@@ -1,4 +1,4 @@
-# Prison Quality of Life 1.6.12
+# Prison Quality of Life 1.6.14
 
 [简体中文](README.md)
 
@@ -6,26 +6,27 @@
 
 A Windows patch manager for Prison Architect. It supports **Steam x64 build 10630057** with the stock executable, Tyr 1.5.0's default fixes, and those fixes with Tyr's optional staff-morale tweak. Apply your choices in the manager, then launch the game through Steam as usual.
 
-## What's new in 1.6.12
+## What's new in 1.6.14
 
-- After an automatic scythe or mobile harvester finishes, an in-range sprinkler makes one follow-up pass on the harvested tile. It uses local seed stock to replant and water, and applies the selected fertilizer if auto-fertilization is enabled and that type is available. The regular schedule continues as before.
-- Native planting plans now let sprinklers and seed orders see what a queued tile needs. Delivered seed crates can move on to their destination.
-- Completed delivery records no longer hold up restocking. Compatible idle fertilizer stacks in a shed can be combined to make room for seeds waiting to be replanted.
-- Eligible sprinklers get the first chance at unstarted automatic fertilizer jobs shortly before the next spray. Staff can take a job if the device misses it.
+- The manager has separate pages for General, Dispatch, Crops, Performance, and Bug fixes. **Setup guide** and the **Details** button beside each option explain what to enable and where to find the in-game settings. Performance options start off.
+- Farming Policy sends automatic fertilizer and seed purchases straight into the shed that placed the order. The game charges only for supplies it has stored.
+- Set manual reserves under Farming Policy or use each shed's own setting. Each staff job withdraws one bag or one seed. The prison saves reserve settings and keeps track of outstanding withdrawals.
+- With **Prioritize farm automation** enabled, ready sprinklers can reserve local stock for eligible planting and fertilizing jobs in range. Staff can fill in if a device cannot finish. Jobs already taken by staff or manually prioritized continue.
+- Walls enter the build queue as each tile clears. Drawing overlapping walls of the same material only schedules additional cells, and skipped duplicate tiles on unsettled plans from older saves are excluded when the game charges for the work.
 
 ## Download and installation
 
 ### From GitHub
 
 1. Save your prison and close the game.
-2. Download and extract **Prison-QoL-1.6.12-Windows-x64.zip**, then open **Prison QoL.exe**. [GitHub release 1.6.12](https://github.com/Zack176CN/prison-quality-of-life/releases/tag/v1.6.12)
+2. Download and extract **Prison-QoL-1.6.14-Windows-x64.zip**, then open **Prison QoL.exe**. [GitHub release 1.6.14](https://github.com/Zack176CN/prison-quality-of-life/releases/tag/v1.6.14)
 3. Check the detected Steam path and game build. To select it yourself, right-click Prison Architect in the Steam Library and choose **Manage → Browse local files**. Point the manager to the folder containing `Prison Architect64.exe`.
 4. Select the options you want and click **Apply**. After the manager confirms the change, close it and launch through Steam.
 
 ### From Steam Workshop
 
 1. Subscribe to the Workshop item and launch the game once. When **Prison Quality of Life** appears under **Extras → Mods**, save and exit. [Steam Workshop item](https://steamcommunity.com/sharedfiles/filedetails/?id=3843268843)
-2. Press **Win + E**, paste the path below into the address bar, and open **Prison QoL.exe**. If the directory differs, look for that file under `%LOCALAPPDATA%\Introversion\Prison Architect\mods` and check the nearby `manifest.txt` for the mod name.
+2. Press **Win + E**, paste the path below into the address bar, and open **Prison QoL.exe**. If the folder is missing, use the GitHub download above.
 
    ```text
    %LOCALAPPDATA%\Introversion\Prison Architect\mods\-451698453\data\prisonqol
@@ -37,14 +38,14 @@ Use the button in the top-right corner to switch between Simplified Chinese and 
 
 ## Features and controls
 
-- **Crop management.** In **Reports → Policy → Farming Policy**, set the automatic seed quantity per species per shed and the purchase frequency. Choose 2 to 24 in-game hours, with 2 hours as the default. Use the same policy page to set automatic fertilizer orders. When a crop sprinkler has water and matching shed stock, it can fertilize crops or sow a recorded plot. Powered harvesting and gathering equipment gets priority within its coverage, and staff can handle eligible work that remains. See the full guide for per-tile consumption, capacity and saved preferences.
+- **Crop management.** In **Reports → Policy → Farming Policy**, set automatic seed quantities from 1 to 100 per species per shed and choose a frequency of 30 in-game minutes or 1–24 hours. Use the same policy page to set automatic fertilizer orders and to choose compost or high-quality fertilizer under **Continuous Fertilizer**. Purchases respect each type's free capacity, shared box slots, and cash on hand. Under **Manual fertilizer reserve** and **Seed reserve per type**, choose 0–100 for each stock type at each eligible shed. Defaults are 100 bags and 10 seeds per type, and a shed's options can override the policy. With water and matching stock, sprinklers fertilize or sow recorded plots using one matching unit per completed tile. Staff can handle eligible work once a machine cannot serve it. The full guide covers post-harvest watering, capacity, and persistence.
 - **Prisoner gang categories.** Set access for one of the three gangs or **All Gangs** in Deployment. These categories also appear under Custom Sector, emergency commands, scheduled searches and the Program Scheduler. Cell assignment and automatic canteen allocation respect gang sectors.
 - **Staff overview.** Find the standby and total counts for other employees between the guard and prisoner counters. Hover to see busy, break needed, resting and standby counts for each role.
 - **Bulk cloning and save performance.** The construction marker fix releases temporary OpenGL buffers after drawing. Autosave writing and reform instructor lookup are separate performance options that start off.
 - **Map object picker.** Point at a placed object, wall, door or floor and press the middle mouse button. You can change the shortcut in the manager. The game opens the appropriate construction palette and tab, selects the item and scrolls it into view. It adjusts an existing search or filter only if that filter hides the selected item.
 - **Pinyin search.** Type full Pinyin or initials in the existing search fields for objects, rooms, walls, floors and Quick Builds. Use `guidian` or `gd` to find the Chinese Prayer Mat label, or `xing xing shi` or `xxs` for the Execution room label. The original name search is still available.
 - **Right-click to deselect a build item.** Right-click the map while a supported build preview is selected. The game first handles any stock job cancellation for that click, then clears the build preview and highlight. The palette, tab and filters remain open. Right-button drags, moving objects, and connecting utilities keep their stock controls.
-- **Construction and management.** Remove trees without leaving new stumps. Replace an installed door with another door or wall, and clear trees before new work begins. Bug-fix options cover reform-program progress and gradual staff morale recovery while preserving native incident statistics.
+- **Construction and management.** Remove trees without leaving new stumps. Replace an installed door with another door or wall. With **Clear Trees Before Building**, clear wall tiles enter the queue while workers clear any remaining trees and stumps. Doors wait for their full footprint to clear. Bug fixes cover reform-program progress and gradual staff morale recovery while preserving native incident statistics.
 - **Outbound dispatch.** Build the Outbound Dispatch Console from Objects for 200. Queue trucks manually, schedule dispatch based on backlog, and control the number of simultaneous trucks. Balanced pickups alternate extra trucks when both waste and exports are backed up. Console preferences are stored with the prison save.
 - **Supply truck capacity.** The preferred mode lets the console select an 8-, 12- or 16-slot truck for dispatch. The fallback mode sets a fixed capacity in the manager. Follow the guide's instructions for in-progress dispatches before switching modes or disabling the console.
 - **Logic bridge signal propagation.** This performance option is off by default and can be enabled on its own. See the guide for its measured effects and the workloads where it is useful.

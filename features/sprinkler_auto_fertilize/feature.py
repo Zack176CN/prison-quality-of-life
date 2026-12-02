@@ -50,7 +50,13 @@ def apply(image, *, stock_lookup=None, prefer_premium=False, policy_kind=False):
     else:
         filename = "quality_first_thunks.json" if prefer_premium else "thunks.json"
     payload = json.loads(Path(__file__).with_name(filename).read_text(encoding="utf-8"))
-    symbols = SYMBOLS | {"FindShedStock": stock_lookup}
+    stock_gate = stock_lookup
+    symbols = SYMBOLS.copy()
+    if policy_kind:
+        stock_gate = image.add_code(lambda origin: near_jump(origin, stock_lookup))
+        symbols["FinishSprinklerReservation"] = image.add_code(lambda _: b"\xC3" + b"\x90" * 4)
+        symbols["CanUseIdleShedBinding"] = image.add_code(lambda _: b"\x31\xC0\xC3\x90\x90")
+    symbols["FindShedStock"] = stock_gate
     procedures = payload["procedures"]
     routine_stacks = {"FertilizeSpray": 0x68, "FertilizeTile": 0xB8, "FindWateredCrop": 0x68,
                      "FindEquivalentFertilizerPlan": 0x48}
@@ -79,5 +85,29 @@ def apply(image, *, stock_lookup=None, prefer_premium=False, policy_kind=False):
     }
     if policy_kind:
         linked.update(FindEquivalentFertilizerPlan=base + procedures["FindEquivalentFertilizerPlan"],
-                      FindWateredCrop=base + procedures["FindWateredCrop"])
+                      FindWateredCrop=base + procedures["FindWateredCrop"], StockGate=stock_gate,
+                      FinishReservationGate=symbols["FinishSprinklerReservation"],
+                      IdleShedBindingGate=symbols["CanUseIdleShedBinding"])
     return linked
+
+
+def bind_reservation_helpers(image, sprinkler, *, find_stock, finish_reservation, can_use_idle_binding):
+    """Use the same stock allocation at dispatch and after a successful dose."""
+    original_lookup = sprinkler["FindShedStock"]
+
+    def select_stock(origin):
+        priority = SYMBOLS["FarmPriorityWaterOpcode"]
+        # cmp byte ptr [rip+priority], E9 / jne original lookup / jmp reserved lookup
+        return (b"\x80\x3D" + struct.pack("<i", priority - origin - 7) + b"\xE9\x0F\x85" +
+                struct.pack("<i", original_lookup - origin - 13) + near_jump(origin + 13, find_stock))
+
+    target = image.add_code(select_stock)
+    for slot, expected, entry in (
+        (sprinkler["StockGate"], near_jump(sprinkler["StockGate"], original_lookup), target),
+        (sprinkler["FinishReservationGate"], b"\xC3" + b"\x90" * 4, finish_reservation),
+        (sprinkler["IdleShedBindingGate"], b"\x31\xC0\xC3\x90\x90", can_use_idle_binding),
+    ):
+        offset = slot - image.new_section_rva
+        if image.payload[offset:offset + 5] != expected:
+            raise ValueError(f"Unexpected fertilizer reservation binding at RVA 0x{slot:X}")
+        image.payload[offset:offset + 5] = near_jump(slot, entry)

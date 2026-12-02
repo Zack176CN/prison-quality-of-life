@@ -1,32 +1,35 @@
-生活与质量更新 · Prison Quality of Life 1.6.12
-适用于《监狱建筑师》Windows Steam x64 构建 10630057。支持原版和已识别的 Tyr 1.5.0 配置。订阅后通过 Prison QoL.exe 选择并应用补丁，再从 Steam 正常启动。
-本版加入自动收割后补喷，并修复种植工单卡住、种肥补货和自动施肥优先问题。管理器按「体验优化」和「补丁修复」分组，并提供「全选」。
+生活与质量更新 · Prison Quality of Life 1.6.14
+适用于《监狱建筑师》Windows Steam x64 构建 10630057。支持原版和已识别的 Tyr 1.5.0 配置。通过独立管理器 Prison QoL.exe 应用补丁，再从 Steam 正常启动。
+本版新增管理器分类导航和逐项说明，改进大范围墙体派工与扣款，并更新种肥直购、人工领用和喷洒优先逻辑。
 
-订阅、安装与升级
-1. 点击「订阅」，等 Steam 下载完成，再启动一次游戏。在「附加功能 → 模组」确认 Prison Quality of Life 出现。保存并完全退出游戏。
-2. 按 Win + E 打开文件资源管理器，把下列目录粘贴到地址栏并回车，然后双击 Prison QoL.exe。
-%LOCALAPPDATA%\Introversion\Prison Architect\mods\-451698453\data\prisonqol
-3. 找不到目录时，在 %LOCALAPPDATA%\Introversion\Prison Architect\mods 搜索 Prison QoL.exe。条目根目录的 manifest.txt 中名称为 Prison Quality of Life。程序旁的 README - Prison QoL.txt 是双语指南。
+下载、安装与升级
+1. 任选一种方式获取管理器。
+   • Steam 创意工坊。点击「订阅」，启动游戏，等待模组下载完成，再保存退出。在资源管理器地址栏粘贴下方路径。
+     %LOCALAPPDATA%\Introversion\Prison Architect\mods\-451698453\data\prisonqol
+   • GitHub。在 https://github.com/Zack176CN/prison-quality-of-life/releases/tag/v1.6.14 的 Assets 下载 Prison-QoL-1.6.14-Windows-x64.zip，完整解压。订阅目录未出现时也可用此法。
+2. 保存并完全退出游戏，再双击对应目录里的 Prison QoL.exe。
+3. 管理器右上角可切换简体中文和 English。点「安装说明」可查看安装步骤，点各选项旁的「详情」可查看使用条件和游戏内设置位置。
 4. 核对自动识别的安装路径和版本。点「自动检测」可重新搜索，或点「选择目录…」指定含 Prison Architect64.exe 的文件夹。在 Steam 库右键《监狱建筑师》，点「管理 → 浏览本地文件」即可找到。
-5. 在「体验优化」和「补丁修复」中勾选所需功能。点「全选」可勾选两组的兼容功能并开启出货调度，已有的容量方案和取样快捷键继续沿用。核对后点击「应用」。看到「已应用，可从 Steam 正常启动」后，从 Steam 进入游戏。
+5. 用左侧菜单切换「常用功能」「出货调度」「作物管理」「性能优化」和「补丁修复」，勾选所需选项。「全选」勾选各分类的兼容功能，已有的容量方案和取样快捷键继续沿用。性能选项默认关闭。核对后点「应用」，成功后从 Steam 启动。
 6. 首次使用时默认勾选出货调度、调度台和均衡取货，容量采用首选方案。已有出货调度配置时，均衡取货沿用已应用的选择。已恢复原文件或只应用过其他功能时，均衡取货显示为预选项，开启「出货调度」后才能应用。
-7. 升级时请保留游戏目录中的 Prison QoL Backup。用订阅目录里的新版程序打开游戏目录，看到旧版提示后核对已读取的选项，并再次点「应用」。首次应用时，管理器会把应用前的原版或 Tyr 游戏文件存入该目录。需要恢复时，先退出游戏，再点击「恢复原文件」。
+7. 升级时请保留游戏目录中的 Prison QoL Backup。打开新版管理器，核对读到的选项，再次点「应用」。首次应用时，管理器会把应用前的原版或 Tyr 游戏文件存入该目录。需要恢复时，先退出游戏，再点击「恢复原文件」。
 
 建造交互
+• 建门和墙前自动清理树木。墙线可直接拖过树木或树桩，无障碍的墙格先派工，受阻的墙格清理后各自派工。门会等整个占地清理完。同种墙线重复规划时只提交新增格。旧存档中尚未结算的计划也会扣除跳过的重复格费用。
 • 地图物件取样。勾选并应用后，将光标指向已放置的物件、门、墙壁、围栏或地板，按鼠标中键，或使用管理器中自选的快捷键。游戏打开对应的物品、墙壁和门、地板或公用设施栏，滚到所选条目并高亮。选项会沿用原版的内容和研究限制。物件与地板重叠时优先取样物件。
 • 取样后的菜单。如果目标被当前筛选隐藏，会先调整相关的物件类型或内容包筛选。目标仍被搜索词隐藏时才清空搜索词。自选快捷键在搜索框内可照常输入。
 • 拼音搜索。启用并应用后，在物品、房间、墙壁和门、地板或快速建造的原版搜索框输入中文名、无声调全拼或首字母。例如 guidian 和 gd 都可查找「跪垫」，jiaoshi 和 js 可查找「教室」。支持大小写，ü 可写成 v。首字母可能匹配多个项目，游戏原有分类和内容限制照常生效。
 • 右键取消选中物品。启用并应用后，从建造栏或用地图取样选中物品，然后在地图上右键单击。游戏先按原版规则处理该次右键的工单取消，再清除建造预览及高亮，保留建造栏、标签页和搜索词。墙壁、门、地板和普通公用设施也可这样取消。按住右键拖动、搬动物件和设施连线沿用原版操作。
 
 作物管理与农业政策
-1. 退出游戏，打开管理器，在「体验优化 → 作物管理」勾选需要的功能，点击「应用」，再从 Steam 启动。
+1. 退出游戏，打开管理器，在「体验优化」打开「作物管理」总开关，勾选需要的子项，点击「应用」，再从 Steam 启动。关闭总开关后，九项子功能停用，保留原有选择。
 2. 喷洒播种与自动购种。勾选时会一并启用自动补种。在「报告 → 政策 → 农业政策」开启「不间断种植」。把小屋和喷洒装置放在种植区内并接通供水。装置按覆盖内空地的品种记录补种，每种下一格消耗同区小屋的一粒对应种子。无品种记录的地块需要先手动选种。
-3. 自动购买种子。在同一页把标尺设为每种每单 1–100 粒，拨到最左端可关闭采购。标尺下方的「种子购买频率」按整小时从 2 到 24 小时选择，默认 2 小时。每间小屋按本区已种或待补种的品种下单，受原版箱位和剩余容量限制。工人优先搬进下单小屋，农民可补位。
-4. 喷洒施肥和肥料自动补货。先在农业政策的「不间断施肥」选堆肥或优质肥料。装置浇水时，每成功施肥一格消耗一袋。肥料采购量和补货频率统一在农业政策设置，小屋的手动购肥按钮已移除。已有订单继续配送。可选的小屋扩容使两种肥料各有 2,000 袋上限。
-5. 农业自动化优先。可运行且覆盖目标的喷洒器、自动收割装置和收集器先作业。缺水、缺料、断电、满仓或错过一轮时允许人工补位。已接手的工单照常完成。启用「自动装置频率」后，可在农业政策选原版频率或每 2–24 游戏小时启动。
+3. 自动购买种子。在同一页把标尺设为每种每单 1–100 粒，拨到最左端可关闭采购。「种子购买频率」可选 30 游戏分钟或 1–24 游戏小时，默认 2 小时。品种由小屋所在种植区的植株、待补种记录和种植工单决定。
+4. 喷洒施肥和肥料自动补货。先在「不间断施肥」选堆肥或优质肥料，再设置购肥量与频率。每成功施肥一格消耗一袋。自动购买的种子和肥料直接进入下单的小屋，实际数量以该品种剩余容量、可用箱位和资金为限，成功入库后才扣款。启用自定义小屋容量后，肥料、果实种子和农作物种子分别按品种计数，默认 2,000 袋、200 粒和 500 粒，各可设 1–5,000。
+5. 农业自动化优先。可运行且覆盖目标的喷洒器、自动收割装置和收集器先作业。缺水、缺料、断电、满仓或错过一轮时允许人工补位。已接手的工单照常完成。启用「自动装置频率」后，可在农业政策选原版、30 游戏分钟或 1–24 游戏小时。
 6. 待补种记录与搜查保护。农田、菜园、花园、果园的原品种记录随监狱保存。农田和菜园收获后也可按记录接续种植。按类勾选搜查保护后，警卫仍会搜查及没收违禁品。自动收集器扩容提高箱位数，每箱容量沿用原版。
 7. 收割后补喷。沿用「喷洒播种与自动购种」和「不间断种植」。自动镰刀或移动收割装置收完且旧苗已清理时，供水正常的喷洒装置为覆盖内的收割格补种、浇水，每格取同区小屋一粒对应种子。启用自动施肥且有政策指定的肥料时，每格再取一袋。正常喷洒周期照旧。收割过程中重载存档时，该次仍走原有补种流程。
-8. 1.6.12 同时修复种植工单卡住和种子滞留到货区。自动购买种子会识别原版种植工单，并优先补充待补种的缺货品种。补货会清理已结算记录，缺种时可合并同一小屋内闲置且兼容的同类肥料以腾出箱位。启用农业自动化优先后，喷洒临近且设备可用时，符合条件的未开工自动施肥工单会优先留给装置。错过本轮后由人工补位。
+8. 人工备用量。在农业政策里，开启肥料自动补货可调「小屋肥料人工备用量」，开启喷洒播种与自动购种可调「每种种子人工备用量」。均可设 0–100，各小屋按品种独立计算，默认每种肥料 100 袋、每种种子 10 粒。打开小屋选项，可让本屋依次选跟随政策、0、10、25、50 或 100。人工每单只领一份，已领取或待退回的物资仍计入补货库存。启用小屋扩容后，悬停可查看设备、人工和已领取的数量。相关设置与领用记录随存档保存。
 
 帮派、员工栏与性能修复
 • 在管理器开启「帮派囚犯分类」。解锁部署后，用各帮派或「全部帮派」图标给区域分配范围。牢房和食堂分配沿用正常规则及原有条件。紧急命令、定时搜查和课程筛选也可选择帮派范围。
@@ -56,40 +59,43 @@
 施工、课程与恢复
 • 「砍树后不留树桩」保留工人砍伐和木材产出，砍完时不再生成新树桩。
 • 「自动替换已安装的旧门」支持单格和双格门。选另一种门后单击旧门占用格，或选墙壁工具点按或拖过旧门。旧门在新门或墙体完工后打包。要封住整个双格门洞，用墙工具拖过两格。新门的相邻占用格仍须可施工。
-• 开启「建门和墙前自动清理树木」后，可将门或墙安排在有树木或树桩的格子，工人先清理再建造。关闭施工补丁前先完成或取消相关任务。
+• 开启「建门和墙前自动清理树木」后，可将门或墙安排在有树木或树桩的格子。无障碍墙格可先施工，其余墙格清理后逐格进队列。门会等到整个占地清理完。同种墙重复规划只提交新增格。关闭施工补丁前先完成或取消相关任务。
 • 「修复改造计划进度保存」在刷新名单时采用课程额定人数，适用于三振出局计划（Second Chances）和鲜花疗法（Going Green）。应用后在游戏中照常开课，可继续积累存档中已有的进度。曾手动覆盖 data/reform_programs_dlc.txt 的玩家可备份并移出覆盖文件以使用原版器材要求。
 • 「员工死亡士气惩罚逐渐消退」每过 1,440 游戏分钟减轻 1 点，沿用原版死亡统计和无事故奖励。识别到 Tyr 的对应选项时本项会变灰。若要改用本补丁，先退出游戏并恢复应用前的 Tyr 文件，在 Tyr 关闭 Staff death morale penalty fades，再回到本管理器应用。
 • 需要停用所有补丁时，完全退出游戏后打开管理器点「恢复原文件」。完成后可退订。每次 Steam 校验或更新游戏文件后，都可以重新打开管理器核对状态。
 
-English · Prison Quality of Life 1.6.12
+English · Prison Quality of Life 1.6.14
 For Windows Steam x64 build 10630057, stock and supported Tyr 1.5.0 profiles. Apply your choices in Prison QoL.exe, then launch through Steam.
-This release adds a post-harvest sprinkler pass and fixes stalled planting jobs, seed and fertilizer restocking, and automatic fertilization priority. The manager groups its options under Quality of life and Bug fixes and includes Select all.
+This release adds category navigation and per-option help, improves large wall plans and their charges, and updates direct shed purchases, staff withdrawals, and sprinkler priority.
 
-Subscribe, install or upgrade
-1. Subscribe, wait for Steam to download the item, then start the game once. Find Prison Quality of Life under Extras → Mods. Save and exit.
-2. Press Win + E, paste this folder into File Explorer's address bar, and open Prison QoL.exe.
-%LOCALAPPDATA%\Introversion\Prison Architect\mods\-451698453\data\prisonqol
-3. If missing, search %LOCALAPPDATA%\Introversion\Prison Architect\mods for Prison QoL.exe. The root manifest.txt will say Prison Quality of Life. Read README - Prison QoL.txt next to the manager for the full guide.
+Download, install or upgrade
+1. Get the manager either way.
+   • Steam Workshop. Subscribe, start the game, wait for the mod to download, then save and quit. Paste this path into the File Explorer address bar.
+     %LOCALAPPDATA%\Introversion\Prison Architect\mods\-451698453\data\prisonqol
+   • GitHub. Download Prison-QoL-1.6.14-Windows-x64.zip from Assets at https://github.com/Zack176CN/prison-quality-of-life/releases/tag/v1.6.14 and extract the entire archive. Use this option if the Workshop folder is missing.
+2. Save and fully exit the game, then open Prison QoL.exe from the corresponding folder.
+3. Use the language switch in the top right to choose Simplified Chinese or English. Open Setup guide for installation steps or Details beside an option for requirements and in-game settings.
 4. Verify the folder and version. Click 自动检测 (Auto-detect) to scan again or 选择目录… (Choose folder) to select the folder containing Prison Architect64.exe. In Steam Library, right-click Prison Architect and choose Manage → Browse local files to locate it.
-5. Choose options under Quality of life and Bug fixes. Select all checks the compatible options in both groups and enables Outbound Dispatch while keeping the capacity mode and picker shortcut. Review your choices and click 应用 (Apply). Launch through Steam after success.
+5. Use the left navigation for General, Dispatch, Crops, Performance, and Bug fixes. Select all checks compatible options across categories and keeps the capacity mode and picker shortcut. Performance options start off. Review your choices and click Apply, then launch through Steam.
 6. On first use, Outbound Dispatch, Outbound Dispatch Console and Balanced pickups are checked, and the capacity mode is Preferred. Existing dispatch settings keep the previously applied Balanced Pickup choice. After restoring the game executable or applying only other features, Balanced pickups remains preselected within the disabled group. Turn on Outbound Dispatch to apply it.
-7. Keep Prison QoL Backup in the game folder when upgrading. Open the newer manager from the updated subscription folder, review the imported options, and click Apply. On first application the manager saves the original or Tyr executable to that folder. To restore it, close the game and choose 恢复原文件 (Restore original).
+7. Keep Prison QoL Backup in the game folder when upgrading. Open the newer manager, review the imported options, and click Apply. On first application the manager saves the original or Tyr executable to that folder. To restore it, close the game and choose 恢复原文件 (Restore original).
 
 Building controls
+• Clear trees before building. Drag a wall through trees or stumps. Clear cells enter the build queue first, and blocked cells join as workers clear them. Doors wait for their entire footprint to clear. Overlapping walls of the same material only add new tiles. Unsettled plans from older saves also omit skipped duplicate tiles when charged.
 • Map object picker. Point to a placed object, door, wall, fence, or floor, then press Middle Mouse or the shortcut you chose in the manager. The game opens Objects, Walls & Doors, Flooring or Utilities, scrolls the entry into view and highlights it. The usual research and content rules apply. A buildable object takes precedence when it overlaps a floor.
 • Menu filters after picking. The picker adjusts any object-type or content-pack filter that hides the selected item. It clears the search only when the item remains hidden. Custom shortcuts still type normally in a search field.
 • Pinyin search. After applying the option, use the existing search box in Objects, Rooms, Walls & Doors, Flooring or Quick Builds. Search by displayed name, toneless Pinyin, or initials. Try guidian or gd for 跪垫 (Prayer Mat), or jiaoshi or js for 教室 (Classroom). Matching ignores case, and v can stand for ü. A set of initials can match more than one entry. The game's category and content rules still apply.
 • Right-click to deselect build item. Apply the option, select a build item, or pick it from the map, then right-click the map. Any stock job cancellation triggered by that click runs first. The preview and highlight clear while the build menu, tab and search stay open. This covers walls, doors, flooring and ordinary utilities. Right-button dragging, moving objects, and utility connection tools retain their stock controls.
 
 Crop management and Farming Policy
-1. Close the game, open the manager and choose the options under Quality of life → Crop Management. Click Apply and launch from Steam.
+1. Close the game, open the manager and turn on Crop Management under Quality of life. Choose the options you want, click Apply and launch from Steam. Turning off Crop Management disables all nine options and keeps your choices.
 2. Sprinkler sowing and seed orders also enables automatic replanting. Turn on Continuous Planting under Reports → Policy → Farming Policy. Put a shed and a watered crop sprinkler in the growing area. Sprinklers replant recorded species in range, using one matching seed per tile from a shed in that area. Plant manually to establish a species on an unrecorded plot.
-3. Auto-buy seeds. On the same page, choose 1–100 seeds per species per order. The far-left position disables orders. Use Seed purchase frequency below the ruler to choose a whole-hour interval from 2 to 24 in-game hours. The default is 2 hours. Each shed uses local planted and pending species, within its original storage limit. Workmen haul orders to the ordering shed first, and farmers can help.
-4. Sprinkler fertilization and automatic fertilizer restocking. Select compost or high-quality fertilizer under Continuous Fertilizer. Each successful application spends one bag. Set the fertilizer order amount and interval in Farming Policy. Manual purchase buttons have been removed from the shed. Existing orders continue through delivery. The optional shed expansion allows 2,000 bags of each fertilizer type.
-5. Prioritize farm automation gives working sprinklers, harvesters and gatherers the first chance to handle targets in range. Staff can fill in if supplies or power run out, the machine is full, or a cycle is missed. Accepted jobs continue. Farm automation interval lets you choose the original timing or 2–24 in-game hours under Farming Policy.
+3. Auto-buy seeds. On the same page, choose 1–100 seeds per species per order. The far-left position disables orders. Choose 30 in-game minutes or 1–24 hours under Seed purchase frequency. The default is 2 hours. Sheds buy varieties used by nearby crops, pending replant records, and planting jobs in their own growing area.
+4. Sprinkler fertilization and automatic fertilizer restocking. Select compost or high-quality fertilizer under Continuous Fertilizer, then set the quantity and interval. Each successful application spends one bag. Automatic seed and fertilizer purchases go straight into the purchasing shed, limited by per-type spare capacity, box slots, and funds. The game charges only for supplies it has stored. With custom shed capacity enabled, enter per-type limits for fertilizer, fruit seeds, and crop seeds. Defaults are 2,000 bags, 200 seeds, and 500 seeds. Each accepts 1–5,000.
+5. Prioritize farm automation gives working sprinklers, harvesters and gatherers the first chance to handle targets in range. Staff can fill in if supplies or power run out, the machine is full, or a cycle is missed. Accepted jobs continue. Farm automation interval offers stock timing, 30 in-game minutes, and 1–24 hours under Farming Policy.
 6. The prison save keeps pending replanting records for fields, allotments, flower gardens and orchards. Field and allotment crops can be replanted after harvest. Crop-specific search protection keeps searches and confiscation active. The optional auto-gatherer expansion adds box slots using the original capacity per box.
 7. Post-harvest sprinkler pass. Use the existing Sprinkler sowing and seed orders option with Continuous Planting. Once an automatic scythe or mobile harvester finishes and the old crop has been cleared, a watered sprinkler replants and waters the harvested tile in range. Each tile uses one matching seed from a shed in the same area. Enable sprinkler auto-fertilization to use one bag of the fertilizer selected in Farming Policy when it is in stock. Regular schedules continue as before. Reloading during a harvest leaves that cut on the usual replanting path.
-8. Version 1.6.12 also fixes planting jobs and seed crates that got stuck. Seed orders recognize native planting plans and prioritize missing varieties awaiting replanting. Restocking clears completed delivery records and can consolidate compatible idle fertilizer stacks in the same shed to free slots for seeds. With farm automation priority enabled, a ready sprinkler gets the first chance at eligible, unstarted automatic fertilizer jobs near its next cycle. Staff can take over if the cycle misses the tile.
+8. Staff reserves. In Farming Policy, Automatic fertilizer restocking enables Manual fertilizer reserve, and Sprinkler sowing and seed orders enables Seed reserve per type. The range is 0–100 per type and shed. Defaults are 100 bags of each fertilizer and 10 seeds of each variety. Use a shed's options to cycle through its policy setting or 0, 10, 25, 50, and 100. Each staff job withdraws one unit. Issued and returning supplies count toward restocking. With expanded shed capacity enabled, hover over a shed to see stock for devices, staff, and outstanding withdrawals. Settings and withdrawals are saved.
 
 Gang categories, staff, and performance fixes
 • Enable Prisoner gang categories in the manager. After unlocking Deployment, select a gang icon or All Gangs to assign sectors. Housing and canteen allocation use the usual rules and access checks. Emergency commands, scheduled searches and program filters can also target gangs.
@@ -119,7 +125,7 @@ Logic bridge signal propagation optimization
 Construction, programs and restore
 • No new stumps keeps ordinary tree removal and log production. Workers leave no new stump after felling a tree.
 • Replace installed doors supports one- and two-tile doors. Select a different door and click a tile occupied by the old door, or click or drag with the wall tool. The old door is boxed after its replacement is built. Drag a wall across both tiles to close a two-tile doorway. Other tiles occupied by the new door must still be buildable.
-• Clear trees before building lets workers clear trees and stumps in the footprint before building a door or wall. Finish or cancel affected jobs before disabling construction patches.
+• Clear trees before building lets clear wall tiles start first and queues blocked tiles as workers remove their trees or stumps. Doors wait for their entire footprint to be clear. Redrawing a wall with the same material only submits new tiles. Finish or cancel affected jobs before disabling construction patches.
 • Retain reform program progress uses the normal roster capacity for Three Strikes Program (Second Chances) and Flower Therapy (Going Green). Schedule classes as usual. Students can build on progress still in the save. If you manually installed a loose data/reform_programs_dlc.txt override, back up and move that override out of the game folder to return to stock equipment requirements.
 • Fading staff death morale penalty removes one point per 1,440 game minutes and preserves stock death statistics and incident-free rewards. To switch from Tyr's equivalent, close the game, restore the previous Tyr executable, turn off Staff death morale penalty fades in Tyr, then apply this option here.
 • To remove all patches, close the game and click 恢复原文件 (Restore original file) before unsubscribing. Recheck the manager after Steam validates or updates the game files.

@@ -1,4 +1,4 @@
-; Keep accepted wall/door commands pending while workers clear their tree footprint.
+; Defer blocked wall tiles and clear a door's complete footprint before dispatch.
 OPTION CASEMAP:NONE
 
 EXTERN Game:QWORD
@@ -12,6 +12,17 @@ EXTERN ContinueDoorObjectLoop:PROC
 EXTERN CheckNativeMoveSlot:PROC
 EXTERN CheckNativeDoorCollisions:PROC
 EXTERN ContinueCommandDispatch:PROC
+EXTERN ContinueMaterialDispatch:PROC
+EXTERN FinishMaterialDispatch:PROC
+EXTERN FinishWallPositions:PROC
+EXTERN WallDispatchDisposition:PROC
+EXTERN AdjustWallCost:PROC
+EXTERN WallPaymentLabel:BYTE
+EXTERN ContinueWallPayment:PROC
+EXTERN CloseWallPayment:PROC
+EXTERN ContinueTreeSpread:PROC
+EXTERN FinishTreeSpread:PROC
+EXTERN FindMaterialJob:PROC
 EXTERN ContinuePendingCancellation:PROC
 EXTERN FinishPendingCancellation:PROC
 EXTERN IsWallMaterial:PROC
@@ -32,6 +43,7 @@ PendingStatus EQU 1
 ActiveStatus EQU 2
 TreeDismantleJob EQU 6
 StumpRemovalJob EQU 7
+ChangeMaterialJob EQU 1
 
 CHECK_SMALL_DOOR MACRO type32:req, definition64:req, fallback:req
     LOCAL check_tall_door, eligible_door
@@ -125,18 +137,251 @@ check_clearance_kind:
     jne stock_dispatch
     cmp dword ptr [rdx+80h], 0
     jl stock_dispatch
-    mov eax, dword ptr [rdx]
-    cmp eax, WallCommand
-    je dispatch_with_clearance
-    cmp eax, ObjectCommand
+    cmp dword ptr [rdx], ObjectCommand
     jne stock_dispatch
-dispatch_with_clearance:
     jmp ClearBeforeDispatch
 stock_dispatch:
     mov eax, dword ptr [rdx]
     add eax, 0Ah
     jmp ContinueCommandDispatch
 DispatchClearance ENDP
+
+PUBLIC WallTileDispatch
+WallTileDispatch PROC
+    cmp dword ptr [r12+0D4h], 0
+    je material_dispatch_continue
+    cmp edx, 14h                ; Do not scan once this stock dispatch has hit its tile budget.
+    jae material_dispatch_continue
+    cmp dword ptr [r12], WallCommand
+    jne material_dispatch_continue
+    call SelectWallTile
+    cmp eax, 2
+    je finalize_wall_positions
+    test al, al
+    jz material_dispatch_done
+material_dispatch_continue:
+    cmp dword ptr [r12+0D4h], 0
+    jmp ContinueMaterialDispatch
+material_dispatch_done:
+    jmp FinishMaterialDispatch
+finalize_wall_positions:
+    jmp FinishWallPositions
+WallTileDispatch ENDP
+
+PUBLIC SelectWallTile
+SelectWallTile PROC
+    ; R12 is the stock command, RDX/R11 carry the native loop counter and sentinel.
+    sub rsp, 78h
+    mov qword ptr [rsp+20h], rcx
+    mov qword ptr [rsp+28h], rdx
+    mov qword ptr [rsp+30h], r8
+    mov qword ptr [rsp+38h], r9
+    mov qword ptr [rsp+40h], r10
+    mov qword ptr [rsp+48h], r11
+    cmp dword ptr [r12+80h], 0
+    jl wall_tile_ready
+    mov ecx, dword ptr [r12+4]
+    call IsWallMaterial
+    test al, al
+    jz wall_tile_ready
+
+    mov rax, Game
+    test rax, rax
+    jz wall_tile_ready
+    mov rax, qword ptr [rax+198h]
+    test rax, rax
+    jz wall_tile_ready
+    mov qword ptr [rsp+50h], rax
+    mov rax, qword ptr [r12+0C8h]
+    test rax, rax
+    jz no_wall_tile_ready
+    mov qword ptr [rsp+58h], rax
+    mov qword ptr [rsp+60h], rax
+    mov eax, dword ptr [r12+0D4h]
+    mov dword ptr [rsp+68h], eax
+    mov dword ptr [rsp+6Ch], 20   ; Bound duplicate cleanup to the native per-call budget.
+
+eligible_wall_tile:
+    mov rax, qword ptr [rsp+60h]
+    mov r8d, dword ptr [rax]
+    mov r9d, dword ptr [rax+4]
+    mov rdx, r12
+    mov rcx, qword ptr [rbp+50h] ; Original construction controller saved in the native prologue.
+    call WallDispatchDisposition
+    cmp eax, 1
+    je discard_duplicate_wall_tile
+    cmp eax, 2
+    je advance_wall_tile
+
+    mov rax, qword ptr [rsp+60h]
+    mov edx, dword ptr [rax]
+    mov r8d, dword ptr [rax+4]
+    mov r9d, dword ptr [r12+80h]
+    mov rcx, qword ptr [rsp+50h]
+    call ClearTileVegetation
+    test al, al
+    jz position_first_wall_tile
+advance_wall_tile:
+    add qword ptr [rsp+60h], 0Ch
+    dec dword ptr [rsp+68h]
+    jg eligible_wall_tile
+no_wall_tile_ready:
+    xor eax, eax
+    jmp finish_wall_tile
+
+discard_duplicate_wall_tile:
+    mov rcx, r12
+    mov edx, 1
+    call AdjustWallCost
+    mov r10, qword ptr [rsp+60h]
+    mov ecx, dword ptr [rsp+68h]
+    dec ecx
+    jz duplicate_tile_removed
+shift_later_wall_tiles:
+    mov rax, qword ptr [r10+0Ch]
+    mov edx, dword ptr [r10+14h]
+    mov qword ptr [r10], rax
+    mov dword ptr [r10+8], edx
+    add r10, 0Ch
+    dec ecx
+    jnz shift_later_wall_tiles
+duplicate_tile_removed:
+    dec dword ptr [r12+0D4h]
+    jz wall_positions_finished
+    dec dword ptr [rsp+68h]
+    jz no_wall_tile_ready
+    dec dword ptr [rsp+6Ch]
+    jg eligible_wall_tile
+    jmp no_wall_tile_ready
+wall_positions_finished:
+    mov eax, 2
+    jmp finish_wall_tile
+
+position_first_wall_tile:
+    ; Stock consumes the front entry. Move only the first clear tile there and
+    ; preserve the order of every entry still pending, including blocked tiles.
+    mov r10, qword ptr [rsp+60h]
+    mov rcx, qword ptr [rsp+58h]
+    cmp r10, rcx
+    je wall_tile_ready
+    mov rax, qword ptr [r10]
+    mov edx, dword ptr [r10+8]
+shift_pending_wall_tiles:
+    mov r8, qword ptr [r10-0Ch]
+    mov r9d, dword ptr [r10-4]
+    mov qword ptr [r10], r8
+    mov dword ptr [r10+8], r9d
+    sub r10, 0Ch
+    cmp r10, rcx
+    jne shift_pending_wall_tiles
+    mov qword ptr [rcx], rax
+    mov dword ptr [rcx+8], edx
+wall_tile_ready:
+    mov eax, 1
+finish_wall_tile:
+    mov rcx, qword ptr [rsp+20h]
+    mov rdx, qword ptr [rsp+28h]
+    mov r8, qword ptr [rsp+30h]
+    mov r9, qword ptr [rsp+38h]
+    mov r10, qword ptr [rsp+40h]
+    mov r11, qword ptr [rsp+48h]
+    add rsp, 78h
+    ret
+SelectWallTile ENDP
+
+PUBLIC CheckWallPayment
+CheckWallPayment PROC
+    ; The enclosing native dispatcher supplies caller home space and alignment.
+    mov rcx, r12
+    xor edx, edx
+    call AdjustWallCost
+    test al, al
+    jnz zero_wall_payment
+    mov r8, qword ptr [rbp-80h]
+    lea rdx, WallPaymentLabel
+    jmp ContinueWallPayment
+zero_wall_payment:
+    jmp CloseWallPayment
+CheckWallPayment ENDP
+
+PUBLIC GuardTreeSpread
+GuardTreeSpread PROC
+    call HasQueuedWallInTreeFootprint
+    test al, al
+    jnz finish_tree_spread
+    mov ecx, TreeObject
+    jmp ContinueTreeSpread
+finish_tree_spread:
+    jmp FinishTreeSpread
+GuardTreeSpread ENDP
+
+PUBLIC HasQueuedWallInTreeFootprint
+HasQueuedWallInTreeFootprint PROC
+    ; Tree::Update has already selected the native 3x3 tree's center tile.
+    ; Leave preview/pending-only commands out of this check. The native WorkQ
+    ; owns dispatched wall positions, even once their command has completed.
+    sub rsp, 78h
+    mov qword ptr [rsp+30h], rcx
+    mov qword ptr [rsp+38h], rdx
+    mov qword ptr [rsp+40h], r8
+    mov qword ptr [rsp+48h], r9
+    mov qword ptr [rsp+50h], r10
+    mov qword ptr [rsp+58h], r11
+    mov rax, Game
+    test rax, rax
+    jz no_queued_wall
+    mov rax, qword ptr [rax+198h]
+    test rax, rax
+    jz no_queued_wall
+    mov qword ptr [rsp+60h], rax
+    mov dword ptr [rsp+6Ch], -1
+
+tree_footprint_row:
+    mov dword ptr [rsp+68h], -1
+tree_footprint_tile:
+    mov rax, qword ptr [rsp+60h]
+    mov edx, dword ptr [rdi+rsi*4]
+    add edx, dword ptr [rsp+68h]
+    cmp edx, dword ptr [rax+60h]
+    jae next_tree_footprint_tile
+    mov r8d, dword ptr [rdi+rsi*4+4]
+    add r8d, dword ptr [rsp+6Ch]
+    cmp r8d, dword ptr [rax+64h]
+    jae next_tree_footprint_tile
+    lea rcx, [rax+0E8h]
+    mov r9d, ChangeMaterialJob
+    mov dword ptr [rsp+20h], -1    ; Any material, using the exact x/y filter.
+    mov byte ptr [rsp+28h], 1
+    call FindMaterialJob
+    test rax, rax
+    jz next_tree_footprint_tile
+    mov ecx, dword ptr [rax+50h]
+    call IsWallMaterial
+    test al, al
+    jnz queued_wall_found
+
+next_tree_footprint_tile:
+    inc dword ptr [rsp+68h]
+    cmp dword ptr [rsp+68h], 1
+    jle tree_footprint_tile
+    inc dword ptr [rsp+6Ch]
+    cmp dword ptr [rsp+6Ch], 1
+    jle tree_footprint_row
+no_queued_wall:
+    xor eax, eax
+    jmp tree_footprint_done
+queued_wall_found:
+    mov eax, 1
+tree_footprint_done:
+    mov rcx, qword ptr [rsp+30h]
+    mov rdx, qword ptr [rsp+38h]
+    mov r8, qword ptr [rsp+40h]
+    mov r9, qword ptr [rsp+48h]
+    mov r10, qword ptr [rsp+50h]
+    mov r11, qword ptr [rsp+58h]
+    add rsp, 78h
+    ret
+HasQueuedWallInTreeFootprint ENDP
 
 PUBLIC CancelPendingClearance
 CancelPendingClearance PROC
@@ -210,14 +455,6 @@ ClearBeforeDispatch PROC
     mov qword ptr [rsp+38h], rcx
     mov qword ptr [rsp+40h], rdx
     mov byte ptr [rsp+61h], 0
-    cmp dword ptr [rdx], WallCommand
-    jne check_queued_door
-    mov ecx, dword ptr [rdx+4h]
-    call IsWallMaterial
-    test al, al
-    jz clear_and_dispatch
-    jmp check_clearance_tiles
-check_queued_door:
     cmp dword ptr [rdx+14h], 1
     jne clear_and_dispatch
     cmp dword ptr [rdx+18h], 1

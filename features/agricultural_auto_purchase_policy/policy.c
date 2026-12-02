@@ -66,10 +66,14 @@ extern uint32_t ReadAutoFertilizerThreshold(const void *world);
 extern void SetAutoFertilizerThreshold(void *world, uint32_t value);
 extern uint32_t ReadAutoFertilizerInterval(const void *world);
 extern void SetAutoFertilizerInterval(void *world, uint32_t minutes);
+extern uint32_t ReadManualFertilizerReserve(const void *world);
+extern void SetManualFertilizerReserve(void *world, uint32_t amount);
 extern uint32_t ReadAutoSeedPurchaseAmount(const void *world);
 extern void SetAutoSeedPurchaseAmount(void *world, uint32_t amount);
 extern uint32_t ReadAutoSeedPurchaseInterval(const void *world);
 extern void SetAutoSeedPurchaseInterval(void *world, uint32_t minutes);
+extern uint32_t ReadManualSeedReserve(const void *world);
+extern void SetManualSeedReserve(void *world, uint32_t amount);
 extern int32_t ReadFarmAutomationInterval(void);
 extern void SetFarmAutomationInterval(int32_t minutes);
 extern bool FarmPurchasePolicyEnabled(void);
@@ -81,13 +85,18 @@ extern const uint32_t NativeRulerInk;
 extern const uintptr_t NativeSliderVtableWithLocator[5];
 extern const uintptr_t NativeDropdownVtableWithLocator[6];
 
+typedef enum {
+    FertilizerPurchase, SeedPurchase, FertilizerReserve, SeedReserve,
+} SliderKind;
+
 typedef struct {
     uintptr_t table[5];  /* Stock RTTI locator followed by the four native virtual methods. */
     uint8_t *slider, *label;
     void *world;
     int32_t raw_value;
     uint32_t preview;
-    bool dragging, seed;
+    bool dragging;
+    uint8_t kind;
 } SliderState;
 
 static const NativeName slider_name = {{.inline_text = "AutoFertOrder"}, 13, 15};
@@ -100,6 +109,10 @@ static const NativeName seed_slider_name = {{.inline_text = "AutoSeedOrder"}, 13
 static const NativeName seed_label_name = {{.inline_text = "AutoSeedLabel"}, 13, 15};
 static const NativeName seed_frequency_name = {{.inline_text = "AutoSeedFreq"}, 12, 15};
 static const NativeName seed_frequency_label_name = {{.inline_text = "AutoSeedFreqLbl"}, 15, 15};
+static const NativeName fertilizer_reserve_name = {{.inline_text = "FertReserve"}, 11, 15};
+static const NativeName fertilizer_reserve_label_name = {{.inline_text = "FertReserveLbl"}, 14, 15};
+static const NativeName seed_reserve_name = {{.inline_text = "SeedReserve"}, 11, 15};
+static const NativeName seed_reserve_label_name = {{.inline_text = "SeedReserveLbl"}, 14, 15};
 
 static const struct {
     int32_t minutes;
@@ -131,7 +144,7 @@ enum {
     NativeInputSlider = 7, NativeDropdown = 8, NativeIntegerBinding = 2, Scaled = 2,
     Press = 0, Drag = 1, Release = 2, LeftButton = 0,
     FertilizerMinimum = 100, FertilizerMaximum = 2000, FertilizerStep = 10, FertilizerOffEnd = 20,
-    SeedMaximum = 100,
+    SeedMaximum = 100, ManualReserveMaximum = 100,
 };
 
 static bool is_name(const NativeName *name, const char *text, size_t length) {
@@ -149,6 +162,8 @@ int32_t MatchAutoPurchaseCaption(const NativeName *name, const char *stock_capti
         is_name(name, frequency_label_name.value.inline_text, frequency_label_name.length) ||
         is_name(name, seed_label_name.value.inline_text, seed_label_name.length) ||
         is_name(name, seed_frequency_label_name.value.inline_text, seed_frequency_label_name.length) ||
+        is_name(name, fertilizer_reserve_label_name.value.inline_text, fertilizer_reserve_label_name.length) ||
+        is_name(name, seed_reserve_label_name.value.inline_text, seed_reserve_label_name.length) ||
         is_name(name, automation_label_name.value.inline_text, automation_label_name.length)) return 0;
     return CompareNativeName(name, stock_caption);
 }
@@ -178,8 +193,8 @@ static void append_control(Layout *layout, int32_t type, const NativeName *name,
     ++layout->generation;
 }
 
-static void append_purchase_ruler(Layout *layout, const Descriptor *caption, const Descriptor *frequency,
-                                  Coordinate width, float top, const NativeName *label, const NativeName *ruler) {
+static void append_ruler(Layout *layout, const Descriptor *caption, const Descriptor *frequency,
+                         Coordinate width, float top, const NativeName *label, const NativeName *ruler) {
     const float row_height = frequency->height.value;
     const float caption_offset = caption->y.value - frequency->y.value;
     append_control(layout, caption->type, label, caption->x, caption->width,
@@ -239,15 +254,19 @@ void AddAutoPurchaseLayout(void *report, Layout *layout, float scale) {
         const float row_height = frequency->height.value;
         const float threshold_top = farm_bottom->y.value + pitch;
         const float ruler_label_padding = 80.0f;
-        const float frequency_top = threshold_top + pitch + ruler_label_padding;
-        const float seeds_top = fertilizer ? frequency_top + pitch : threshold_top;
-        const float seed_frequency_top = seeds_top + pitch + ruler_label_padding;
-        const float automation_top = seeds ? seed_frequency_top + pitch : seeds_top;
+        const float ruler_pitch = pitch + ruler_label_padding;
+        const float frequency_top = threshold_top + ruler_pitch;
+        const float fertilizer_reserve_top = frequency_top + pitch;
+        const float seeds_top = fertilizer ? fertilizer_reserve_top + ruler_pitch : threshold_top;
+        const float seed_frequency_top = seeds_top + ruler_pitch;
+        const float seed_reserve_top = seed_frequency_top + pitch;
+        const float automation_top = seeds ? seed_reserve_top + ruler_pitch : seeds_top;
         const float old_visitation = visitation->y.value;
         const float old_other = other->y.value;
         /* Preserve the usual gap between the last control and the next section. */
-        const float last_row_top = automation ? automation_top : seeds ? seed_frequency_top : frequency_top;
-        const float clear_visitation_top = last_row_top + row_height + pitch;
+        const float last_row_top = automation ? automation_top : seeds ? seed_reserve_top : fertilizer_reserve_top;
+        const float section_gap = automation ? pitch : ruler_pitch;
+        const float clear_visitation_top = last_row_top + row_height + section_gap;
         const float visitation_shift = clear_visitation_top > old_visitation ? clear_visitation_top - old_visitation : 0.0f;
         const float other_padding = has_ruler ? 450.0f : 0.0f;
         for (Entry *entry = layout->head; entry; entry = entry->next) {
@@ -258,15 +277,17 @@ void AddAutoPurchaseLayout(void *report, Layout *layout, float scale) {
         if (has_ruler) {
             const Coordinate ruler_width = {Scaled, visitation_slider->width.value - ruler_end_padding};
             if (fertilizer) {
-                append_purchase_ruler(layout, frequency_caption, frequency, ruler_width, threshold_top,
-                                      &label_name, &slider_name);
+                append_ruler(layout, frequency_caption, frequency, ruler_width, threshold_top, &label_name, &slider_name);
                 append_frequency(layout, frequency_caption, frequency, frequency_top, &frequency_label_name, &frequency_name);
+                append_ruler(layout, frequency_caption, frequency, ruler_width, fertilizer_reserve_top,
+                             &fertilizer_reserve_label_name, &fertilizer_reserve_name);
             }
             if (seeds) {
-                append_purchase_ruler(layout, frequency_caption, frequency, ruler_width, seeds_top,
-                                      &seed_label_name, &seed_slider_name);
+                append_ruler(layout, frequency_caption, frequency, ruler_width, seeds_top, &seed_label_name, &seed_slider_name);
                 append_frequency(layout, frequency_caption, frequency, seed_frequency_top,
                                  &seed_frequency_label_name, &seed_frequency_name);
+                append_ruler(layout, frequency_caption, frequency, ruler_width, seed_reserve_top,
+                             &seed_reserve_label_name, &seed_reserve_name);
             }
         }
         if (automation)
@@ -293,16 +314,21 @@ static size_t write_amount(uint32_t *output, uint32_t amount) {
     return length;
 }
 
-static void format_purchase_amount(uint8_t *label, uint32_t amount, bool seed) {
+static void format_slider_amount(uint8_t *label, uint32_t amount, SliderKind kind) {
     const bool chinese = is_name(&GameLanguage, "simplifiedchinese", 17);
-    const uint32_t *prefix = seed ? (chinese ? U"自动购买种子：" : U"Auto-buy seeds: ") :
-                                    (chinese ? U"每次购买肥料：" : U"Fertilizer per order: ");
+    const bool seed = kind == SeedPurchase || kind == SeedReserve;
+    const bool reserve = kind == FertilizerReserve || kind == SeedReserve;
+    const uint32_t *prefix;
+    if (kind == FertilizerReserve) prefix = chinese ? U"小屋肥料人工备用量：" : U"Manual fertilizer reserve: ";
+    else if (kind == SeedReserve) prefix = chinese ? U"每种种子人工备用量：" : U"Seed reserve per type: ";
+    else if (seed) prefix = chinese ? U"自动购买种子：" : U"Auto-buy seeds: ";
+    else prefix = chinese ? U"每次购买肥料：" : U"Fertilizer per order: ";
     uint32_t buffer[48];
     size_t length = 0;
     while (*prefix) buffer[length++] = *prefix++;
 
     const uint32_t *suffix;
-    if (amount) {
+    if (amount || reserve) {
         length += write_amount(buffer + length, amount);
         suffix = seed ? (chinese ? U" 粒" : U"") : (chinese ? U" 袋" : U" bags");
     } else {
@@ -430,23 +456,40 @@ static void initialize_frequency(void *report, void *world, FrequencyKind kind) 
     else SelectNativeDropdownOption(dropdown, (int32_t)ReadAutoFertilizerInterval(world));
 }
 
-static uint32_t read_purchase_amount(const SliderState *state, const void *world) {
+static uint32_t read_slider_amount(SliderKind kind, const void *world) {
     if (!world) return 0;
-    return state->seed ? ReadAutoSeedPurchaseAmount(world) : ReadAutoFertilizerThreshold(world);
+    if (kind == SeedReserve) return ReadManualSeedReserve(world);
+    if (kind == FertilizerReserve) return ReadManualFertilizerReserve(world);
+    if (kind == SeedPurchase) return ReadAutoSeedPurchaseAmount(world);
+    return ReadAutoFertilizerThreshold(world);
+}
+
+static void set_slider_amount(SliderKind kind, void *world, uint32_t amount) {
+    if (kind == SeedReserve) SetManualSeedReserve(world, amount);
+    else if (kind == FertilizerReserve) SetManualFertilizerReserve(world, amount);
+    else if (kind == SeedPurchase) SetAutoSeedPurchaseAmount(world, amount);
+    else SetAutoFertilizerThreshold(world, amount);
+}
+
+static int32_t slider_maximum(SliderKind kind) {
+    if (kind == FertilizerPurchase) return FertilizerMaximum;
+    if (kind == SeedPurchase) return SeedMaximum;
+    return ManualReserveMaximum;
 }
 
 static void refresh_from_world(SliderState *state, void *world) {
     state->world = world;
     state->dragging = false;
-    state->preview = read_purchase_amount(state, world);
+    state->preview = read_slider_amount(state->kind, world);
     state->raw_value = (int32_t)state->preview;
-    format_purchase_amount(state->label, state->preview, state->seed);
+    format_slider_amount(state->label, state->preview, state->kind);
 }
 
-static uint32_t nearest_purchase_amount(int32_t raw, bool seed) {
-    if (seed) {
+static uint32_t nearest_slider_amount(int32_t raw, SliderKind kind) {
+    if (kind != FertilizerPurchase) {
         if (raw <= 0) return 0;
-        return raw > SeedMaximum ? SeedMaximum : (uint32_t)raw;
+        const int32_t maximum = slider_maximum(kind);
+        return (uint32_t)(raw > maximum ? maximum : raw);
     }
     if (raw <= FertilizerOffEnd) return 0;
     if (raw < FertilizerMinimum) return FertilizerMinimum;
@@ -468,13 +511,13 @@ void RenderAutoPurchaseSlider(uint8_t *slider, const ControlPosition *position) 
         {U"0", U"20", U"40", U"60", U"80", U"100"},
     };
     static const uint8_t lengths[][6] = {{1, 3, 3, 4, 4, 4}, {1, 2, 2, 2, 2, 3}};
-    const bool seed = slider_state(slider)->seed;
+    const bool small_scale = slider_state(slider)->kind != FertilizerPurchase;
     const float width = *(const float *)(slider + 0x20);
     const float height = *(const float *)(slider + 0x24);
     const float y = position->y + 1.095f * height;
     const float size = 0.88f * height;
     for (size_t i = 0; i < sizeof(lengths[0]) / sizeof(*lengths[0]); ++i) {
-        const WideText mark = {values[seed][i], 0, lengths[seed][i], 4};
+        const WideText mark = {values[small_scale][i], 0, lengths[small_scale][i], 4};
         const float x = position->x + (float)i * (width * 0.2f);
         DrawNativeRulerLabel(&mark, x, y, &NativeRulerInk, size, &mark);
     }
@@ -501,23 +544,23 @@ void TrackAutoPurchaseSlider(uint8_t *slider, const uint8_t *event) {
         const int32_t before = state->raw_value;
         HandleNativeSliderInput(slider, event);
         if (state->raw_value == before) return;
-        const uint32_t preview = nearest_purchase_amount(state->raw_value, state->seed);
+        const uint32_t preview = nearest_slider_amount(state->raw_value, state->kind);
         if (preview != state->preview) {
             state->preview = preview;
-            format_purchase_amount(state->label, preview, state->seed);
+            format_slider_amount(state->label, preview, state->kind);
         }
     } else if (type == Release) {
         state->dragging = false;
         state->raw_value = (int32_t)state->preview;
-        if (state->preview == read_purchase_amount(state, world)) return;
-        if (state->seed) SetAutoSeedPurchaseAmount(world, state->preview);
-        else SetAutoFertilizerThreshold(world, state->preview);
+        if (state->preview != read_slider_amount(state->kind, world))
+            set_slider_amount(state->kind, world, state->preview);
     }
 }
 
-static void initialize_purchase_slider(void *report, void *world, bool seed) {
-    uint8_t *slider = FindReportControl(report, seed ? &seed_slider_name : &slider_name);
-    uint8_t *label = FindReportControl(report, seed ? &seed_label_name : &label_name);
+static void initialize_slider(void *report, void *world, SliderKind kind,
+                              const NativeName *slider_name, const NativeName *label_name) {
+    uint8_t *slider = FindReportControl(report, slider_name);
+    uint8_t *label = FindReportControl(report, label_name);
     if (slider && label && *(const int32_t *)(slider + 0x10) == NativeInputSlider) {
         const uintptr_t *vtable = *(const uintptr_t **)slider;
         SliderState *state = vtable[2] == (uintptr_t)&TrackAutoPurchaseSlider ? slider_state(slider) : NULL;
@@ -532,7 +575,7 @@ static void initialize_purchase_slider(void *report, void *world, bool seed) {
                 *(int32_t *)(slider + 0x98) = NativeIntegerBinding;
                 *(int32_t **)(slider + 0xa0) = &state->raw_value;
                 *(int32_t *)(slider + 0xa8) = 0;
-                *(int32_t *)(slider + 0xac) = seed ? SeedMaximum : FertilizerMaximum;
+                *(int32_t *)(slider + 0xac) = slider_maximum(kind);
                 *(uintptr_t **)slider = state->table + 1;
             } else {
                 /* Native slider type 0 is unbound, preventing an input dereference. */
@@ -543,7 +586,7 @@ static void initialize_purchase_slider(void *report, void *world, bool seed) {
         if (state) {
             state->slider = slider;
             state->label = label;
-            state->seed = seed;
+            state->kind = kind;
             refresh_from_world(state, world);
         }
     }
@@ -553,11 +596,13 @@ uint8_t *InitializeAutoPurchaseReport(void *report, const NativeName *original_n
     void *world = current_world();
     if (FarmPurchasePolicyEnabled()) {
         initialize_frequency(report, world, FertilizerFrequency);
-        initialize_purchase_slider(report, world, false);
+        initialize_slider(report, world, FertilizerPurchase, &slider_name, &label_name);
+        initialize_slider(report, world, FertilizerReserve, &fertilizer_reserve_name, &fertilizer_reserve_label_name);
     }
     if (FarmSeedPolicyEnabled()) {
-        initialize_purchase_slider(report, world, true);
+        initialize_slider(report, world, SeedPurchase, &seed_slider_name, &seed_label_name);
         initialize_frequency(report, world, SeedFrequency);
+        initialize_slider(report, world, SeedReserve, &seed_reserve_name, &seed_reserve_label_name);
     }
     if (FarmAutomationPolicyEnabled()) initialize_frequency(report, world, AutomationFrequency);
     return FindReportControl(report, original_name);

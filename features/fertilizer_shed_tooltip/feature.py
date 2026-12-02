@@ -18,6 +18,7 @@ FORMAT_STOCK_ROW = 0x1DB7C5
 STOCK_ROW_FORMAT_STRING = 0xAC0DC8
 SEED_RANGES = ((0x175, 0x178, "cropSeeds"), (0x17A, 0x17D, "fruitSeeds"),
                (0x17E, 0x180, "cropSeeds"), (0x19E, 0x1A2, "cropSeeds"))
+NO_RESERVE_SUMMARY = bytes.fromhex("31 C0 C3 90 90")
 SYMBOLS = {
     "RenderNativeStock": 0x1DB630,
     "ResolveShedCargo": 0x7BADC0,
@@ -92,8 +93,11 @@ def apply(image, capacities=None):
     filename = "custom_thunks.json" if capacities else "thunks.json"
     payload = json.loads((HERE / filename).read_text(encoding="utf-8"))
     symbols = SYMBOLS.copy()
+    summary_stub = None
     if capacities:
         symbols.update({CAPACITY_SYMBOLS[key]: value for key, value in capacities.items()})
+        summary_stub = image.add_code(lambda _: NO_RESERVE_SUMMARY)
+        symbols["ReadShedReserveSummary"] = summary_stub
 
     def link(origin):
         code = bytearray.fromhex(payload["code"])
@@ -117,7 +121,15 @@ def apply(image, capacities=None):
         signature += struct.pack("<i", STOCK_ROW_FORMAT_STRING - FORMAT_STOCK_ROW)
         image.patch(STOCK_LIMIT_SITE, signature,
                     (b"\x39\xc0" + _condition(STOCK_LIMIT_SITE + 2, 0x84, limit_gate)).ljust(len(signature), b"\x90"))
-    return {"RenderExpandedShedStock": entry}
+    return {"RenderExpandedShedStock": entry, "ShedReserveSummaryStub": summary_stub}
+
+
+def bind_reserve_summary(image, tooltip, summary):
+    stub = tooltip["ShedReserveSummaryStub"]
+    offset = stub - image.new_section_rva
+    if image.payload[offset:offset + 5] != NO_RESERVE_SUMMARY:
+        raise ValueError(f"{image.build}: unexpected shed tooltip reserve summary")
+    image.payload[offset:offset + 5] = near_jump(stub, summary)
 
 
 if __name__ == "__main__":

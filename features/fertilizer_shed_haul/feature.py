@@ -10,6 +10,9 @@ from patch_image import near_jump
 
 
 ROUTING_SITE = 0x7A2CB6
+STORE_ADMISSION_SITE = 0x79A917
+STORE_ALLOCATION = bytes.fromhex("B9 D0 00 00 00 E8 73 49 14 00")
+ALLOCATE_JOB = 0x8DF294
 STORE_SITE = 0x79A966
 ELIGIBILITY_SITE = 0x7958ED
 FARM_ROLE_SITE = 0x79634A
@@ -28,6 +31,32 @@ NATIVE = {
     "RouteAllocatedFarmMaterial": 0x792920,
     "TestNativeWorkEligibility": 0x53BB40,
 }
+
+
+def install_store_guard(image, allow_storage):
+    """Check the resolved shipment before the native storage job is allocated."""
+    resume = STORE_ADMISSION_SITE + len(STORE_ALLOCATION)
+
+    def call(origin, target):
+        return b"\xE8" + near_jump(origin, target)[1:]
+
+    def emit(origin):
+        # The original frame already has Win64 shadow space. RSI is the destination
+        # handle pointer and the sixth argument is the cargo handle pointer.
+        code = bytearray.fromhex("48 8B CE 48 8B 54 24 78")
+        code.extend(call(origin + len(code), allow_storage))
+        code.extend(bytes.fromhex("84 C0"))  # TEST AL, AL
+        deny = b"\x31\xC0" + image.read(0x79A98E, 18) + b"\xC3"
+        code.extend(bytes((0x75, len(deny))))  # JNZ over the original epilogue.
+        code.extend(deny)
+        code.extend(STORE_ALLOCATION[:5])
+        code.extend(call(origin + len(code), ALLOCATE_JOB))
+        code.extend(near_jump(origin + len(code), resume))
+        return code
+
+    gate = image.add_code(emit, unwind_from=STORE_ADMISSION_SITE)
+    image.patch(STORE_ADMISSION_SITE, STORE_ALLOCATION, near_jump(STORE_ADMISSION_SITE, gate).ljust(
+        len(STORE_ALLOCATION), b"\x90"))
 
 
 def apply(image, orders=None):
@@ -75,3 +104,6 @@ def apply(image, orders=None):
         allocation = ((stack // 8 - 1) << 4) | 2
         unwind = bytes((1, 4, 1, 0, 4, allocation, 0, 0))
         image.add_runtime_function(origin + procedures[name], origin + ends[name], unwind=unwind)
+
+    if "AllowFarmCargoStorage" in orders:
+        install_store_guard(image, orders["AllowFarmCargoStorage"])

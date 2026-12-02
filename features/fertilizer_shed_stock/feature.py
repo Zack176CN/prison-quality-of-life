@@ -4,6 +4,13 @@ import json
 import struct
 from pathlib import Path
 
+from patch_image import near_jump
+
+
+PAYLOAD = Path(__file__).with_name("thunks.json")
+ENTRY = "FindShedFertilizer"
+AUTOMATION_UNITS = "ShedAutomationUnits"
+UNLIMITED_AUTOMATION_UNITS = bytes.fromhex("B8 FF FF FF FF C3")
 
 SYMBOLS = {
     "FindRoomAtTile": 0x7BEAD0,
@@ -30,16 +37,28 @@ def prepare(image):
         if image.read(SYMBOLS[name], len(expected)) != expected:
             raise ValueError(f"{image.build}: unexpected fertilizer-stock routine {name}")
 
-    payload = json.loads(Path(__file__).with_name("thunks.json").read_text(encoding="utf-8"))
+    payload = json.loads(PAYLOAD.read_text(encoding="utf-8"))
 
     def link(origin):
         code = bytearray.fromhex(payload["code"])
         for offset, adjustment, symbol, addend in payload["relocations"]:
             end = origin + offset + 4 + adjustment
-            struct.pack_into("<i", code, offset, SYMBOLS[symbol] + addend - end)
-        return code
+            target = origin + len(code) if symbol == AUTOMATION_UNITS else SYMBOLS[symbol]
+            struct.pack_into("<i", code, offset, target + addend - end)
+        return code + UNLIMITED_AUTOMATION_UNITS
 
     origin = image.add_code(link)
     for begin, end, unwind in payload["runtime"]:
         image.add_runtime_function(origin + begin, origin + end, unwind=bytes.fromhex(unwind))
-    return origin + payload["procedures"]["FindShedFertilizer"]
+    return origin + payload["procedures"][ENTRY]
+
+
+def bind_automation_units(image, stock_lookup, helper):
+    """Limit the baseline fertilizer lookup to stock available to sprinklers."""
+    payload = json.loads(PAYLOAD.read_text(encoding="utf-8"))
+    stub = stock_lookup - payload["procedures"][ENTRY] + len(bytes.fromhex(payload["code"]))
+    begin = stub - image.new_section_rva
+    end = begin + len(UNLIMITED_AUTOMATION_UNITS)
+    if image.payload[begin:end] != UNLIMITED_AUTOMATION_UNITS:
+        raise ValueError(f"Unexpected sprinkler supply guard at RVA 0x{stub:X}")
+    image.payload[begin:end] = near_jump(stub, helper) + b"\x90"

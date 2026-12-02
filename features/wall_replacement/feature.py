@@ -5,8 +5,10 @@ from __future__ import annotations
 import json
 import struct
 from pathlib import Path
+from typing import NamedTuple
 
 from features.door_replacement.recovery import apply as add_recovery
+from patch_image import near_jump
 
 
 HOOKS = (
@@ -48,6 +50,60 @@ STACK_SIZES = {
     "MatchWallDoor": 0x58,
     "CompleteWall": 0x68,
 }
+
+
+class WallDedupCallbacks(NamedTuple):
+    disposition: int
+    revise_cost: int
+
+
+def apply_dedup(image) -> WallDedupCallbacks:
+    """Link the wall-plan validator, duplicate check, and stock pricing adjustment."""
+    payload = json.loads(Path(__file__).with_name("plan_dedup.json").read_text(encoding="utf-8"))
+    code = bytes.fromhex(payload["code"])
+    symbols = {
+        "Game": SYMBOLS["Game"],
+        "MaterialDefTable": 0xDECC90,
+        "MaterialDefCount": 0xDECCEC,
+        "ObjectDefTable": SYMBOLS["ObjectDefTable"],
+        "ObjectDefCount": SYMBOLS["ObjectDefCount"],
+        "IsWallMaterial": SYMBOLS["IsWallMaterial"],
+        "FindMaterialJob": 0x794C80,
+    }
+
+    def link(origin):
+        linked = bytearray(code)
+        for offset, adjustment, symbol, addend in payload["relocations"]:
+            target = origin + symbol if isinstance(symbol, int) else symbols[symbol]
+            struct.pack_into("<i", linked, offset, target + addend - origin - offset - 4 - adjustment)
+        return linked
+
+    native = image.add_code(link)
+    for begin, end, unwind in payload["runtime"]:
+        image.add_runtime_function(native + begin, native + end, unwind=bytes.fromhex(unwind))
+
+    site = 0x4C04D8
+    skip_tile = 0x4C092F
+    original = bytes.fromhex("8B 47 60 3B F0")
+    validator = native + payload["procedures"]["DuplicateWallSubmission"]
+
+    def dispatch(origin):
+        # RCX = construction controller, RDX = current plan, R8D/R9D = tile X/Y.
+        # The enclosing native frame supplies Win64 alignment and home space.
+        linked = bytearray.fromhex("48 8B 4D 67 49 8B D5 44 8B C6 45 8B CE")
+        linked += b"\xe8" + struct.pack("<i", validator - origin - len(linked) - 5)
+        linked += bytes.fromhex("84 C0")  # TEST AL, AL
+        linked += b"\x0f\x85" + struct.pack("<i", skip_tile - origin - len(linked) - 6)
+        linked += original
+        linked += near_jump(origin + len(linked), site + len(original))
+        return linked
+
+    gate = image.add_code(dispatch, unwind_from=site)
+    image.patch(site, original, near_jump(site, gate))
+    return WallDedupCallbacks(
+        native + payload["procedures"]["WallDispatchDisposition"],
+        native + payload["procedures"]["AdjustWallCost"],
+    )
 
 
 def apply(image, recovery: int | None = None) -> None:

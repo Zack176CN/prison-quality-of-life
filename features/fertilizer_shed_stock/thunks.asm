@@ -4,6 +4,7 @@ EXTERN FindRoomAtTile:PROC
 EXTERN CollectRoomObjects:PROC
 EXTERN ResolveObject:PROC
 EXTERN FindMaterialJob:PROC
+EXTERN ShedAutomationUnits:PROC
 EXTERN FreeObjectList:PROC
 EXTERN ObjectDefinitions:QWORD
 EXTERN ObjectDefinitionCount:DWORD
@@ -142,6 +143,13 @@ check_reservation:
     call FindMaterialJob
     cmp eax, -1
     jne advance_slot
+    mov rcx, rbx
+    mov rdx, r13
+    mov r8, r15
+    mov r9d, [rsp + 28h]
+    call ShedAutomationUnits
+    test eax, eax
+    jz advance_slot
     mov [rsp + 30h], r15
     mov [rsp + 38h], r13
     mov [rsp + 40h], r12d

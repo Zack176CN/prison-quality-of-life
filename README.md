@@ -2,19 +2,28 @@
 
 适用于 Windows Steam x64 版 **10630057**，支持原版、Tyr 1.5.0 的默认修复配置，以及该配置加上 Tyr 士气衰减的版本。
 
-**1.6.12** 的 Steam 订阅包和 GitHub 下载包均附补丁管理器和中英文操作指南。本版加入自动收割后补喷，并修复种植工单、种肥补货和自动施肥优先问题。[Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3843268843) · [GitHub 源码与下载](https://github.com/Zack176CN/prison-quality-of-life/releases/tag/v1.6.12)
+**1.6.14** 的 Steam 订阅包和 GitHub 下载包均附补丁管理器和中英文操作指南。本版为管理器加入分类导航和逐项说明，改进大范围墙体派工与扣款，并更新种肥直购、人工领用和喷洒优先逻辑。[Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3843268843) · [GitHub 源码与下载](https://github.com/Zack176CN/prison-quality-of-life/releases/tag/v1.6.14)
 
-For Windows Steam x64 build 10630057, including stock and supported Tyr 1.5.0 configurations. The **1.6.12** Steam and GitHub packages include the patch manager and a bilingual guide. This update adds a post-harvest sprinkler pass and fixes stalled planting jobs, seed and fertilizer restocking, and automatic fertilization priority. [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3843268843) · [GitHub source and downloads](https://github.com/Zack176CN/prison-quality-of-life/releases/tag/v1.6.12)
+For Windows Steam x64 build 10630057, including stock and supported Tyr 1.5.0 configurations. The **1.6.14** Steam and GitHub packages include the patch manager and a bilingual guide. This update adds category navigation and per-option help, improves large wall plans and their charges, and updates direct shed purchases, staff withdrawals, and sprinkler priority. [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3843268843) · [GitHub source and downloads](https://github.com/Zack176CN/prison-quality-of-life/releases/tag/v1.6.14)
 
 ## 应用和恢复 / Apply and Restore
 
-本地管理器右上角可切换简体中文和 English，下次打开时会沿用选择。
+### 获取管理器 / Get the manager
 
-Use the button in the top right to switch the manager between Simplified Chinese and English. The manager remembers your selection.
+- **Steam 创意工坊**。订阅条目后启动游戏一次，等模组下载完毕，再保存并退出。在资源管理器地址栏粘贴 `%LOCALAPPDATA%\Introversion\Prison Architect\mods\-451698453\data\prisonqol`，找到 **Prison QoL.exe**。[订阅页面](https://steamcommunity.com/sharedfiles/filedetails/?id=3843268843)
+- **GitHub**。在发布页的 **Assets** 下载 `Prison-QoL-1.6.14-Windows-x64.zip`，完整解压后找到 **Prison QoL.exe**。工坊目录未出现时也可以使用这个下载包。[GitHub 1.6.14 发布页](https://github.com/Zack176CN/prison-quality-of-life/releases/tag/v1.6.14)
+- **Steam Workshop**. Subscribe, start the game once, wait for the mod to download, then save and quit. Paste `%LOCALAPPDATA%\Introversion\Prison Architect\mods\-451698453\data\prisonqol` into the File Explorer address bar to find **Prison QoL.exe**. [Workshop page](https://steamcommunity.com/sharedfiles/filedetails/?id=3843268843)
+- **GitHub**. Download `Prison-QoL-1.6.14-Windows-x64.zip` from **Assets** and extract the entire archive to find **Prison QoL.exe**. Use this download if the Workshop folder is missing. [GitHub release 1.6.14](https://github.com/Zack176CN/prison-quality-of-life/releases/tag/v1.6.14)
+
+### 安装、升级和恢复 / Install, upgrade, and restore
+
+本地管理器右上角可切换简体中文和 English，下次打开时会沿用选择。点「安装说明」查看完整操作步骤，或点各项旁的「详情」查看条件和游戏内设置位置。
+
+Use the button in the top right to switch the manager between Simplified Chinese and English. The manager remembers your selection. Use **Setup guide** for installation steps and **Details** beside an option for its requirements and in-game settings.
 
 1. 保存并退出游戏。双击 **Prison QoL.exe**。
 2. 等待程序检测 Steam 库并核对游戏版本。窗口会显示选中的目录、识别到的版本和已启用的补丁。游戏换了安装盘时，可点「自动检测」重新搜索。
-3. 功能按「体验优化」和「补丁修复」分组。点击列表上方的「全选」可勾选两组中兼容的功能，供给货车容量保持当前方案。首次使用时，默认勾选「出货调度」「出货调度台」和「均衡取货」，并选中容量的「首选方案」。首次进入游戏时，调度台仍从标准 8 格开始。已有配置时，窗口读取已应用的选择。确认后点「应用」，成功后可关闭管理器，从 Steam 正常启动游戏。
+3. 用左侧导航切换「常用功能」「出货调度」「作物管理」「性能优化」和「补丁修复」。「全选」可勾选各分类中兼容的功能，供给货车容量保持当前方案。性能选项默认关闭。首次使用时，默认勾选「出货调度」「出货调度台」和「均衡取货」，并选中容量的「首选方案」。首次进入游戏时，调度台仍从标准 8 格开始。已有配置时，窗口读取已应用的选择。确认后点「应用」，成功后可关闭管理器，从 Steam 正常启动游戏。
 4. 更改选项时，退出游戏后再次打开应用。点「恢复原文件」可恢复首次应用时使用的原版或 Tyr 文件。
 
 Steam 有多个库时，程序优先检查已登记的安装，并选择第一个通过版本校验的目录。要指定另一份安装，可以点「选择目录」，或把游戏文件夹或其中的 `Prison Architect64.exe` 拖进窗口。「复查当前目录」只重新读取窗口中这份安装的版本和补丁状态。
@@ -25,7 +34,7 @@ Steam 有多个库时，程序优先检查已登记的安装，并选择第一�
 
 1. Save and close the game, then open **Prison QoL.exe**.
 2. Verify the detected Steam installation. Use **自动检测** (Auto-detect) to scan again or **选择目录** (Choose folder) to select another installation. You can also drag the game folder or its `Prison Architect64.exe` into the window.
-3. Options are grouped under **Quality of life** and **Bug fixes**. **Select all** checks the compatible options in both groups and keeps the current truck capacity mode. On first use, **Outbound Dispatch**, **Outbound Dispatch Console**, and **Balanced pickups** are checked, with the **Preferred** capacity mode selected. The console starts with the standard eight-slot truck. The manager reads any previously applied choices. Confirm your choices and click **Apply**. After it succeeds, you can close the manager and start the game normally through Steam.
+3. Use the left navigation to switch among **General**, **Dispatch**, **Crops**, **Performance**, and **Bug fixes**. **Select all** checks compatible options across categories and keeps the current truck capacity mode. Performance options are off by default. On first use, **Outbound Dispatch**, **Outbound Dispatch Console**, and **Balanced pickups** are checked, with the **Preferred** capacity mode selected. The console starts with the standard eight-slot truck. The manager reads any previously applied choices. Confirm your choices and click **Apply**. After it succeeds, you can close the manager and start the game normally through Steam.
 4. To change settings, close the game and reopen the manager. **恢复原文件** (Restore original file) restores the stock or Tyr executable from before the manager was applied. Keep the `Prison QoL Backup` folder when upgrading.
 
 If the manager detects an older patch, review the preselected options and click **应用** (Apply). It rebuilds the game executable from the verified backup, carries over available selections and removes retired optimizations.
@@ -36,17 +45,17 @@ If the manager detects an older patch, review the preselected options and click 
 | --- | --- |
 | **移除树木不留树根** | 用游戏自带的方式安排拆树。工人砍完后照常产出木材，该位置不会生成新树桩。存档里已有的树桩照常拆除。 |
 | **自动替换已安装的旧门** | 选择新门或墙壁，单击已安装的单格门或双格门实际占用的任一格。墙壁工具也支持拖动。游戏安排工人施工，新门或墙体成功建成后才移除旧门。 |
-| **建门和墙前自动清理树木** | 用建造工具在有树木或树桩的格子安排墙壁、单格门或双格门。墙线可直接拖过树木。工人先清理障碍，再进行施工。可同时启用「砍树后不留树桩」。 |
+| **建门和墙前自动清理树木** | 墙线可直接拖过树木。无障碍墙格可先施工，门在整个占地清理后施工。同种墙体计划重叠时只提交新增格。 |
 | **地图物件取样** | 在管理器勾选并应用。把光标移到地图上已放置的可建造物件上，按鼠标中键进入该物件的建造预览。 |
 | **均衡取货** | 在管理器的「出货调度」下勾选此项并应用，然后在出货调度台里打开「均衡取货」。垃圾和出货物品都有积压时，加派车交替取货。此选项也兼容独立的 **Outbound Logistics - Dispatch** 模组。 |
 | **员工死亡士气惩罚逐渐消退** | 从首次产生尚未消退的惩罚开始，每过 1,440 个游戏分钟减轻 1 点。衰减状态随当前游戏世界重置，员工死亡统计、无事故计时和奖励沿用原版逻辑。 |
 | **修复改造计划进度保存** | 让「三振出局计划」和「鲜花疗法」沿用课程额定人数，避免课程刷新名单时清空已报名学员的进度。 |
 | **修复批量复制建造后持续掉帧** | 本地管理器的「补丁修复」选项，默认开启。应用后自动释放复制建造施工标记用过的 OpenGL 缓冲。 |
 | **农作物喷洒装置自动施肥** | 默认开启。在「体验优化 → 作物管理」设置。喷洒装置浇水时使用同一区域小屋里的肥料，每施肥一格用掉一袋。 |
-| **喷洒播种与自动购种** | 在「体验优化 → 作物管理」开启。喷洒装置按地块记录补种，消耗同一区域小屋里的对应种子。农业政策可按品种为本区小屋订购种子。 |
-| **小屋肥料容量提高至每种 2,000 袋** | 在「体验优化 → 作物管理」单独开启。每座小屋可分别存放 2,000 袋堆肥和 2,000 袋优质肥料。 |
-| **肥料自动补货** | 在「体验优化 → 作物管理」单独开启，再到「报告 → 政策 → 农业政策」设置肥料类型、每次订购量和补货频率。 |
-| **自动装置频率** | 在「体验优化 → 作物管理」开启，再到「报告 → 政策 → 农业政策」选择原版或 2 至 24 游戏小时的启动间隔。 |
+| **喷洒播种与自动购种** | 在「体验优化 → 作物管理」开启。喷洒装置按地块记录补种，消耗同一区域小屋里的对应种子。按农业政策自动购买的种子直接计入该小屋库存。 |
+| **调整小屋肥料和种子容量** | 在「体验优化 → 作物管理」开启。肥料、果实种子和农作物种子分别设置每种物资在一座小屋内的上限。 |
+| **肥料自动补货** | 在「体验优化 → 作物管理」单独开启，再到「报告 → 政策 → 农业政策」设置肥料类型、每次购买量和补货频率。肥料直接计入小屋库存，成功后才扣款。 |
+| **自动装置频率** | 在「体验优化 → 作物管理」开启，再到「报告 → 政策 → 农业政策」选择原版、30 游戏分钟或 1 至 24 游戏小时。 |
 | **农业自动化优先** | 在「体验优化 → 作物管理」开启。优先使用满足运行条件、能处理目标的农业装置，保留人工补位。 |
 | **花卉和果树损坏后自动补种** | 默认开启。游戏的「不间断种植」开启时，在有效花园或果园按原品种排补种工单。 |
 | **搜查不破坏植物** | 默认开启，农田、菜园、花卉和果树分别可选。被保护的类别免受搜查附带伤害，搜查仍照常执行。 |
@@ -138,43 +147,47 @@ Save and close the game, then open the local **Prison QoL.exe**. Under **Bug fix
 
 ### 作物管理 / Crop Management
 
-保存并退出游戏，打开本地 **Prison QoL.exe**。在「体验优化 → 作物管理」勾选所需功能，点击「应用」，再从 Steam 启动。自动施肥、自动补种和搜查保护默认开启。肥料订购、小屋肥料扩容和自动收集器箱位扩容默认关闭。
+保存并退出游戏，打开本地 **Prison QoL.exe**。在「体验优化」打开「作物管理」总开关，再勾选所需子项，点击「应用」，从 Steam 启动。关闭总开关会停用全部九项子功能，并记住勾选和容量设置。自动施肥、自动补种和搜查保护默认勾选。肥料订购、小屋容量和自动收集器箱位扩容默认关闭。
 
-- **农作物喷洒装置自动施肥**。在「房间」划出农田或菜园，用「物品」放置小屋和农作物喷洒装置，再用「公用设施」接通供水。雇佣农民后，可在「报告 → 农业政策」用「不间断施肥」订购所需肥料，已有肥料也可通过原版施肥工单运送。送往该区域的肥料有空位时优先放进小屋。喷洒装置浇水时为范围内符合条件且尚未施肥的作物施肥。每成功施肥一格消耗一袋，同一区域的多台装置共用库存。没有可用肥料时只喷水。
-- **小屋肥料容量提高至每种 2,000 袋**。堆肥和优质肥料各有 2,000 袋上限，每座小屋合计可存 4,000 袋肥料，沿用现有槽位。已有同种肥料时可合并入箱。待运整箱放不下时保留整箱，继续按游戏的运输方式处理。已入库的肥料随监狱存档保存。取消勾选后，现有大箱仍可取用，后续入库恢复原版规则。
-- **肥料自动补货**。在管理器开启后，从游戏打开「报告 → 政策 → 农业政策」。先在「不间断施肥」选堆肥或优质肥料，再拖动「每次购买肥料」的标尺选择每间小屋每次购买的数量。最左端为「关闭」，开启后可在 100 至 2,000 袋之间调整，每档 10 袋。实际订购量受该种肥料的剩余容量和资金限制。例如启用小屋扩容后，设为每次 2,000 袋，已有 300 袋堆肥的小屋只订 1,700 袋堆肥。库存已满或已有订单待入库时会等待。原版容量下，单次自动采购最多为一箱。
-- **肥料配送**。普通配送由货车送到运载区。开启「即时交付」时，游戏直接生成货箱。两种方式都会绑定下单的小屋。工人优先接单，农民可补位。订单和目的地随存档保存。
-- **肥料补货频率**。在相同页面可选每 2、4、8、12 个游戏小时，或每 1、2、3、5、7 个游戏日检查一次。默认每 2 个游戏小时。购买量和频率随存档保存。旧存档已启用的库存门槛会迁移为每次 100 袋，之后可按需要重新设置每次订购量。
-- **查看小屋肥料库存**。开启「小屋肥料容量提高至每种 2,000 袋」后，悬停小屋可查看两种肥料各自的库存。例如「堆肥：410/2000」和「优质肥料：300/2000」表示还能存 1,590 袋堆肥和 1,700 袋优质肥料。种子和工具仍另列。
+- **农作物喷洒装置自动施肥**。在「房间」划出农田或菜园，用「物品」放置小屋和农作物喷洒装置，再用「公用设施」接通供水。在「报告 → 政策 → 农业政策」通过「不间断施肥」选择肥料类型，可用「肥料自动补货」补充小屋库存。原版施肥工单仍能运送和使用其他来源的肥料。喷洒装置浇水时会为范围内符合条件且尚未施肥的作物施肥。每成功施肥一格消耗一袋，同一区域的多台装置共用库存。没有可用的所选肥料时只喷水。
+- **调整小屋肥料和种子容量**。在三个输入框分别填写肥料、果实种子和农作物种子每种的容量。默认值为 2,000 袋、200 粒和 500 粒，每项可设 1–5,000。堆肥和优质肥料各自使用肥料上限，每种种子也各自计数。花卉种子使用农作物种子的上限。已入库物资仍可使用并随存档保存，后续入库和采购按新上限判断。
+- **肥料自动补货**。在管理器开启后，从游戏打开「报告 → 政策 → 农业政策」。先在「不间断施肥」选堆肥或优质肥料，再拖动「每次购买肥料」的标尺。最左端为「关闭」，开启后可选每间小屋每次 100 至 2,000 袋，每档 10 袋。检查补货时，只向位于有效种植区的小屋购买，实际数量受该种肥料的剩余容量、可用箱位和资金限制。例如容量和购买量都为 2,000 袋，已有 300 袋堆肥时，本次最多可买 1,700 袋堆肥。
+- **自动采购直接入库**。肥料和种子购买后直接计入采购小屋的库存，按实际成功入库的数量扣款。小屋不能接收时不扣款。采购完成后即可使用这些物资，无需等货车、工人或农民。游戏的其他物资仍按原有配送和搬运流程处理。
+- **小屋人工备用量**。在「报告 → 政策 → 农业政策」中，开启「肥料自动补货」后可调「小屋肥料人工备用量」，开启「喷洒播种与自动购种」后可调「每种种子人工备用量」。每间符合条件的小屋按品种分别计算，两项都可设 0–100，默认每种肥料 100 袋、每种种子 10 粒。打开单间小屋的选项，可在跟随政策、0、10、25、50 和 100 之间切换。备用物资使用小屋现有箱位。每项人工工单只领一份，已领取、待退回的物资仍计入补货库存。启用小屋容量扩充时，悬停可看设备、人工和已领取的数量。备用和领用记录随监狱保存。
+- **小屋箱位满时**。肥料和种子按品种计量，同时共用小屋的实体箱位。新增物资必须能并入对应库存或放进空箱位。若小屋存满了不同的物资，新的品种需等一个箱位腾出来。
+- **肥料补货频率**。在相同页面可选每 30 游戏分钟，或每 1、2、4、8、12 个游戏小时，或每 1、2、3、5、7 个游戏日检查一次。默认每 2 个游戏小时。购买量和频率随存档保存。旧存档已启用的库存门槛会迁移为每次 100 袋，之后可按需要重新设置每次订购量。
+- **查看小屋库存**。开启自定义容量后，悬停小屋可查看每种已入库肥料和种子的数量及上限。例如「堆肥：410/2000」表示还能存 1,590 袋堆肥。
 - **扩充农作物自动收集器箱位**。初级和高级收集器原版各有 5 个箱位，可统一改成 2×、3× 或 4×，分别为 10、15、20 个真实箱位。每箱容量沿用原版。20 是原版存档可记录的箱位数。调低倍率前可以先清空收集器。
-- **自动装置频率**。在管理器中开启这一项，再到「报告 → 政策 → 农业政策」打开同名下拉框。选「原版」或每 2 至 24 游戏小时中的一个整小时。设置适用于农作物喷洒装置、自动收割类装置和初级／高级自动收集器，随监狱存档保存。装置仍需满足原版启动条件。
+- **自动装置频率**。在管理器中开启这一项，再到「报告 → 政策 → 农业政策」打开同名下拉框。选「原版」、每 30 游戏分钟或每 1 至 24 游戏小时中的一个整小时。设置适用于农作物喷洒装置、自动收割类装置和初级／高级自动收集器，随监狱存档保存。装置仍需满足原版启动条件。
 - **农业自动化优先**。勾选后，只有满足运行条件、覆盖目标的农业装置才会优先接手。喷洒装置会按可用水源和下一轮时间安排浇水，作物等不到下一轮时交给农民。自动收割沿用原版可收割范围和成熟判定。自动收集器可以在自身有空间时优先收起范围内的作物，容量和收集对象沿用原版规则。施肥和播种分别还需要启用对应功能。员工已接手的工单继续执行。
 - **喷洒播种与自动购种**。在管理器的「体验优化 → 作物管理」勾选此项并应用，管理器会一并勾选自动补种。在游戏的「报告 → 政策 → 农业政策」开启「不间断种植」。把小屋和农作物喷洒装置放在种植区内并为装置接通水源。覆盖内有品种记录且同区小屋有对应种子的空地，优先交给喷洒装置。每成功播种一格消耗一粒。没有品种记录的空地会保持原样。缺种、无法喷洒或本轮未能播种时，农民可按原流程补位。已有员工接手的种植工单继续执行。
 - **收割后补喷**。上述播种设置也适用于自动镰刀和移动收割装置。收获结算并清理旧苗后，供水正常的喷洒装置对覆盖内的收割格补做一次播种和浇水。成功补种每格消耗同区小屋的一粒对应种子。开启自动施肥且有政策指定的肥料时，每格再消耗一袋。供水、覆盖、库存和地块须满足原有条件。正常喷洒周期照旧。
-- **自动购买种子**。在同一页拖动标尺，设为 1 至 100 粒，最左端为关闭采购。标尺下方的「种子购买频率」可选择每 2 至 24 个游戏小时检查一次，默认每 2 小时。每间小屋按本区现有植株、待补种记录和原版种植工单确定品种。有待补种且当前缺货的品种优先补货。数量按小屋、按品种计算，受原版剩余容量及现有订单限制。种子由游戏配送，工人优先搬到下单的小屋，农民可补位。已到货的种子可继续由原版工单搬运。购买量、频率和配送目的地随存档保存。
+- **自动购买种子**。在同一页拖动标尺，选择每间小屋每种 1 至 100 粒，最左端关闭采购。「种子购买频率」可选每 30 游戏分钟或每 1 至 24 个游戏小时，默认每 2 小时。每间小屋按本区现有植株、待补种记录和原版种植工单确定品种，优先补充有待补种且缺货的品种。购买量受当前剩余容量、箱位和资金限制，成功买到的种子立即计入该小屋库存。购买量、频率和库存随存档保存。
 - **作物、花卉和果树损坏后自动补种**。在「报告 → 政策 → 农业政策」开启「不间断种植」。果园、花园、农田和菜园的植株失效时，补丁在清运前记下原地块和品种。农田和菜园正常收获后同样保留接续种植记录。即使缺种、缺钱或已有冲突工单，待补种记录也会随监狱存档保存。条件恢复后按原版种子采购和施工流程补种，新植株种下后清除记录。主动清除、改划区域或安排其他品种可结束该格的自动补种。更新前已失去品种记录的空地需要手动选种。
 - **搜查不破坏植物**。按受到附带伤害的植物类型设置，四项分别是农田作物、菜园作物、花卉和果树。勾选的类别直接跳过搜查伤害的随机判定。警卫仍执行搜查和查扣违禁品，未保护的植物仍按原版概率受损。关闭总开关会暂停所有类别的保护，管理器会记住类别勾选。
 
-自动施肥和农民派工共用「自动装置频率」的喷洒周期。装置只使用「不间断施肥」选中的肥料，缺少该类型或关闭施肥时继续喷水。启用「农业自动化优先」后，下一轮喷洒临近且设备可用时，符合条件的未开工自动施肥工单优先留给装置。人工已接手的工单照常执行。若本轮未能施肥，人员可以接手。补货会清理已经结算的订单，缺种时可合并同一小屋内闲置且兼容的同类肥料以腾出箱位。
+施肥、播种和农民派工共用「自动装置频率」的喷洒周期。装置只使用「不间断施肥」选中的肥料，缺少该类型或关闭施肥时继续喷水。启用「农业自动化优先」后，设备会按同区小屋的可用库存，为下一轮能处理的播种和施肥工单预留物资。断水、缺料或错过喷洒时，员工可接手。已被员工接手或手动提优先级的工单照常执行。
 
-Save and close the game, then open the local **Prison QoL.exe**. Select the options under **Quality of life → Crop Management**, click **Apply**, and launch through Steam. Sprinkler fertilization, replanting, and search protection are on by default. Fertilizer orders, shed capacity, and auto-gatherer box slots are separate opt-ins.
+Save and close the game, then open the local **Prison QoL.exe**. Turn on **Crop Management** under **Quality of life**, select the options you want, click **Apply**, and launch through Steam. Turning off the group deactivates its nine options and keeps your selections and capacities. Sprinkler fertilization, replanting, and search protection are on by default. Fertilizer orders, shed capacity, and auto-gatherer box slots are separate opt-ins.
 
-- **Crop sprinkler auto-fertilization**. Zone a Farming Field or Vegetable Allotment, place a Shed and Crop Sprinkler from Objects, and connect the water supply through Utilities. Hire farmers and use **Reports → Farming Policy → Continuous Fertilizer** to order fertilizer, or use the normal fertilizer jobs to deliver existing supplies. Haulers fill available shed slots first. During watering, the sprinkler fertilizes eligible, unfertilized crops in range. Each successful tile consumes one bag from the room's shared shed stock. The sprinklers keep watering when the stock runs out.
-- **Increase shed fertilizer capacity to 2,000 bags per type**. Each shed holds up to 2,000 bags of compost and 2,000 bags of high-quality fertilizer in its existing slots. Incoming fertilizer can merge with a matching stack. The game keeps a delivery intact if the whole stack would exceed that fertilizer type's limit. Shed stock is recorded in the prison save. Existing large stacks remain usable after disabling the option, and new deliveries follow the original storage limits.
-- **Automatic fertilizer restocking**. Enable the option in the manager, then open **Reports → Policy → Farming Policy** in the game. Select compost or high-quality fertilizer in **Continuous Fertilizer**. Drag **Fertilizer per order** to set the requested amount per shed from 100 to 2,000 bags in steps of 10. The far-left position turns it off. Each order is capped by the spare capacity for the selected fertilizer and available funds. A shed with expanded capacity and 300 of 2,000 bags orders 1,700 when the ruler is set to 2,000. The policy waits if the shed is full or has a delivery outstanding. With stock shed capacity, each automatic order is limited to one crate.
-- **Fertilizer delivery**. A truck unloads standard orders at Deliveries. With **Instant Deliveries**, the game creates the crates directly. Both routes bind the crates to the ordering shed. Workmen get priority and farmers can help. The prison save retains the orders and their destinations.
-- **Fertilizer restock frequency**. On the same page, choose every 2, 4, 8 or 12 in-game hours, or every 1, 2, 3, 5 or 7 in-game days. The default is every 2 hours. The amount and frequency are stored with the prison. An enabled stock threshold from an older save starts at 100 bags per order. You can set a new amount from Farming Policy.
-- **Read shed fertilizer totals**. With **2,000 bags per type** enabled, hover over a shed to see each fertilizer's stock and its own limit. Compost at 410/2000 leaves room for 1,590 bags. High-quality fertilizer at 300/2000 leaves room for 1,700 bags. Seeds and tools are listed separately.
+- **Crop sprinkler auto-fertilization**. Zone a Farming Field or Vegetable Allotment, place a Shed and Crop Sprinkler from Objects, and connect the water supply through Utilities. Choose the fertilizer type under **Reports → Policy → Farming Policy → Continuous Fertilizer**. Use **Automatic fertilizer restocking** to supply the shed, or use native fertilizer jobs for supplies from other sources. During watering, the sprinkler fertilizes eligible crops in range, spending one bag per successfully fertilized tile from the area's shared stock. It keeps watering when the selected fertilizer runs out.
+- **Adjust shed fertilizer and seed capacity**. Enter a per-type limit for fertilizer, fruit seeds, and crop seeds, from 1 to 5,000. The defaults are 2,000 bags, 200 seeds, and 500 seeds. Compost and high-quality fertilizer each get the same separate limit. Each seed variety has its own limit, and flower seeds use the crop seed setting. Lower limits apply to new intake and purchases. Stock already in the shed remains usable and saves with the prison.
+- **Automatic fertilizer restocking**. Enable the option in the manager, then open **Reports → Policy → Farming Policy** in the game. Select compost or high-quality fertilizer in **Continuous Fertilizer**. Drag **Fertilizer per order** to set the requested amount per shed from 100 to 2,000 bags in steps of 10. The far-left position turns it off. Each check buys for sheds in valid growing areas, within the spare capacity for that type, available box slots, and funds. With a capacity and purchase limit of 2,000 bags and 300 bags of compost in stock, that shed can buy up to 1,700 bags of compost.
+- **Direct shed purchases**. Auto-bought fertilizer and seeds go directly into the purchasing shed. Only the amount successfully stored is charged. A shed that cannot take stock incurs no charge. Supplies are usable immediately, without waiting for a truck or staff hauling. Normal delivery and hauling handle other supplies.
+- **Shed reserves for staff**. In **Reports → Policy → Farming Policy**, **Automatic fertilizer restocking** enables the **Manual fertilizer reserve** ruler and **Sprinkler sowing and seed orders** enables **Seed reserve per type**. Set each from 0 to 100. The defaults are 100 bags for each fertilizer type and 10 seeds for each variety at each eligible shed. Open an individual shed’s options to inherit policy or select 0, 10, 25, 50, or 100. The two shares use the same shed slots. Each staff job receives one matching unit. Issued and returning supplies count toward restocking until consumed. With expanded shed capacity enabled, hovering shows the amounts for devices, staff, and outstanding withdrawals. The prison saves settings and outstanding withdrawals.
+- **When a shed has no free box slots**. Fertilizer types and seed varieties have separate quantity limits and share the shed's physical slots. New supplies need room in matching stock or a free slot. A shed filled with distinct supplies needs to free a slot before it can receive a different type.
+- **Fertilizer restock frequency**. Choose every 30 in-game minutes, every 1, 2, 4, 8 or 12 in-game hours, or every 1, 2, 3, 5 or 7 in-game days. The default is every 2 hours. The amount and frequency are stored with the prison. An enabled stock threshold from an older save starts at 100 bags per order. You can set a new amount from Farming Policy.
+- **Read shed stock**. Enable custom capacity and hover over a shed to see stock and capacity by fertilizer type and seed variety. Compost at 410/2000 leaves room for 1,590 bags.
 - **Expand crop auto-gatherer box slots**. Basic and advanced auto-gatherers start with five slots each. Choose 2×, 3×, or 4× for 10, 15, or 20 actual box slots. Each box retains its original capacity. The stock save format records up to 20 slots. Empty the gatherers before selecting a lower multiplier if you use the box controls to retrieve items.
-- **Farm automation interval**. Enable this option in the manager and open the **Automation Interval** dropdown under **Reports → Policy → Farming Policy**. Choose **Original timing** or a whole-hour interval from 2 to 24 in-game hours. This setting applies to crop sprinklers, automatic harvesting equipment, and basic and advanced auto-gatherers. It is saved per prison. Devices still require their normal operating conditions.
+- **Farm automation interval**. Enable this option in the manager and open the **Automation Interval** dropdown under **Reports → Policy → Farming Policy**. Choose **Original timing**, 30 in-game minutes, or a whole-hour interval from 1 to 24 in-game hours. This setting applies to crop sprinklers, automatic harvesting equipment, and basic and advanced auto-gatherers. It is saved per prison. Devices still require their normal operating conditions.
 - **Prioritize farm automation**. Machines get the first chance when they can operate and reach the target. Crop sprinklers check water supply and the next cycle before taking priority. Farmers can water crops that cannot wait. Automatic harvesting uses stock maturity and coverage rules. Auto-gatherers get first chance on eligible produce in range when they have storage space. Enable the separate sprinkler options for fertilizer and sowing. Staff continue jobs they have accepted.
 - **Sprinkler sowing and seed orders**. Enable and apply this option under **Quality of life → Crop Management**. The manager also enables automatic replanting. Turn on **Continuous Planting** under **Reports → Policy → Farming Policy**. Place a Shed and a Crop Sprinkler in the growing area, then connect the water supply. Working sprinklers get priority on recorded empty tiles in range when a shed in that area has a seed of the right species. Each successful planting uses one seed. Tiles without a record stay empty. Farmers can handle eligible tiles if the sprinkler cannot reach them, runs out of seeds, or misses its cycle. Staff continue jobs they have already accepted.
 - **Post-harvest sprinkler pass**. The same sowing options apply to the automatic scythe and mobile harvester. Once the harvest is complete and the old crop has been cleared, a watered sprinkler makes one extra pass to sow and water the harvested tile in range. Each successful tile uses one matching seed from a shed in the same area. It also uses one bag of the selected fertilizer when auto-fertilization is enabled and stock is available. The usual water, coverage, stock, and tile checks apply. Regular sprinkler cycles continue as before.
-- **Auto-buy seeds**. On the same page, set the ruler to 1–100 seeds, or move it to the far left to turn off purchasing. Set **Seed purchase frequency** directly below the ruler to a whole-hour interval from 2 to 24 in-game hours. The default is 2 hours. Each shed orders for planted crops, replanting records, and native planting plans in its area. Varieties awaiting replanting with no stock take priority. The selected quantity applies per species per shed and is capped by original storage space and outstanding orders. Deliveries use the game's normal system. Workers haul orders to their destination shed first, and farmers can help. Delivered seeds can continue through native hauling. The amount, frequency, and delivery destinations are saved with the prison.
+- **Auto-buy seeds**. On the same page, set the ruler to 1–100 seeds per variety per shed, or move it to the far left to turn off purchasing. Set **Seed purchase frequency** to 30 in-game minutes or a whole-hour interval from 1 to 24 in-game hours. The default is 2 hours. Each shed buys for planted crops, replanting records, and native planting plans in its area. Varieties awaiting replanting with no stock take priority. The amount is capped by the shed's current storage space and the prison's funds. Successful purchases go directly into that shed. The amount, frequency, and stock are saved with the prison.
 - **Replant damaged crops, flowers and fruit trees**. Enable **Continuous Planting** in **Reports → Policy → Farming Policy**. When plants are lost in an orchard, flower garden, field or allotment, the patch records the tile and original species before removal. It also records the next planting after normal field and allotment harvests. Pending replacements save with the prison even when seeds, funds or a clear tile are unavailable. The pending entry stays until the replacement is planted through the stock seed and construction workflow. Clearing or rezoning a plot, or planting another species, ends its pending replacement. Plots whose former species was already lost before the update require manual planting.
 - **Protect plants during searches**. Field crops, vegetable allotment crops, flowers, and fruit trees are separate choices. Protected plants skip the random damage roll. Other plants keep the original damage probability. Searches and contraband confiscation still run. Turning off protection retains the selected categories for later use.
 
-Automatic fertilization and farmer scheduling use the same sprinkler interval. The sprinkler uses the type selected under **Continuous Fertilizer** and keeps watering when that type runs out or fertilizing is disabled. With **Prioritize farm automation** on, a ready sprinkler gets the first chance at eligible, unstarted automatic fertilizer jobs as its next cycle approaches. Staff continue jobs they have accepted and can take over if the sprinkler misses the tile. Restocking clears completed delivery records and can consolidate compatible idle fertilizer stacks in the same shed when seeds need space.
+Fertilization, planting, and farmer scheduling share the sprinkler interval. Sprinklers use the type selected under **Continuous Fertilizer** and keep watering when that type runs out or fertilizing is disabled. With **Prioritize farm automation** on, sprinklers reserve supplies from sheds in the same growing area for planting and fertilizer jobs they can finish in their next cycle. Staff can take over if water or supplies run out or the sprinkler misses its cycle. Staff keep jobs they have accepted or that the player has prioritized.
 
 ### 自动替换已安装的旧门 / Replace Installed Doors
 
@@ -188,9 +201,13 @@ The old door is boxed once after the new door or its wall tile is built. Workers
 
 ### 建门和墙前自动清理树木 / Clear Trees Before Building
 
-勾选「建门和墙前自动清理树木」后，可拖动普通墙线穿过树木或树桩，也可直接在这些格子安排单格门或双格门。游戏会先让工人清理门或墙线覆盖范围内的树木和树桩，再开始施工。需要把单格旧门换成双格门时，请确认新门的相邻一格也能施工。
+勾选「建门和墙前自动清理树木」后，可拖墙穿过树木或树桩，也可以在这些格子安排单格门或双格门。无障碍墙格先进入施工队列，有树或树桩的格子随清理进度逐格进入。门会等到整个占地清理完再施工。需要把单格旧门换成双格门时，请确认新门的相邻一格也能施工。
 
-With **Clear Trees Before Building** enabled, drag a wall line through trees or stumps, or place a one- or two-tile door over them. Workers clear the vegetation in the construction footprint before building. When replacing a one-tile door with a two-tile door, the adjacent tile must also be buildable.
+With **Clear Trees Before Building** enabled, drag a wall through trees or stumps, or place a one- or two-tile door over them. Clear wall tiles enter the build queue first. The remaining tiles join the queue as workers clear them. Doors wait for their entire footprint to be clear. When replacing a one-tile door with a two-tile door, the adjacent tile must also be buildable.
+
+重画相同材质的墙线时，已经安排的墙格会从新计划中剔除，新增部分照常计价。旧存档中尚未结算的墙体计划会在派工时扣除跳过的重复格费用，保留原报价中可核对的库存抵扣。
+
+When you redraw a wall using the same material, tiles already scheduled are omitted from the new plan. The game prices the remaining tiles normally. For unsettled wall plans in older saves, skipped duplicate tiles are removed from the bill at dispatch while stock discounts that can be recovered from the saved quote still apply.
 
 ### 修复改造计划进度保存 / Retain Reform Program Progress
 
@@ -324,7 +341,7 @@ Version 1.6.1 was tested in an isolated Tyr 1.5.0 game. The console appeared in 
 
 正式安装和恢复都从 `Prison QoL.exe` 操作。1.0.0 版曾在火绒实时防护开启时，用 Tyr 1.5.0 副本验证同时应用三项功能、核对生成文件并恢复。该次火绒自定义扫描报告 0 项风险。
 
-此前被隔离的 `.qol-test/ApplyInstalled.exe` 是已停用的临时测试工具。请保留其隔离状态。如果新提示指向正式应用或应用后的 `Prison Architect64.exe`，请暂停使用，并保留告警路径、检测名称和日志以便复查。
+此前被隔离的 `ApplyInstalled.exe` 是已停用的临时测试工具。请保留其隔离状态。如果新提示指向正式应用或应用后的 `Prison Architect64.exe`，请暂停使用，并保留告警路径、检测名称和日志以便复查。
 
 ## 源码和扩展
 
