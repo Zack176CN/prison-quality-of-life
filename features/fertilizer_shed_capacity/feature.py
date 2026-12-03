@@ -31,6 +31,34 @@ SYMBOLS = {
 ALLOCATION_UNWIND = bytes.fromhex("01 04 01 00 04 c2 00 00")
 CAPACITIES = {"fertilizer": 2000, "fruitSeeds": 200, "cropSeeds": 500}
 CAPACITY_SYMBOLS = dict(zip(CAPACITIES, ("ShedFertilizerCapacity", "ShedFruitSeedCapacity", "ShedCropSeedCapacity")))
+SHED_TYPE = 0x179
+DEFINITION_INDEX = 0x60160F
+DEFINITION_INDEX_INSTRUCTION = bytes.fromhex("49 69 c8 98 01 00 00")
+PARSED_SLOT_COUNT = struct.pack("<I", 0x270 + 0x7C)
+STOCK_SHED_SLOTS = 5
+EXPANDED_SHED_SLOTS = 6
+
+
+def _expand_shed_slots(image):
+    def branch(condition, origin, destination):
+        return bytes((0x0F, condition)) + struct.pack("<i", destination - origin - 6)
+
+    def expand_parsed_shed(origin):
+        # The resolved type is in EDI and the parsed definition starts at RBP+270h.
+        # A sixth slot keeps both fertilizer types accessible with four seed types.
+        set_slots = b"\xc7\x85" + PARSED_SLOT_COUNT + struct.pack("<I", EXPANDED_SHED_SLOTS)
+        check_stock_slots = b"\x83\xbd" + PARSED_SLOT_COUNT + bytes((STOCK_SHED_SLOTS, 0x75, len(set_slots)))
+        check_shed = bytes.fromhex("81 ff") + struct.pack("<I", SHED_TYPE)
+        code = check_shed + bytes((0x75, len(check_stock_slots + set_slots))) + check_stock_slots + set_slots
+        code += DEFINITION_INDEX_INSTRUCTION
+        continuation = DEFINITION_INDEX + len(DEFINITION_INDEX_INSTRUCTION)
+        # Both branches resume the parent frame without simulating an epilogue.
+        code += branch(0x84, origin + len(code), continuation)
+        return code + branch(0x85, origin + len(code), continuation)
+
+    thunk = image.add_code(expand_parsed_shed, unwind_from=DEFINITION_INDEX)
+    replacement = b"\xf8" + branch(0x83, DEFINITION_INDEX + 1, thunk)
+    image.patch(DEFINITION_INDEX, DEFINITION_INDEX_INSTRUCTION, replacement)
 
 
 def apply(image, *, independent=True, custom=False):
@@ -40,6 +68,7 @@ def apply(image, *, independent=True, custom=False):
     capacities = {}
     symbols = SYMBOLS.copy()
     if custom:
+        _expand_shed_slots(image)
         settings = image.add_code(lambda _: struct.pack("<III", *CAPACITIES.values()))
         capacities = {key: settings + index * 4 for index, key in enumerate(CAPACITIES)}
         symbols.update({CAPACITY_SYMBOLS[key]: capacity for key, capacity in capacities.items()})

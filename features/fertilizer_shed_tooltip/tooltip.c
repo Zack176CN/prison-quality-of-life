@@ -27,7 +27,7 @@ extern const char CompostNameKey[], PremiumNameKey[];
 extern const int32_t ShedFertilizerCapacity;
 extern bool ReadShedReserveSummary(const Byte *shed, uint32_t totals[6]);
 
-enum { SHED = 0x179, COMPOST = 0x174, PREMIUM = 0x1aa, MAX_SLOTS = 5, LINE_CAPACITY = 92 };
+enum { SHED = 0x179, COMPOST = 0x174, PREMIUM = 0x1aa, MAX_SLOTS = 34, LINE_CAPACITY = 92 };
 
 static bool chinese(void) {
     static const char name[] = "simplifiedchinese";

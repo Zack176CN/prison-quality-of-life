@@ -189,15 +189,15 @@ namespace PrisonQoL
                 case PlantOptions.SprinklerAutoFertilize:
                     return english
                         ? "Build a Shed and a Crop Sprinkler in the growing area and connect the water. In Reports → Policy → Farming Policy, choose compost or high-quality fertilizer under Continuous Fertilizer. The sprinkler uses the chosen type from a shed in the same area." + Paragraph +
-                          "Each successfully fertilized tile uses one bag, shared across overlapping sprinklers. If the selected fertilizer runs out or fertilizing is off, the device still waters. Enable Prioritize Farm Automation for the device to reserve eligible jobs ahead of the next cycle. Staff can cover plots the device cannot handle."
+                          "Each successfully fertilized tile uses one bag from the shed in that tile's growing area. A sprinkler can cover multiple growing areas, which have separate stocks. If an area runs out of the selected fertilizer or fertilizing is off, the device still waters. Enable Prioritize Farm Automation to reserve eligible jobs for the next cycle. Staff can cover plots the device cannot handle."
                         : "在同一个种植区建小屋和农作物喷洒装置，并接通水源。在「报告 → 政策 → 农业政策」的「不间断施肥」选堆肥或优质肥料，装置仅使用同区小屋里这个品种的库存。" + Paragraph +
-                          "每成功施肥一格用一袋，多台装置共享同区库存。所选肥料用完或政策关闭时继续喷水。启用「农业自动化优先」后可为下一轮预留符合条件的施肥工单，设备处理不了的地块仍由员工补位。";
+                          "每成功施肥一格，从该格所属种植区的小屋扣一袋。喷洒装置可覆盖多个种植区，各区分别使用自己的库存。某区缺少所选肥料或关闭施肥政策时，装置仍可喷水。启用「农业自动化优先」后可为下一轮预留符合条件的工单，设备处理不了的地块仍由员工补位。";
                 case PlantOptions.FertilizerShedCapacity2000:
                     return english
                         ? "Set a separate per-type limit for fertilizer, fruit seeds, and crop seeds. The defaults are 2,000 bags, 200 seeds, and 500 seeds. The custom fields accept 1–5,000. Compost and high-quality fertilizer each receive the fertilizer limit. Each seed variety has its own limit. Flowers use the crop seed setting." + Paragraph +
-                          "Hover over a shed to see each stored amount and limit. The supplies share physical box slots. If you lower a limit, existing stock remains usable and the new limit applies to incoming stock and purchases. Older managers with the fixed option use 2,000 bags per fertilizer type."
+                          "Hover over a shed to see each stored amount and limit. This option gives each shed six shared box slots, enough for four seed varieties and both fertilizer types. If you lower a limit, existing stock remains usable and the new limit applies to incoming stock and purchases."
                         : "分别填写肥料、果树种子和农作物种子的每种上限。默认分别为 2,000 袋、200 粒和 500 粒，可填 1–5,000。堆肥、优质肥料各自使用肥料上限，每个种子品种也各自计数，花卉采用农作物种子的上限。" + Paragraph +
-                          "悬停小屋可看实际入库数量和各自上限。物资共用小屋的实体箱位。调低容量后，已入库物资仍可使用，后续采购和入库按新上限计算。旧版固定容量选项为每种肥料 2,000 袋。";
+                          "悬停小屋可看实际入库数量和各自上限。开启后每间小屋有六个共用箱位，可同时放入四种种子和两种肥料。调低容量后，已入库物资仍可使用，后续采购和入库按新上限计算。";
                 case ShedCapacityFertilizer:
                     return english
                         ? "Enter 1–5,000 bags per type per shed. Compost and high-quality fertilizer each have this much room. For example, 2,000 permits up to 2,000 bags of compost plus 2,000 bags of high-quality fertilizer, subject to box slots."
@@ -226,18 +226,18 @@ namespace PrisonQoL
                           "适用于喷洒装置、自动收割类装置和两种收集器。设备仍要满足供水、成熟度、覆盖范围和容量等原版条件。种子和肥料采购使用各自的补货频率。";
                 case PlantOptions.SprinklerSeedSowing:
                     return english
-                        ? "Enable this option with automatic replanting. Turn on Continuous Planting in Reports → Policy → Farming Policy, place a Shed and a watered Crop Sprinkler in the growing area, and keep the right seeds in the shed. The device can sow an eligible recorded plot in range, spending one matching seed on a successful planting. A completed automatic scythe or harvester can trigger an extra pass on that tile, with optional fertilizer." + Paragraph +
+                        ? "Enable this option with automatic replanting. Turn on Continuous Planting in Reports → Policy → Farming Policy, then supply each growing area in reach of a watered Crop Sprinkler with a Shed and the right seeds. Each eligible recorded plot uses one seed from its own area when planted. A completed automatic scythe or harvester can trigger an extra pass on that tile, with optional fertilizer." + Paragraph +
                           "On the same policy page, set Seed Purchase to 1–100 per variety per shed or turn it off at the left edge. Choose 30 minutes or 1–24 hours for the purchase frequency. The default is two hours. Existing plants and recorded or queued plantings in the shed's growing area determine the varieties. Seed purchases go straight into available space in that shed. Only the amount actually stored is charged." + Paragraph +
                           "Set Seed reserve per type from 0 to 100 seeds per variety per eligible shed. The default is 10. An individual shed can inherit the policy or use 0, 10, 25, 50, or 100 per variety. Staff collect one seed per planting job. Issued and returning seeds count toward stock until consumed, and the prison saves their assignments."
-                        : "与「作物自动补种」一起启用。在「报告 → 政策 → 农业政策」开启「不间断种植」，同区放小屋和已接水的喷洒装置，并备好对应种子。覆盖内有有效品种记录的地块可自动补种，每格成功后扣一粒。自动镰刀或收割装置收完后可对该格补喷一轮，已开启自动施肥且有料时也会施肥。" + Paragraph +
+                        : "与「作物自动补种」一起启用。在「报告 → 政策 → 农业政策」开启「不间断种植」，并给喷洒装置接水。覆盖范围内各种植区需备有小屋和对应种子，有效地块成功补种后从该区库存扣一粒。自动镰刀或收割装置收完后可对该格补喷一轮，已开启自动施肥且有料时也会施肥。" + Paragraph +
                           "在同一页设置「自动购买种子」，每间小屋每种 1–100 粒，最左端关闭。购买频率可选每 30 游戏分钟或每 1–24 小时，默认 2 小时。采购品种来自小屋同区现有植株、待补种记录或种植工单。种子直接计入该小屋库存，仅扣除成功入库部分的费用。" + Paragraph +
                           "「每种种子人工备用量」可设为 0–100 粒，默认每间小屋每种 10 粒。小屋选项也可单独设为 0、10、25、50 或 100 粒，或跟随政策。每项人工播种工单只领一粒，补货会把已领出和待退回的份额计入库存，设置和领取记录随监狱保存。";
                 case PlantOptions.FarmAutomationPriority:
                     return english
                         ? "Devices get first chance when they can cover the work and have the necessary water, supplies, and storage. When stock is scarce, eligible machine work takes priority. Sprinklers share same-area stock for sowing and fertilizer jobs they can handle in their next cycle. Enable the separate sowing or fertilizer options to use those actions." + Paragraph +
-                          "Automatic harvesting and collection use the game's maturity, coverage, and storage rules. Staff can take over when a device cannot reach the work, runs out of supplies, loses water, or misses its cycle. Staff keep jobs they have already accepted and player-prioritized jobs remain eligible."
+                          "With automatic fertilizer restocking enabled, an unclaimed fertilizer job can use the local shed even if the game has linked a box in another area. Automatic harvesting and collection use the game's maturity, coverage, and storage rules. Staff can take over when a device cannot reach the work, runs out of supplies, loses water, or misses its cycle. Staff keep accepted jobs and player-prioritized jobs remain eligible."
                         : "设备能覆盖目标，并有足够的供水、库存或箱位时才优先。库存不足时，优先分给符合运行条件的设备。多台喷洒装置共享同区库存，为下一轮能处理的播种或施肥工单留料。播种和施肥还需分别勾选对应功能。" + Paragraph +
-                          "自动收割和收集沿用成熟度、范围和容量判定。设备够不到、缺料、断水或错过一轮时，员工可补位。员工已领的工单照常继续，手动提高优先级的工单仍可派工。";
+                          "启用肥料自动补货后，原版已关联其他区域料箱、尚无人接单的施肥工单，可由喷洒装置取用同区库存完成。自动收割和收集沿用成熟度、范围和容量判定。设备够不到、缺料、断水或错过一轮时，员工可补位。员工已领的工单照常继续，手动提高优先级的工单仍可派工。";
                 case GathererMultiplier:
                     return english
                         ? "Basic and Advanced Auto-gatherers both start with five box slots. Select 2×, 3×, or 4× for 10, 15, or 20 actual box slots. Each box keeps its stock capacity. The stock save format supports up to 20 slots." + Paragraph +

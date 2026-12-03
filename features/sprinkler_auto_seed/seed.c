@@ -57,27 +57,32 @@ extern const Byte NativeSprinklerPriorityOpcode;
 extern int ReadSeedSprinklerInterval(void);
 extern const Byte *FindNearbySprinkler(const Byte *world, int32_t x, int32_t y);
 extern uint32_t ShedAutomationUnits(Byte *world, const Byte *shed, const Byte *cargo, uint32_t kind);
+extern bool ShedManualPolicyActive(uint32_t kind);
 extern bool SprinklerStockAvailable(Byte *world, uint64_t handle, int32_t x, int32_t y,
                                     uint32_t kind, int32_t quantity);
 extern uint64_t ReservedSprinklerStock(Byte *world, int32_t x, int32_t y, uint32_t kind);
 extern void FinishSprinklerReservation(Byte *world, int32_t x, int32_t y, uint32_t kind);
 
-enum { Stack = 2, InstallObject = 2, Shed = 0x179, Compost = 0x174, Premium = 0x1aa, MaximumShedSlots = 34 };
+enum {
+    Stack = 2, InstallObject = 2, Workman = 0x68, Gardener = 0x172, Farmer = 0x173,
+    Shed = 0x179, Compost = 0x174, Premium = 0x1aa, MaximumShedSlots = 34,
+};
 #define READ(type, object, offset) (*(type const *)((object) + (offset)))
 
 static bool is_fertilizer(uint32_t kind) {
     return kind == Compost || kind == Premium;
 }
 
-static const Byte *resolve_shed(Byte *world, uint64_t room_handle, uint64_t shed_handle) {
+static const Byte *resolve_shed(Byte *world, const uint64_t *room_handle, uint64_t shed_handle) {
     const Byte *shed = NativeResolveSeedObject(world, &shed_handle);
-    if (!shed || READ(uint32_t, shed, 0x40) != Shed || !shed[0x1e8] || shed[0x6c] || shed[0x70] ||
+    if (!shed || READ(uint64_t, shed, 0x38) != shed_handle || READ(uint32_t, shed, 0x40) != Shed ||
+        !shed[0x1e8] || shed[0x6c] || shed[0x70] ||
         READ(uint32_t, shed, 0xa8)) return NULL;
     const float x = READ(float, shed, 0x48), y = READ(float, shed, 0x4c);
     if (!(x >= 0 && y >= 0 && x < (float)READ(int32_t, world, 0x60) &&
           y < (float)READ(int32_t, world, 0x64))) return NULL;
     const Byte *room = NativeFindRoom(world, (int32_t)x, (int32_t)y);
-    return room && !room[0xc2] && READ(uint64_t, room, 0x30) == room_handle ? shed : NULL;
+    return room && !room[0xc2] && (!room_handle || READ(uint64_t, room, 0x30) == *room_handle) ? shed : NULL;
 }
 
 static bool idle_install_job(const Byte *job, uint32_t kind) {
@@ -87,28 +92,52 @@ static bool idle_install_job(const Byte *job, uint32_t kind) {
            READ(uint64_t, job, 0x80) == UINT64_MAX && READ(uint64_t, job, 0xb8) == UINT64_MAX;
 }
 
-static bool can_reuse_binding(Byte *world, const SupplyPlot *plot, uint64_t handle) {
-    if (NativeSprinklerPriorityOpcode != 0xe9 || plot->job < 0) return false;
+static bool awaiting_shed_unit(Byte *world, const Byte *job, uint32_t kind) {
+    if (READ(uint32_t, job, 0x20) != InstallObject || READ(uint32_t, job, 0x4c) != kind ||
+        READ(uint64_t, job, 0x70) != UINT64_MAX || READ(uint64_t, job, 0xb8) != UINT64_MAX) return false;
+    const uint64_t worker = READ(uint64_t, job, 0x78), carrier = READ(uint64_t, job, 0x80);
+    if ((uint32_t)worker == UINT32_MAX || (uint32_t)(worker >> 32) == UINT32_MAX ||
+        (carrier != UINT64_MAX && carrier != worker)) return false;
+    const Byte *actor = NativeResolveSeedObject(world, &worker);
+    if (!actor || READ(uint64_t, actor, 0x38) != worker || actor[0x6c] || actor[0x70] ||
+        READ(uint64_t, actor, 0x318) != UINT64_MAX) return false;
+    const uint32_t role = READ(uint32_t, actor, 0x40);
+    return role == Workman || role == Gardener || role == Farmer;
+}
+
+static int32_t shed_binding_claims(Byte *world, const SupplyPlot *plot, uint64_t handle) {
+    if (NativeSprinklerPriorityOpcode != 0xe9) return -1;
+    const bool own_binding = handle == plot->worker_material;
+    const bool per_unit = ShedManualPolicyActive(plot->kind);
+    if ((own_binding && plot->job < 0) || (!own_binding && !per_unit)) return -1;
     const StockVector *bucket = NativeSeedMaterialJobs(world + 0x1d8, (uint32_t)handle);
-    if (!bucket || !bucket->items || bucket->count <= 0 || bucket->count > bucket->capacity) return false;
+    if (!bucket || !bucket->items || bucket->count <= 0 || bucket->count > bucket->capacity) return -1;
     const Byte *const *jobs = bucket->items;
-    bool found = false;
+    bool found = false, found_target = false;
+    int32_t claims = 0;
     for (int32_t i = 0; i < bucket->count; ++i) {
         const Byte *job = jobs[i];
         if (!job || READ(uint64_t, job, 0xc0) != handle) continue;
-        if (!idle_install_job(job, plot->kind)) return false;
+        found = true;
+        const int32_t id = READ(int32_t, job, 0x18);
         const int32_t x = READ(int32_t, job, 0x24), y = READ(int32_t, job, 0x28);
-        if (READ(int32_t, job, 0x18) == plot->job) {
-            if (x != plot->x || y != plot->y) return false;
-            found = true;
-        } else {
-            // The same physical stack can be offered to several parked jobs in
-            // its room. A real assignment or a foreign reservation owns it.
-            const Byte *room = NativeFindRoom(world, x, y);
-            if (!room || room[0xc2] || READ(uint64_t, room, 0x30) != plot->room) return false;
+        const bool idle = idle_install_job(job, plot->kind);
+        if (id == plot->job) {
+            if (!own_binding || !idle || x != plot->x || y != plot->y) return -1;
+            found_target = true;
+            continue;
         }
+        if (id < 0 || x < 0 || y < 0 || x >= READ(int32_t, world, 0x60) ||
+            y >= READ(int32_t, world, 0x64) || (per_unit && x == plot->x && y == plot->y)) return -1;
+        const Byte *room = NativeFindRoom(world, x, y);
+        if (!room || room[0xc2] || (!per_unit && READ(uint64_t, room, 0x30) != plot->room)) return -1;
+        if (idle) continue;
+        if (!per_unit || !awaiting_shed_unit(world, job, plot->kind)) return -1;
+        /* An assigned worker can take one unit at pickup, even though the job
+           currently references the entire stack. Account for that pending unit. */
+        ++claims;
     }
-    return found;
+    return found && (!own_binding || found_target) ? claims : -1;
 }
 
 static bool available_supply(Byte *world, const Byte *shed, const SupplyPlot *plot, ShedSupply *source) {
@@ -124,10 +153,11 @@ static bool available_supply(Byte *world, const Byte *shed, const SupplyPlot *pl
         return false;
     }
     if (quantity <= 0) return false;
-    if (source->stack == plot->worker_material) {
-        if (object_kind != Stack || !can_reuse_binding(world, plot, source->stack)) return false;
-    } else if (NativeFindSeedMaterialJob(world + 0xe8, supply) != -1) {
-        return false;
+    if (source->stack == plot->worker_material || NativeFindSeedMaterialJob(world + 0xe8, supply) != -1) {
+        if (object_kind != Stack) return false;
+        const int32_t claims = shed_binding_claims(world, plot, source->stack);
+        if (claims < 0 || claims >= quantity) return false;
+        quantity -= claims;
     }
     const uint32_t machine_units = ShedAutomationUnits(world, shed, supply, plot->kind);
     if (machine_units < (uint32_t)quantity) quantity = (int32_t)machine_units;
@@ -143,8 +173,8 @@ static int32_t shed_slot_count(void) {
     return count > 0 && count <= MaximumShedSlots ? count : 0;
 }
 
-static const Byte *stocked_shed(Byte *world, const SupplyPlot *plot, const ShedSupply *source, int32_t max_slots) {
-    const Byte *shed = resolve_shed(world, plot->room, source->shed);
+static const Byte *stocked_shed(Byte *world, const uint64_t *room, const ShedSupply *source, int32_t max_slots) {
+    const Byte *shed = resolve_shed(world, room, source->shed);
     if (!shed) return NULL;
     for (int32_t slot = 0; slot < max_slots; ++slot) {
         if (READ(uint64_t, shed, 0xd8 + slot * 8) == source->stack) return shed;
@@ -153,7 +183,7 @@ static const Byte *stocked_shed(Byte *world, const SupplyPlot *plot, const ShedS
 }
 
 static bool refresh_supply(Byte *world, const SupplyPlot *plot, ShedSupply *source, int32_t max_slots) {
-    const Byte *shed = stocked_shed(world, plot, source, max_slots);
+    const Byte *shed = stocked_shed(world, &plot->room, source, max_slots);
     return shed && available_supply(world, shed, plot, source);
 }
 
@@ -171,14 +201,22 @@ bool CanUseIdleShedBinding(Byte *world, const Byte *job) {
     if (!job || NativeSprinklerPriorityOpcode != 0xe9) return false;
     const uint32_t kind = READ(uint32_t, job, 0x4c);
     SupplyPlot plot;
-    if (!idle_install_job(job, kind) ||
+    if (READ(int32_t, job, 0x18) < 0 || !idle_install_job(job, kind) ||
         !make_supply_plot(world, READ(int32_t, job, 0x24), READ(int32_t, job, 0x28), kind, job, &plot) ||
         plot.worker_material == UINT64_MAX) return false;
     const Byte *object = NativeResolveSeedObject(world, &plot.worker_material);
-    if (!object || object[0x6c] || object[0x70] || READ(uint32_t, object, 0x40) != Stack ||
+    if (!object || READ(uint64_t, object, 0x38) != plot.worker_material ||
+        object[0x6c] || object[0x70] || READ(uint32_t, object, 0x40) != Stack ||
         READ(uint32_t, object, 0x238) != kind || READ(int32_t, object, 0x23c) <= 0) return false;
     const ShedSupply source = {.shed = READ(uint64_t, object, 0x98), .stack = plot.worker_material};
-    return stocked_shed(world, &plot, &source, shed_slot_count()) && can_reuse_binding(world, &plot, source.stack);
+    const int32_t max_slots = shed_slot_count();
+    if (!stocked_shed(world, &plot.room, &source, max_slots)) {
+        /* The native worker's advisory stack may be in another shed. Only
+           FindPriorityFertilizerStock can select stock to spend, in this room. */
+        return ShedManualPolicyActive(kind) && stocked_shed(world, NULL, &source, max_slots);
+    }
+    const int32_t claims = shed_binding_claims(world, &plot, source.stack);
+    return claims >= 0 && claims < READ(int32_t, object, 0x23c);
 }
 
 static bool prefer_reserved_supply(Byte *world, const SupplyPlot *plot, int32_t max_slots, ShedSupply *result) {
@@ -202,7 +240,7 @@ static bool find_supply(Byte *world, const SupplyPlot *plot, ShedSupply *result)
     bool found = false;
     if (handles && objects.count > 0 && objects.count <= objects.capacity) {
         for (int32_t i = 0; i < objects.count && !found; ++i) {
-            const Byte *shed = resolve_shed(world, plot->room, handles[i]);
+            const Byte *shed = resolve_shed(world, &plot->room, handles[i]);
             if (!shed) continue;
             for (int32_t slot = 0; slot < max_slots; ++slot) {
                 ShedSupply source = {.shed = handles[i], .stack = READ(uint64_t, shed, 0xd8 + slot * 8)};

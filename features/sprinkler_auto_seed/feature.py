@@ -28,6 +28,7 @@ FERTILIZER_DISPATCH_STOCK = "GetFertilizerDispatchStock"
 PRIORITY_FERTILIZER_STOCK = "FindPriorityFertilizerStock"
 IDLE_SHED_BINDING = "CanUseIdleShedBinding"
 AUTOMATION_UNITS = "ShedAutomationUnits"
+SHED_MANUAL_POLICY = "ShedManualPolicyActive"
 UNLIMITED_AUTOMATION_UNITS = bytes.fromhex("B8 FF FF FF FF C3")
 RESERVATION_STUBS = {
     STOCK_AVAILABLE: b"\x31\xc0\xff\xc0\xc3",
@@ -100,6 +101,11 @@ def bind_automation_units(image, seed_symbols, helper):
     image.payload[begin:end] = near_jump(stub, helper) + b"\x90"
 
 
+def bind_manual_shed_policy(image, seed_symbols, helper):
+    """Use shared racks only where workers withdraw individual units."""
+    _bind(image, seed_symbols[SHED_MANUAL_POLICY], helper)
+
+
 def link_water_detector(image, *, entry="FindNearbySprinkler", require_cached_readiness=True):
     """Link the native watering footprint and readiness checks."""
     payload_path = HERE.parent / "fertilizer_sprinkler_priority" / "thunks.json"
@@ -138,9 +144,11 @@ def apply(image, replant_symbols):
     reservations = {name: image.add_code(lambda _, code=code: code)
                     for name, code in RESERVATION_STUBS.items()}
     automation_units = image.add_code(lambda _: UNLIMITED_AUTOMATION_UNITS)
+    manual_shed_policy = image.add_code(lambda _: RETURN_FALSE)
     symbols = NATIVE | replant_symbols | {
         "FindNearbySprinkler": link_water_detector(image, require_cached_readiness=False),
         AUTOMATION_UNITS: automation_units,
+        SHED_MANUAL_POLICY: manual_shed_policy,
     } | reservations
 
     def link(origin):
@@ -160,7 +168,7 @@ def apply(image, replant_symbols):
     image.patch(SPRAY_SEED_SITE, STOCK, redirect.ljust(len(STOCK), b"\x90"))
     return {name: base + payload["procedures"][name] for name in (
         ENTRY, HARVESTED, SEED_DISPATCH_STOCK, FERTILIZER_DISPATCH_STOCK, PRIORITY_FERTILIZER_STOCK, IDLE_SHED_BINDING,
-    )} | reservations | {AUTOMATION_UNITS: automation_units}
+    )} | reservations | {AUTOMATION_UNITS: automation_units, SHED_MANUAL_POLICY: manual_shed_policy}
 
 
 if __name__ == "__main__":

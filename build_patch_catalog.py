@@ -293,9 +293,13 @@ def generate_build(build: str, source: bytes, features: dict, cleanup_constructi
         by_feature[FERTILIZER_BULK_PURCHASE] = [edit(*write) for write in sorted(image.edits[start:])]
         bind_fertilizer_quota(image, sprinkler_symbols["FindShedStock"], purchase["ShedAutomationUnits"])
         if seed_symbols:
-            from features.sprinkler_auto_seed.feature import bind_automation_units as bind_seed_quota
+            from features.sprinkler_auto_seed.feature import (
+                bind_automation_units as bind_seed_quota,
+                bind_manual_shed_policy,
+            )
 
             bind_seed_quota(image, seed_symbols, purchase["ShedAutomationUnits"])
+            bind_manual_shed_policy(image, seed_symbols, purchase["ShedManualPolicyActive"])
         start = len(image.edits)
         add_purchase_policy(image, purchase)
         add_shed_reserve_menu(image, purchase)
@@ -462,6 +466,7 @@ def main() -> None:
     previous_sprinkler_dispatch = load_legacy_catalog("legacy_before_sprinkler_dispatch.json")
     previous_farm_deliveries = load_legacy_catalog("legacy_before_direct_farm_purchase.json")
     previous_shed_checkout = load_legacy_catalog("legacy_before_manual_shed_checkout.json")
+    previous_shed_slot_limits = load_legacy_catalog("legacy_before_shed_slot_fix.json")
     previous_fertilizer_packing = load_legacy_catalog("legacy_before_dynamic_fertilizer_packing.json")
     previous_stock_consolidation = load_legacy_catalog("legacy_before_shed_stock_consolidation.json")
     previous_farm_capacity = load_legacy_catalog("legacy_before_configurable_shed_capacity.json")
@@ -516,6 +521,7 @@ def main() -> None:
             sprinkler_feature=True, fertilizer_capacity=True, crop_logistics=True, enhancements=enhancements)
         source_hash = record["sourceSha256"]
         record["previousNativeEnhancementLayouts"] = [
+            previous_shed_slot_limits[source_hash]["nativeEnhancementLayout"],
             previous_shed_checkout[source_hash]["nativeEnhancementLayout"],
             previous_farm_deliveries[source_hash]["nativeEnhancementLayout"],
             previous_fertilizer_packing[source_hash]["nativeEnhancementLayout"],
@@ -538,6 +544,7 @@ def main() -> None:
             *(layout[source_hash] for layout in previous_staff_layouts),
         ]
         record["previousCropLogisticsLayouts"] = [
+            previous_shed_slot_limits[source_hash]["cropLogisticsLayout"],
             previous_shed_checkout[source_hash]["cropLogisticsLayout"],
             previous_farm_deliveries[source_hash]["cropLogisticsLayout"],
             previous_fertilizer_packing[source_hash]["cropLogisticsLayout"],

@@ -1,4 +1,4 @@
-# Prison Quality of Life 1.6.14
+# Prison Quality of Life 1.6.15
 
 [简体中文](README.md)
 
@@ -6,20 +6,18 @@
 
 A Windows patch manager for Prison Architect. It supports **Steam x64 build 10630057** with the stock executable, Tyr 1.5.0's default fixes, and those fixes with Tyr's optional staff-morale tweak. Apply your choices in the manager, then launch the game through Steam as usual.
 
-## What's new in 1.6.14
+## What's new in 1.6.15
 
-- The manager has separate pages for General, Dispatch, Crops, Performance, and Bug fixes. **Setup guide** and the **Details** button beside each option explain what to enable and where to find the in-game settings. Performance options start off.
-- Farming Policy sends automatic fertilizer and seed purchases straight into the shed that placed the order. The game charges only for supplies it has stored.
-- Set manual reserves under Farming Policy or use each shed's own setting. Each staff job withdraws one bag or one seed. The prison saves reserve settings and keeps track of outstanding withdrawals.
-- With **Prioritize farm automation** enabled, ready sprinklers can reserve local stock for eligible planting and fertilizing jobs in range. Staff can fill in if a device cannot finish. Jobs already taken by staff or manually prioritized continue.
-- Walls enter the build queue as each tile clears. Drawing overlapping walls of the same material only schedules additional cells, and skipped duplicate tiles on unsettled plans from older saves are excluded when the game charges for the work.
+- **Automatic fertilization.** Expanded sheds have six box slots, enough for four seed varieties, compost, and high-quality fertilizer. A sprinkler with local stock can finish an eligible, unclaimed fertilizer job even if the game has linked the job to a box in another area.
+- **Automatic sowing.** A worker waiting to collect one seed no longer makes the entire box unavailable to nearby sprinklers. Staff keep jobs they have already accepted, and each successful planting uses one seed.
+- **Sprinklers across growing areas.** One sprinkler can water, fertilize, and sow in neighboring areas within range. Each tile draws from its own area's shed. When one side runs out of supplies, the other can keep working. In a copied save, the same sprinkler fertilized both areas and later planted a tomato and a corn crop in one cycle. The shed stock matched after restarting the game.
 
 ## Download and installation
 
 ### From GitHub
 
 1. Save your prison and close the game.
-2. Download and extract **Prison-QoL-1.6.14-Windows-x64.zip**, then open **Prison QoL.exe**. [GitHub release 1.6.14](https://github.com/Zack176CN/prison-quality-of-life/releases/tag/v1.6.14)
+2. Download and extract **Prison-QoL-1.6.15-Windows-x64.zip**, then open **Prison QoL.exe**. [GitHub release 1.6.15](https://github.com/Zack176CN/prison-quality-of-life/releases/tag/v1.6.15)
 3. Check the detected Steam path and game build. To select it yourself, right-click Prison Architect in the Steam Library and choose **Manage → Browse local files**. Point the manager to the folder containing `Prison Architect64.exe`.
 4. Select the options you want and click **Apply**. After the manager confirms the change, close it and launch through Steam.
 
