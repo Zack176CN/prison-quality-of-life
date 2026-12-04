@@ -1,0 +1,21 @@
+{
+  "code": "554883ec50488d6c245085c90f94c08d91fffffffe81fafffffffd0f92c208c2740431c0eb3648c745d01b00000031c085c90f9ec08945d889c8f7d80f48c18945dc0f57c00f1145e00f1145f0488d4dd0e80000000083f8010f94c04883c4505dc3",
+  "relocations": [
+    [
+      82,
+      0,
+      "RunExtendedCheat",
+      0
+    ]
+  ],
+  "procedures": {
+    "CheatPanelAddFunds": 0
+  },
+  "runtime": [
+    [
+      0,
+      98,
+      "010a03550a03059201500000"
+    ]
+  ]
+}

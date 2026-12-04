@@ -1,0 +1,669 @@
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "../cheat_panel/request.h"
+
+typedef uint8_t Byte;
+typedef void (*VirtualCall)(void);
+
+enum {
+    Generation = 31, RenewableConditions, Demand, Capacitors, BatteryCapacity, BatteryCharge,
+    PreservePower, ParallelStations, ExportPrice, TransformerLimit, TransformerGain, TransformerFloor, Wireless,
+    QueryCapability = 6, FactorOne = CheatRateUnit, MaxPower = 1000000,
+    BatterySet = 0, BatteryLock, BatteryFloor, LimitStock = 0, LimitCustom, LimitUnlimited,
+    StockTransformerCap = 5000, RuleCount = 48, LinkCount = 48, EdgeCount = 64,
+    PowerStationKind = 0xf1, BackupKind = 0x1ef, WindKind = 0x181, HybridKind = 0x182, SolarKind = 0x183,
+};
+
+typedef struct {
+    uint64_t target;
+    int32_t left, top, right, bottom;
+    uint32_t id, kind, amount;
+} LocalRule;
+
+typedef struct {
+    uint64_t sender, receiver;
+    uint32_t requested, pending;
+} WirelessLink;
+
+typedef struct { uint64_t first, second; } StationEdge;
+
+typedef struct {
+    uint32_t generation[5], no_conditions[2], reserve_capacity, export_price;
+    uint32_t rule_count, link_count, edge_count[2], cycle;
+    bool rebuilding;
+    LocalRule rules[RuleCount];
+    WirelessLink links[LinkCount];
+    StationEdge edges[2][EdgeCount];
+} Rules;
+
+typedef struct {
+    Rules *rules;
+    Byte *world;
+    int32_t capacitor, large_capacitor;
+    float battery_step, export_price;
+    uint32_t preserve_power, parallel;
+    float battery_sale_units;
+} PowerState;
+
+_Static_assert(sizeof(PowerState) == 48 && offsetof(PowerState, capacitor) == 16 &&
+               offsetof(PowerState, battery_sale_units) == 40, "Power fast reads");
+
+extern Byte *Game;
+extern void (*const BatteryVtable[])(void);
+extern void (*const TransformerVtable[])(void);
+extern PowerState PowerRules;
+extern void *PowerAllocate(size_t size);
+extern void PowerWaitForUpdate(Byte *game);
+extern Byte *PowerResolveObject(Byte *world, const uint64_t *handle);
+extern bool NativeRequiresElectricity(uint32_t kind);
+extern void StockPowerFootprint(const Byte *object, float *left, float *top, float *width, float *height);
+extern int32_t StockRenewablePower(Byte *source, uint32_t kind);
+extern bool StockPowerWeatherBonus(const Byte *climate);
+extern void StockBatteryUpdate(Byte *battery, float elapsed);
+extern void StockPowerSourceUpdate(Byte *source, float elapsed);
+extern bool StockDemandUpdate(Byte *network, const uint64_t *handle, float demand);
+extern bool StockDemandCheck(Byte *network, const uint64_t *handle, float demand);
+extern void StockPowerGridRebuild(Byte *network);
+
+#define READ(type, ptr, offset) (*(type const *)((ptr) + (offset)))
+#define WRITE(type, ptr, offset) (*(type *)((ptr) + (offset)))
+
+static Byte *current_world(void) {
+    return Game && !Game[0xe4f] ? READ(Byte *, Game, 0x198) : NULL;
+}
+
+static Rules *active_rules(void) {
+    return PowerRules.world && PowerRules.world == current_world() ? PowerRules.rules : NULL;
+}
+
+static Rules *initialize(Byte *world) {
+    if (PowerRules.world == world) return PowerRules.rules;
+    if (!PowerRules.rules) PowerRules.rules = PowerAllocate(sizeof(Rules));
+    Rules *rules = PowerRules.rules;
+    if (!rules) return NULL;
+    for (uint32_t i = 0; i < 5; ++i) rules->generation[i] = FactorOne;
+    rules->no_conditions[0] = rules->no_conditions[1] = 0;
+    rules->reserve_capacity = rules->export_price = FactorOne;
+    rules->rule_count = rules->link_count = rules->cycle = 0;
+    rules->edge_count[0] = rules->edge_count[1] = 0;
+    rules->rebuilding = false;
+    PowerRules.capacitor = 50;
+    PowerRules.large_capacitor = 100;
+    PowerRules.battery_step = 1.0f / 12000.0f;
+    PowerRules.battery_sale_units = 100.0f;
+    PowerRules.export_price = 1.0f;
+    PowerRules.preserve_power = PowerRules.parallel = 0;
+    PowerRules.world = world;
+    return rules;
+}
+
+static uint32_t smaller(uint32_t a, uint32_t b) { return a < b ? a : b; }
+static uint32_t greater(uint32_t a, uint32_t b) { return a > b ? a : b; }
+
+static uint32_t multiply(uint32_t value, uint32_t factor) {
+    return (uint32_t)((uint64_t)value * factor / FactorOne);
+}
+
+static bool has_handle(uint64_t handle) { return handle && handle != UINT64_MAX; }
+
+static bool in_rule(const LocalRule *rule, const Byte *object) {
+    if (has_handle(rule->target)) return READ(uint64_t, object, 0x38) == rule->target;
+    if (rule->left < 0 || rule->top < 0) return true;
+    const int32_t x = (int32_t)READ(float, object, 0x48), y = (int32_t)READ(float, object, 0x4c);
+    if (x >= rule->left && x <= rule->right && y >= rule->top && y <= rule->bottom) return true;
+    if (rule->id == Demand || rule->left != rule->right || rule->top != rule->bottom) return false;
+    float left, top, width, height;
+    StockPowerFootprint(object, &left, &top, &width, &height);
+    return width > 0.0f && height > 0.0f && left < (float)rule->right + 1.0f && top < (float)rule->bottom + 1.0f &&
+        left + width > (float)rule->left && top + height > (float)rule->top;
+}
+
+static const LocalRule *latest_rule(const Rules *rules, uint32_t id, const Byte *object) {
+    if (!rules) return NULL;
+    for (uint32_t i = rules->rule_count; i; --i) {
+        const LocalRule *rule = &rules->rules[i - 1];
+        if (rule->id == id && (!object || in_rule(rule, object))) return rule;
+    }
+    return NULL;
+}
+
+static bool type_is(const Byte *object, const void *table) {
+    return object && READ(const void *, object, 0) == table;
+}
+
+static bool installed(const Byte *object) {
+    return object && object[0x1e8] == 1 && !object[0x6c] && !object[0x70] &&
+           READ(uint64_t, object, 0x98) == UINT64_MAX;
+}
+
+static bool target_type(const Byte *object, uint32_t id) {
+    if (!installed(object)) return false;
+    if (id == Demand) return NativeRequiresElectricity(READ(uint32_t, object, 0x40)) && READ(float, object, 0x23c) > 0.0f;
+    if (id == BatteryCharge) return type_is(object, BatteryVtable);
+    return type_is(object, TransformerVtable);
+}
+
+static uint32_t count_selected(Byte *world, const LocalRule *rule, bool set_charge) {
+    uint32_t count = 0;
+    if (has_handle(rule->target)) {
+        Byte *object = PowerResolveObject(world, &rule->target);
+        if (!target_type(object, rule->id)) return 0;
+        if (set_charge) WRITE(float, object, 0x268) = (float)rule->amount / 100.0f;
+        return 1;
+    }
+    const int32_t length = READ(int32_t, world, 0x44b4);
+    Byte **objects = READ(Byte **, world, 0x44b8);
+    const Byte *present = READ(const Byte *, world, 0x44c0);
+    if (!objects || !present || length <= 0 || length > 0x400000) return 0;
+    for (int32_t i = 0; i < length; ++i) {
+        Byte *object = present[i] ? objects[i] : NULL;
+        if (!target_type(object, rule->id) || !in_rule(rule, object)) continue;
+        if (set_charge) WRITE(float, object, 0x268) = (float)rule->amount / 100.0f;
+        ++count;
+    }
+    return count;
+}
+
+static bool same_scope(const LocalRule *a, const LocalRule *b) {
+    return a->id == b->id && a->target == b->target &&
+        (has_handle(a->target) || (a->left == b->left && a->top == b->top &&
+                                   a->right == b->right && a->bottom == b->bottom));
+}
+
+static void remove_local(Rules *rules, uint32_t index) {
+    for (uint32_t next = index + 1; next < rules->rule_count; ++next) rules->rules[next - 1] = rules->rules[next];
+    --rules->rule_count;
+}
+
+static bool capability(uint32_t id, uint32_t kind) {
+    switch (id) {
+        case Generation: return kind < 5;
+        case RenewableConditions: return kind < 2;
+        case Demand: case Capacitors: case BatteryCapacity: case PreservePower: case ExportPrice:
+        case TransformerGain: case ParallelStations: case Wireless: return kind == 0;
+        case BatteryCharge: case TransformerLimit: return kind < 3;
+        case TransformerFloor: return kind < 2;
+        default: return false;
+    }
+}
+
+static bool binary_rule(uint32_t id, uint32_t kind) {
+    return id == RenewableConditions || id == PreservePower || id == ParallelStations ||
+           (id == TransformerFloor && kind == 1);
+}
+
+static uint32_t default_amount(uint32_t id, uint32_t kind) {
+    if (binary_rule(id, kind) || id == BatteryCharge || id == Wireless || id == TransformerFloor) return 0;
+    if (id == TransformerLimit) return kind != LimitUnlimited ? StockTransformerCap : MaxPower;
+    return FactorOne;
+}
+
+static uint32_t local_amount(const LocalRule *rule, uint32_t id, uint32_t kind) {
+    return rule ? rule->amount : default_amount(id, kind);
+}
+
+static LocalRule request_rule(const CheatRequest *request) {
+    LocalRule rule = {
+        .target = has_handle(request->target) ? request->target : UINT64_MAX,
+        .left = request->left, .top = request->top, .right = request->right, .bottom = request->bottom,
+        .id = request->id, .kind = request->kind, .amount = request->amount,
+    };
+    if (rule.left < 0 || rule.top < 0) rule.left = rule.right = rule.top = rule.bottom = -1;
+    return rule;
+}
+
+static bool valid_amount(const CheatRequest *request) {
+    const uint32_t id = request->id, kind = request->kind, amount = request->amount;
+    if (binary_rule(id, kind)) return amount <= 1;
+    if (id == BatteryCharge) return amount <= 100;
+    if (id == TransformerLimit || id == TransformerFloor || id == Wireless) return amount <= MaxPower;
+    return cheat_valid_rate(amount);
+}
+
+static const LocalRule *find_local(const Rules *rules, const LocalRule *selected) {
+    if (!rules) return NULL;
+    for (uint32_t i = rules->rule_count; i; --i) {
+        const LocalRule *rule = &rules->rules[i - 1];
+        if (same_scope(rule, selected) && (rule->id != TransformerFloor || rule->kind == selected->kind)) return rule;
+    }
+    return NULL;
+}
+
+static int32_t apply_local(Byte *world, Rules *rules, const CheatRequest *request) {
+    LocalRule selected = request_rule(request);
+    const uint32_t id = selected.id, kind = selected.kind, mode = request->mode;
+    if (selected.left > selected.right || selected.top > selected.bottom) return -1;
+    if (has_handle(selected.target) && !target_type(PowerResolveObject(world, &selected.target), id)) {
+        if (selected.left < 0 || selected.top < 0) return -1;
+        selected.target = UINT64_MAX;
+    }
+    const LocalRule *current = find_local(rules, &selected);
+    if (mode == CheatRead) {
+        if (id == BatteryCharge) {
+            if (kind == BatterySet) {
+                const Byte *battery = has_handle(selected.target) ? PowerResolveObject(world, &selected.target) : NULL;
+                if (!target_type(battery, id)) return -1;
+                const float charge = READ(float, battery, 0x268);
+                return charge >= 0.0f && charge <= 1.0f ? (int32_t)(charge * 100.0f + 0.5f) : -1;
+            }
+            return current && current->kind == kind ? (int32_t)current->amount : -1;
+        }
+        return (int32_t)local_amount(current, id, kind);
+    }
+    const uint32_t count = count_selected(world, &selected, false);
+    if (mode == CheatPreview) return count;
+    if (mode == CheatDisable) {
+        if (current && (id != BatteryCharge || current->kind == kind))
+            remove_local(rules, (uint32_t)(current - rules->rules));
+        return 0;
+    }
+    if (mode != CheatApply && mode != CheatEnable) return -1;
+    if (!count && has_handle(selected.target)) return -1;
+    if (id == BatteryCharge && kind == BatterySet) return count_selected(world, &selected, true);
+    if (id == TransformerLimit) {
+        if (kind == LimitStock) selected.amount = StockTransformerCap;
+        if (kind == LimitUnlimited) selected.amount = MaxPower;
+    }
+    if (mode == CheatEnable && binary_rule(id, kind)) selected.amount = 1;
+    if (current) remove_local(rules, (uint32_t)(current - rules->rules));
+    if (rules->rule_count == RuleCount) return -1;
+    rules->rules[rules->rule_count++] = selected;
+    return count;
+}
+
+static uint32_t read_global(const Rules *rules, uint32_t id, uint32_t kind) {
+    if (!rules) return default_amount(id, kind);
+    if (id == Generation) return rules->generation[kind];
+    if (id == RenewableConditions) return rules->no_conditions[kind];
+    if (id == Capacitors) return (uint32_t)(PowerRules.large_capacitor);
+    if (id == BatteryCapacity) return rules->reserve_capacity;
+    if (id == ExportPrice) return rules->export_price;
+    if (id == PreservePower) return PowerRules.preserve_power;
+    return PowerRules.parallel;
+}
+
+static void switch_station(Byte *station, bool on) {
+    VirtualCall *table = READ(VirtualCall *, station, 0);
+    ((void (*)(Byte *, bool))table[0x130 / 8])(station, on);
+}
+
+static void configure_parallel(Rules *rules, bool enabled) {
+    if (PowerRules.parallel == enabled) return;
+    PowerRules.parallel = enabled;
+    rules->edge_count[0] = rules->edge_count[1] = 0;
+    rules->rebuilding = false;
+    Byte *world = PowerRules.world;
+    const int32_t count = READ(int32_t, world, 0x44b4);
+    Byte **objects = READ(Byte **, world, 0x44b8);
+    const Byte *occupied = READ(const Byte *, world, 0x44c0);
+    if (enabled && objects && occupied && count > 0 && count <= 0x400000) {
+        for (int32_t i = 0; i < count; ++i) {
+            Byte *station = occupied[i] ? objects[i] : NULL;
+            if (installed(station) && READ(uint32_t, station, 0x40) == PowerStationKind &&
+                READ(uint32_t, station, 0x250) == 2) switch_station(station, true);
+        }
+    }
+    // Request a normal rescan on the next native update once its queue is idle.
+    WRITE(float, world, 0xb38 + 0x84) = 0.0f;
+}
+
+static int32_t apply_global(Rules *rules, const CheatRequest *request) {
+    const uint32_t id = request->id, kind = request->kind, mode = request->mode;
+    if (mode == CheatRead || mode == CheatPreview) return read_global(rules, id, kind);
+    if (mode != CheatApply && mode != CheatEnable && mode != CheatDisable) return -1;
+    const uint32_t amount = mode == CheatDisable ? default_amount(id, kind) :
+                  mode == CheatEnable && binary_rule(id, kind) ? 1 : request->amount;
+    if (id == Generation) rules->generation[kind] = amount;
+    else if (id == RenewableConditions) rules->no_conditions[kind] = amount;
+    else if (id == Capacitors) {
+        PowerRules.capacitor = (int32_t)multiply(50, amount);
+        PowerRules.large_capacitor = (int32_t)multiply(100, amount);
+    } else if (id == BatteryCapacity) {
+        rules->reserve_capacity = amount;
+        PowerRules.battery_step = (1.0f / 12000.0f) * 100.0f / (float)amount;
+        PowerRules.battery_sale_units = (float)amount;
+    } else if (id == PreservePower) PowerRules.preserve_power = amount;
+    else if (id == ExportPrice) {
+        rules->export_price = amount;
+        PowerRules.export_price = (float)amount / 100.0f;
+    } else if (id == ParallelStations) configure_parallel(rules, amount != 0);
+    return (int32_t)amount;
+}
+
+static bool reaches(const Rules *rules, uint64_t from, uint64_t target) {
+    uint64_t visited[LinkCount + 1];
+    visited[0] = from;
+    uint32_t count = 1;
+    for (uint32_t node = 0; node < count; ++node) {
+        if (visited[node] == target) return true;
+        for (uint32_t i = 0; i < rules->link_count; ++i) {
+            const WirelessLink *link = &rules->links[i];
+            if (link->sender != visited[node]) continue;
+            uint32_t seen = 0;
+            while (seen < count && visited[seen] != link->receiver) ++seen;
+            if (seen == count) visited[count++] = link->receiver;
+        }
+    }
+    return false;
+}
+
+static void remove_link(Rules *rules, uint32_t index) {
+    for (uint32_t next = index + 1; next < rules->link_count; ++next) rules->links[next - 1] = rules->links[next];
+    --rules->link_count;
+}
+
+static int32_t wireless_rule(Byte *world, Rules *rules, const CheatRequest *request) {
+    const uint64_t sender = request->target, receiver = ((uint64_t)request->hours << 32) | request->flags;
+    const bool specific = has_handle(receiver);
+    if (!rules) {
+        if (request->mode == CheatRead) return 0;
+        return request->mode == CheatPreview && sender != receiver && has_handle(sender) && specific &&
+            request->amount && target_type(PowerResolveObject(world, &sender), Wireless) &&
+            target_type(PowerResolveObject(world, &receiver), Wireless) ? 1 : -1;
+    }
+    if (request->mode == CheatDisable) {
+        for (uint32_t i = 0; i < rules->link_count;) {
+            const WirelessLink *link = &rules->links[i];
+            if ((!has_handle(sender) || link->sender == sender) && (!specific || link->receiver == receiver)) remove_link(rules, i);
+            else ++i;
+        }
+        return 0;
+    }
+    if (!has_handle(sender)) return request->mode == CheatRead ? (int32_t)rules->link_count : -1;
+    if (!target_type(PowerResolveObject(world, &sender), Wireless)) return -1;
+    for (uint32_t i = 0; i < rules->link_count; ++i) {
+        WirelessLink *link = &rules->links[i];
+        if (link->sender != sender || link->receiver != receiver) continue;
+        if (request->mode == CheatApply) {
+            if (!request->amount) return -1;
+            link->requested = request->amount;
+            link->pending = smaller(link->pending, link->requested);
+        }
+        return (int32_t)link->requested;
+    }
+    if (request->mode == CheatRead) return 0;
+    if (!specific || !request->amount || !target_type(PowerResolveObject(world, &receiver), Wireless) ||
+        rules->link_count == LinkCount || reaches(rules, receiver, sender)) return -1;
+    if (request->mode == CheatPreview) return 1;
+    if (request->mode != CheatApply) return -1;
+    rules->links[rules->link_count++] = (WirelessLink){sender, receiver, request->amount, 0};
+    return 1;
+}
+
+int32_t CheatPowerRule(const CheatRequest *request) {
+    if (!request || !capability(request->id, request->kind)) return -1;
+    if (request->mode == QueryCapability) return 1;
+    if ((request->mode == CheatApply || request->mode == CheatEnable) && !valid_amount(request)) return -1;
+    Byte *world = current_world();
+    if (!world) return -1;
+    if (Game[0x3b80]) PowerWaitForUpdate(Game);
+    if (world != current_world()) return -1;
+    const uint32_t id = request->id;
+    const bool passive = request->mode == CheatRead || request->mode == CheatPreview;
+    Rules *rules = passive ? active_rules() : initialize(world);
+    if (!rules && !passive) return -1;
+    if (id == Wireless) return wireless_rule(world, rules, request);
+    if (id == Demand || id == BatteryCharge || id == TransformerLimit || id == TransformerGain || id == TransformerFloor)
+        return apply_local(world, rules, request);
+    return apply_global(rules, request);
+}
+
+int32_t PowerRegular(Byte *source, int32_t watts) {
+    const Rules *rules = active_rules();
+    const uint32_t classification = READ(uint32_t, source, 0x40) == BackupKind ? 4 : 0;
+    return rules ? (int32_t)multiply((uint32_t)watts, rules->generation[classification]) : watts;
+}
+
+void PowerBackupUpdate(Byte *backup, float elapsed) {
+    WRITE(int32_t, backup, 0x264) = PowerRegular(backup, 600);
+    StockPowerSourceUpdate(backup, elapsed);
+}
+
+static uint32_t normal_renewable_bonus(const Byte *world, uint32_t output) {
+    if (world[0x3590]) output += 50;
+    if (READ(uint32_t, world, 0x2e28) == 10 && StockPowerWeatherBonus(world + 0x2e28)) output += output / 3;
+    return world[0x3591] ? output * 2 : output;
+}
+
+int32_t PowerRenewable(Byte *source, uint32_t kind) {
+    int32_t output = StockRenewablePower(source, kind);
+    const Rules *rules = active_rules();
+    if (!rules) return output;
+    if (kind == WindKind) {
+        if (rules->no_conditions[1]) output = (int32_t)greater((uint32_t)output, normal_renewable_bonus(PowerRules.world, 125));
+        return (int32_t)multiply((uint32_t)output, rules->generation[2]);
+    }
+    if (kind == SolarKind) {
+        if (rules->no_conditions[0]) output = (int32_t)greater((uint32_t)output, normal_renewable_bonus(PowerRules.world, 125));
+        return (int32_t)multiply((uint32_t)output, rules->generation[1]);
+    }
+    if (kind == HybridKind) {
+        if (rules->no_conditions[0] || rules->no_conditions[1]) {
+            const uint32_t nominal = rules->no_conditions[0] ? 250 : 125;
+            output = (int32_t)greater((uint32_t)output, normal_renewable_bonus(PowerRules.world, nominal));
+        }
+        return (int32_t)multiply((uint32_t)output, rules->generation[3]);
+    }
+    return output;
+}
+
+static float adjust_demand(const uint64_t *handle, float demand) {
+    const Rules *rules = active_rules();
+    if (!rules || !rules->rule_count || !(demand > 0.0f)) return demand;
+    const Byte *object = PowerResolveObject(PowerRules.world, handle);
+    const LocalRule *rule = object ? latest_rule(rules, Demand, object) : NULL;
+    if (!rule || rule->amount == FactorOne) return demand;
+    const float scaled = demand * ((float)rule->amount / 100.0f);
+    return scaled > 255.0f ? 255.0f : scaled > 0.0001f ? scaled : 0.0001f;
+}
+
+bool PowerDemandUpdate(Byte *network, const uint64_t *handle, float demand) {
+    return StockDemandUpdate(network, handle, adjust_demand(handle, demand));
+}
+
+bool PowerDemandCheck(Byte *network, const uint64_t *handle, float demand) {
+    return StockDemandCheck(network, handle, adjust_demand(handle, demand));
+}
+
+void PowerBatteryUpdate(Byte *battery, float elapsed) {
+    StockBatteryUpdate(battery, elapsed);
+    const LocalRule *rule = latest_rule(active_rules(), BatteryCharge, battery);
+    if (!rule) return;
+    const float charge = (float)rule->amount / 100.0f;
+    if (rule->kind == BatteryLock || READ(float, battery, 0x268) < charge) WRITE(float, battery, 0x268) = charge;
+}
+
+void PowerGridRebuild(Byte *network) {
+    Rules *rules = active_rules();
+    if (rules && PowerRules.parallel) {
+        rules->edge_count[rules->cycle ^ 1] = 0;
+        rules->rebuilding = true;
+    }
+    StockPowerGridRebuild(network);
+}
+
+void PowerFinishGrid(Byte *network) {
+    Rules *rules = active_rules();
+    if (rules && PowerRules.parallel && rules->rebuilding && READ(int32_t, network, 0xc) == 0) {
+        rules->cycle ^= 1;
+        rules->rebuilding = false;
+    }
+}
+
+static Byte *circuit_source(Byte *network, int32_t index, bool green) {
+    const int32_t offset = green ? 0x3c : 0x24;
+    const int32_t capacity = READ(int32_t, network, offset);
+    const uint64_t *handles = READ(const uint64_t *, network, offset + 4);
+    const Byte *occupied = READ(const Byte *, network, offset + 12);
+    if (index < 0 || index >= capacity || !handles || !occupied || !occupied[index]) return NULL;
+    return PowerResolveObject(PowerRules.world, &handles[index]);
+}
+
+static bool join_power_stations(Byte *first, Byte *second) {
+    if (!installed(first) || !installed(second) || !first[0x23a] || !second[0x23a] ||
+        READ(uint32_t, first, 0x40) != PowerStationKind || READ(uint32_t, second, 0x40) != PowerStationKind) return false;
+    if (first == second) return true;
+    Rules *rules = PowerRules.rules;
+    const uint32_t cycle = rules->rebuilding ? rules->cycle ^ 1 : rules->cycle;
+    const uint64_t lhs = READ(uint64_t, first, 0x38), rhs = READ(uint64_t, second, 0x38);
+    for (uint32_t i = 0; i < rules->edge_count[cycle]; ++i) {
+        const StationEdge *edge = &rules->edges[cycle][i];
+        if ((edge->first == lhs && edge->second == rhs) || (edge->first == rhs && edge->second == lhs)) return true;
+    }
+    if (rules->edge_count[cycle] == EdgeCount) return false;
+    rules->edges[cycle][rules->edge_count[cycle]++] = (StationEdge){lhs, rhs};
+    return true;
+}
+
+static void stop_supply(Byte *station, uint32_t reason) {
+    VirtualCall *table = READ(VirtualCall *, station, 0);
+    ((void (*)(Byte *, uint32_t))table[0x138 / 8])(station, reason);
+}
+
+void PowerCollisionFirst(Byte *station, uint32_t reason, Byte *network, const Byte *cell) {
+    if (reason == 2 && PowerRules.parallel && active_rules() &&
+        join_power_stations(station, circuit_source(network, (int32_t)(int8_t)cell[6] - 1, cell[8] != 0))) return;
+    stop_supply(station, reason);
+}
+
+void PowerCollisionSecond(Byte *station, uint32_t reason, Byte *network, const Byte *job) {
+    if (reason == 2 && PowerRules.parallel && active_rules() &&
+        join_power_stations(station, circuit_source(network, READ(int32_t, job, 0), READ(int32_t, job, 0x30) != 0))) return;
+    stop_supply(station, reason);
+}
+
+static bool group_power(Byte *station, float *capacity, float *required) {
+    const Rules *rules = active_rules();
+    if (!rules || !PowerRules.parallel || READ(uint32_t, station, 0x40) != PowerStationKind) return false;
+    const uint32_t cycle = rules->cycle;
+    uint64_t members[EdgeCount + 1];
+    members[0] = READ(uint64_t, station, 0x38);
+    uint32_t count = 1;
+    for (uint32_t member = 0; member < count; ++member) {
+        for (uint32_t i = 0; i < rules->edge_count[cycle]; ++i) {
+            const StationEdge *edge = &rules->edges[cycle][i];
+            const uint64_t here = members[member], other = edge->first == here ? edge->second :
+                                           edge->second == here ? edge->first : UINT64_MAX;
+            if (!has_handle(other)) continue;
+            uint32_t known = 0;
+            while (known < count && members[known] != other) ++known;
+            if (known == count && count < EdgeCount + 1) members[count++] = other;
+        }
+    }
+    if (count == 1) return false;
+    *capacity = 0.0f;
+    *required = 0.0f;
+    for (uint32_t i = 0; i < count; ++i) {
+        const Byte *source = PowerResolveObject(PowerRules.world, &members[i]);
+        if (!installed(source) || !source[0x23a] || READ(uint32_t, source, 0x40) != PowerStationKind) continue;
+        *capacity += (float)READ(int32_t, source, 0x264);
+        *required += READ(float, source, 0x260);
+    }
+    return true;
+}
+
+void PowerStationOverload(Byte *station, uint32_t reason) {
+    if (PowerRules.preserve_power && active_rules()) return;
+    float capacity, required;
+    if (group_power(station, &capacity, &required) && capacity >= required) return;
+    stop_supply(station, reason);
+}
+
+bool PowerCanDraw(Byte *station, const Byte *consumer, float requested) {
+    if (PowerRules.preserve_power && active_rules()) return true;
+    float capacity = (float)READ(int32_t, station, 0x264), required = READ(float, station, 0x260);
+    group_power(station, &capacity, &required);
+    if (consumer[0x23a] && capacity >= required) return true;
+    return capacity >= required + requested;
+}
+
+static uint32_t output_cap(const Rules *rules, const Byte *transformer) {
+    return local_amount(latest_rule(rules, TransformerLimit, transformer), TransformerLimit, LimitStock);
+}
+
+static uint32_t offer_wireless(Rules *rules, const Byte *source, uint32_t budget) {
+    const uint64_t sender = READ(uint64_t, source, 0x38);
+    uint32_t supplied = 0;
+    for (uint32_t i = 0; i < rules->link_count; ++i) {
+        WirelessLink *link = &rules->links[i];
+        if (link->sender != sender || link->pending) continue;
+        const Byte *receiver = PowerResolveObject(PowerRules.world, &link->receiver);
+        if (!target_type(receiver, Wireless)) continue;
+        const uint32_t cap = output_cap(rules, receiver);
+        const float input = READ(float, receiver, 0x30c);
+        uint32_t reserved = input > 0.0f ? smaller((uint32_t)input, cap) : 0;
+        for (uint32_t j = 0; j < rules->link_count; ++j) {
+            if (rules->links[j].receiver == link->receiver) reserved = smaller(reserved + rules->links[j].pending, cap);
+        }
+        link->pending = smaller(smaller(link->requested, budget - supplied), cap - reserved);
+        supplied += link->pending;
+    }
+    return supplied;
+}
+
+static uint32_t accept_wireless(Rules *rules, const Byte *receiver) {
+    const uint64_t handle = READ(uint64_t, receiver, 0x38);
+    uint32_t received = 0;
+    for (uint32_t i = 0; i < rules->link_count; ++i) {
+        WirelessLink *link = &rules->links[i];
+        if (link->receiver != handle || !link->pending) continue;
+        if (target_type(PowerResolveObject(PowerRules.world, &link->sender), Wireless)) received += link->pending;
+        link->pending = 0;
+    }
+    return received;
+}
+
+uint32_t PowerTransformerOutput(Byte *transformer) {
+    const int32_t raw = READ(int32_t, transformer, 0x264);
+    Rules *rules = active_rules();
+    int32_t output = raw < StockTransformerCap ? raw : StockTransformerCap;
+    bool on = raw > 0;
+    if (rules) {
+        const uint32_t cap = output_cap(rules, transformer);
+        const uint32_t local = raw > 0 ? (uint32_t)raw : 0;
+        const LocalRule *gain = latest_rule(rules, TransformerGain, transformer);
+        const LocalRule *floor = NULL, *sustain = NULL;
+        for (uint32_t i = rules->rule_count; i; --i) {
+            const LocalRule *item = &rules->rules[i - 1];
+            if (item->id != TransformerFloor || !in_rule(item, transformer)) continue;
+            if (!item->kind && !floor) floor = item;
+            else if (item->kind && !sustain) sustain = item;
+        }
+        uint32_t effective = smaller(multiply(local, local_amount(gain, TransformerGain, 0)), cap);
+        if (local || (sustain && sustain->amount)) effective = smaller(greater(effective, floor ? floor->amount : 0), cap);
+        if (rules->link_count && installed(transformer)) {
+            const float load = READ(float, transformer, 0x260);
+            uint32_t demand = load > 0.0f ? (uint32_t)load : 0;
+            if ((float)demand < load) ++demand;
+            const uint32_t native = smaller(local, effective);
+            if (native > demand) effective -= offer_wireless(rules, transformer, native - demand);
+            effective += accept_wireless(rules, transformer);
+        }
+        effective = smaller(effective, cap);
+        output = (int32_t)effective;
+        on = effective != 0;
+    }
+    WRITE(float, transformer, 0x30c) = (float)raw;
+    WRITE(int32_t, transformer, 0x264) = output;
+    transformer[0x239] = transformer[0x23a] = on;
+    return on;
+}
+
+/* Global rule-table summary for the panel. No map/object traversal. */
+int32_t CheatPowerActive(uint32_t id, uint32_t kind) {
+    const Rules *rules = active_rules();
+    if (!rules) return 0;
+    if (id == BatteryCharge && kind == BatterySet) return 0;
+    if (id == Wireless) return (int32_t)rules->link_count;
+    if (id != Demand && id != BatteryCharge && id != TransformerLimit &&
+        id != TransformerGain && id != TransformerFloor) return -1;
+    uint32_t count = 0;
+    for (uint32_t i = 0; i < rules->rule_count; ++i) {
+        const LocalRule *rule = &rules->rules[i];
+        if (rule->id != id || (kind != UINT32_MAX && rule->kind != kind)) continue;
+        if (id == BatteryCharge || rule->amount != default_amount(id, rule->kind)) ++count;
+    }
+    return (int32_t)count;
+}

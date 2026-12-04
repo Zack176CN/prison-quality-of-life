@@ -1,0 +1,482 @@
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include "../cheat_panel/request.h"
+
+typedef uint8_t Byte;
+
+enum {
+    Health = 48, Movement = 49, Reputation = 50, Gang = 51, Sentence = 52, Danger = 53,
+    ContrabandSources = 54, FindContraband = 55, Tunnels = 56, CoursePass = 57, Capability = 6,
+    Prisoner = 0x6d, MaxCourseKinds = 64,
+};
+
+typedef struct {
+    const Byte *world;
+    uint64_t passing_courses;
+    float movement[4];
+    uint16_t percentages[4];
+    bool tunnels;
+    uint8_t health[3];
+    uint64_t protected_actor;
+    float danger, danger_before;
+    bool danger_locked, find_contraband;
+    uint8_t blocked_sources;
+} PeopleRules;
+
+_Static_assert(sizeof(PeopleRules) == 72 && offsetof(PeopleRules, health) == 41 &&
+                offsetof(PeopleRules, protected_actor) == 48 && offsetof(PeopleRules, danger) == 56 &&
+                offsetof(PeopleRules, danger_locked) == 64 && offsetof(PeopleRules, find_contraband) == 65,
+                "writable people-rule state layout");
+
+extern PeopleRules CheatRules;
+typedef struct { uint64_t handle; uint32_t mode, reserved; } PersonalProtection;
+typedef struct {
+    const Byte *world, *tiles;
+    double clock;
+    uint64_t epoch;
+    uint32_t count, capacity;
+    PersonalProtection *entries;
+} PersonalProtectionState;
+_Static_assert(sizeof(PersonalProtectionState) == 48, "personal protection ABI");
+extern PersonalProtectionState *CheatPersonalRules;
+extern uint64_t CheatPeopleEpoch;
+extern void *RulesAllocate(size_t bytes);
+extern void RulesFree(void *memory);
+extern Byte *const Game;
+extern const int32_t CourseDefinitionCount;
+extern const Byte *const ObjectDefinitions;
+extern const int32_t ObjectDefinitionCount;
+extern Byte *ResolvePeopleObject(Byte *world, const uint64_t *handle);
+extern bool ActorUnavailable(const Byte *actor);
+extern void WaitForPrisonUpdate(Byte *game);
+extern bool NativeJoinGang(Byte *manager, Byte *actor, uint32_t gang, bool initial_assignment);
+extern void NativeLeaveGang(Byte *manager, Byte *actor);
+extern void NativeSetGangRank(Byte *manager, const uint64_t *handle, uint32_t gang, uint32_t rank);
+extern uintptr_t OriginalActorDamage(Byte *actor, float amount, Byte *source, uint32_t flags);
+extern uintptr_t OriginalInmateDamage(Byte *actor, float amount, Byte *source, uint32_t flags);
+extern const Byte *ResolveContrabandRoom(Byte *world, const uint64_t *handle);
+extern void NativeRoomContraband(Byte *manager, Byte *actor, const uint64_t *room, uint32_t item,
+                                float discovery, float concealment);
+extern bool NativeGangThrownContraband(Byte *manager, Byte *actor);
+extern bool NativeThrownContraband(Byte *manager, Byte *actor);
+
+#define READ(type, base, offset) (*(type const *)((base) + (offset)))
+#define WRITE(type, base, offset) (*(type *)((base) + (offset)))
+
+static Byte *current_world(void) {
+    return Game && !Game[0xe4f] ? READ(Byte *, Game, 0x198) : 0;
+}
+
+static void bind_world(Byte *world) {
+    if (CheatRules.world == world) return;
+    CheatRules.passing_courses = 0;
+    CheatRules.tunnels = false;
+    CheatRules.health[0] = CheatRules.health[1] = CheatRules.health[2] = 0;
+    CheatRules.protected_actor = UINT64_MAX;
+    CheatRules.danger_locked = CheatRules.find_contraband = false;
+    CheatRules.blocked_sources = 0;
+    for (uint32_t i = 0; i < 4; ++i) {
+        CheatRules.percentages[i] = 100;
+        CheatRules.movement[i] = 1.0f;
+    }
+    CheatRules.world = world;
+}
+
+static Byte *find_actor(Byte *world, uint64_t handle) {
+    const int32_t count = READ(int32_t, world, 0x44b4);
+    if (count <= 0 || (uint32_t)handle == UINT32_MAX || (uint32_t)(handle >> 32) >= (uint32_t)count) return 0;
+    return ResolvePeopleObject(world, &handle);
+}
+
+static Byte *find_prisoner(Byte *world, uint64_t handle) {
+    Byte *actor = find_actor(world, handle);
+    return actor && READ(uint32_t, actor, 0x40) == Prisoner && !actor[0x30a] && !ActorUnavailable(actor) ? actor : 0;
+}
+
+static bool staff_kind(uint32_t kind) {
+    const uint32_t flags = (1u << 1) | (1u << 8);
+    return ObjectDefinitions && ObjectDefinitionCount > 0 && kind < (uint32_t)ObjectDefinitionCount &&
+        (READ(uint32_t, ObjectDefinitions + (size_t)kind * 0x198, 0x98) & flags) == flags;
+}
+
+static uint8_t health_mode(const Byte *actor) {
+    const Byte *world = current_world();
+    if (!actor || !world || CheatRules.world != world) return 0;
+    if (CheatPersonalRules && CheatPersonalRules->epoch == CheatPeopleEpoch && CheatPersonalRules->world == world && CheatPersonalRules->tiles == READ(const Byte *, world, 0x48e8) &&
+        READ(double, world, 0x80) >= CheatPersonalRules->clock) {
+        const uint64_t handle = READ(uint64_t, actor, 0x38);
+        const uint32_t slot = (uint32_t)(handle >> 32);
+        if (slot < CheatPersonalRules->capacity) {
+            const PersonalProtection *entry = &CheatPersonalRules->entries[slot];
+            if (entry->reserved && entry->handle == handle) return (uint8_t)entry->mode;
+        }
+    }
+    if (CheatRules.health[2] && READ(uint64_t, actor, 0x38) == CheatRules.protected_actor) return CheatRules.health[2];
+    const uint32_t kind = READ(uint32_t, actor, 0x40);
+    if (kind == Prisoner) return CheatRules.health[1];
+    return CheatRules.health[0] && staff_kind(kind) ? CheatRules.health[0] : 0;
+}
+
+uintptr_t CheatActorDamage(Byte *actor, float amount, Byte *source, uint32_t flags) {
+    const uint8_t mode = health_mode(actor);
+    if (amount > 0.0f && (mode == 1 || mode == 3)) return 0;
+    return OriginalActorDamage(actor, amount, source, flags);
+}
+
+uintptr_t CheatInmateDamage(Byte *actor, float amount, Byte *source, uint32_t flags) {
+    const uint8_t mode = health_mode(actor);
+    if (amount > 0.0f && (mode == 1 || mode == 3)) return 0;
+    return OriginalInmateDamage(actor, amount, source, flags);
+}
+
+uint32_t CheatProtectionMode(const Byte *actor) { return health_mode(actor); }
+
+int32_t CheatPersonalHealth(const uint64_t *handles, uint32_t count, uint32_t mode, uint32_t value) {
+    Byte *world = current_world();
+    if (!world || !handles || !count || value > 3 ||
+        (mode != CheatApply && mode != CheatEnable && mode != CheatDisable && mode != CheatRead && mode != CheatPreview)) return -1;
+    if (Game[0x3b80]) WaitForPrisonUpdate(Game);
+    if (current_world() != world) return -1;
+    const int32_t object_count = READ(int32_t, world, 0x44b4);
+    if (object_count <= 0 || object_count > 1048576 || count > (uint32_t)object_count) return -1;
+    if (mode == CheatRead) {
+        Byte *actor = count == 1 ? find_actor(world, handles[0]) : 0;
+        return actor && READ(uint64_t, actor, 0x38) == handles[0] ? health_mode(actor) : -1;
+    }
+    if (!CheatPersonalRules) {
+        CheatPersonalRules = RulesAllocate(sizeof(*CheatPersonalRules));
+        if (!CheatPersonalRules) return -1;
+        *CheatPersonalRules = (PersonalProtectionState){0};
+    }
+    PersonalProtectionState *state = CheatPersonalRules;
+    const bool reset = state->epoch != CheatPeopleEpoch || state->world != world || state->tiles != READ(const Byte *, world, 0x48e8) || READ(double, world, 0x80) < state->clock;
+    if (reset || state->capacity < (uint32_t)object_count) {
+        PersonalProtection *next = RulesAllocate((size_t)object_count * sizeof(*next));
+        if (!next) return -1;
+        for (uint32_t i = 0; i < (uint32_t)object_count; ++i) next[i] = !reset && i < state->capacity ? state->entries[i] : (PersonalProtection){0};
+        if (state->entries) RulesFree(state->entries);
+        state->entries = next; state->capacity = (uint32_t)object_count;
+        if (reset) state->count = 0;
+        state->epoch = CheatPeopleEpoch; state->world = world; state->tiles = READ(const Byte *, world, 0x48e8); state->clock = READ(double, world, 0x80);
+    }
+    uint32_t valid = 0;
+    for (uint32_t i = 0; i < count; ++i) {
+        Byte *actor = find_actor(world, handles[i]);
+        if (!actor || READ(uint64_t, actor, 0x38) != handles[i] || actor[0x6c] || actor[0x70]) continue;
+        const uint32_t kind = READ(uint32_t, actor, 0x40);
+        if (kind != Prisoner && !staff_kind(kind)) continue;
+        ++valid;
+    }
+    if (mode == CheatPreview) return (int32_t)valid;
+    bind_world(world);
+    for (uint32_t i = 0; i < count; ++i) {
+        Byte *actor = find_actor(world, handles[i]);
+        if (!actor || READ(uint64_t, actor, 0x38) != handles[i] || actor[0x6c] || actor[0x70]) continue;
+        const uint32_t kind = READ(uint32_t, actor, 0x40);
+        if (kind != Prisoner && !staff_kind(kind)) continue;
+        PersonalProtection *entry = &state->entries[(uint32_t)(handles[i] >> 32)];
+        if (mode == CheatDisable || !value) {
+            if (entry->reserved) { entry->reserved = 0; --state->count; }
+            if (CheatRules.protected_actor == handles[i]) { CheatRules.protected_actor = UINT64_MAX; CheatRules.health[2] = 0; }
+        } else {
+            if (!entry->reserved) ++state->count;
+            *entry = (PersonalProtection){handles[i], value, 1};
+        }
+    }
+    return (int32_t)valid;
+}
+
+static int32_t health(Byte *world, const CheatRequest *request) {
+    const uint32_t group = request->kind;
+    if (group >= 3 || request->flags > 3) return -1;
+    if (group == 2) {
+        if (request->mode == CheatRead) return CheatRules.world == world && CheatRules.protected_actor == request->target ? CheatRules.health[2] : 0;
+        if (request->mode != CheatDisable) {
+            Byte *actor = find_actor(world, request->target);
+            if (!actor) return -1;
+            const uint32_t type = READ(uint32_t, actor, 0x40);
+            if ((type != Prisoner && !staff_kind(type)) || actor[0x6c] || actor[0x70]) return -1;
+        }
+    }
+    if (request->mode == CheatPreview) return 1;
+    if (request->mode == CheatRead) return CheatRules.world == world ? CheatRules.health[group] : 0;
+    if (request->mode != CheatApply && request->mode != CheatEnable && request->mode != CheatDisable) return -1;
+    bind_world(world);
+    const uint8_t value = request->mode == CheatDisable ? 0 : (uint8_t)request->flags;
+    if (group == 2) {
+        if (!value && CheatRules.protected_actor != request->target) return 0;
+        CheatRules.protected_actor = value ? request->target : UINT64_MAX;
+    }
+    CheatRules.health[group] = value;
+    return value;
+}
+
+static bool editable_reputation(uint32_t kind) {
+    // Gang membership and special biography classifications use separate native procedures.
+    return (kind >= 1 && kind <= 12) || (kind >= 15 && kind <= 21) ||
+        (kind >= 23 && kind <= 29) || (kind >= 34 && kind <= 38);
+}
+
+static int32_t reputation(Byte *world, const CheatRequest *request) {
+    if (!editable_reputation(request->kind) || request->flags > 1) return -1;
+    Byte *actor = find_prisoner(world, request->target);
+    if (!actor) return -1;
+    const uint64_t bit = UINT64_C(1) << request->kind;
+    uint64_t *normal = (uint64_t *)(actor + 0xd38);
+    uint64_t *high = (uint64_t *)(actor + 0xd40);
+    const bool present = ((*normal | *high) & bit) != 0;
+    if (request->mode == CheatRead) return present;
+    if (request->mode != CheatApply && request->mode != CheatPreview) return -1;
+    const bool add = !request->flags;
+    if (present == add) return 0;
+    if (request->mode == CheatApply) {
+        if (add) *normal |= bit;
+        else { *normal &= ~bit; *high &= ~bit; }
+    }
+    return 1;
+}
+
+static uint32_t gang_number(uint32_t color, uint32_t first) {
+    if (!color) return 0;
+    if (color == 1) return first;
+    return color == 2 ? first + 2 : first + 1;
+}
+
+static int32_t gang_membership(Byte *world, const CheatRequest *request) {
+    const uint32_t mode = READ(uint32_t, world, 0x4644);
+    if (!mode || mode > 4 || request->kind > 3 || request->flags > 2) return -1;
+    Byte *actor = find_prisoner(world, request->target);
+    if (!actor) return -1;
+    const uint32_t first = mode == 1 ? 2 : 5;
+    const uint32_t current = READ(uint32_t, actor, 0xef8), rank = READ(uint32_t, actor, 0xefc);
+    if (current && (current < first || current > first + 2 || rank < 1 || rank > 3)) return -1;
+    if (request->mode == CheatRead) {
+        if (request->amount == 1) return current ? (int32_t)rank - 1 : 0;
+        if (request->amount != 0) return -1;
+        return !current ? 0 : current == first ? 1 : current == first + 2 ? 2 : 3;
+    }
+    if (request->mode != CheatPreview && request->mode != CheatApply) return -1;
+    const uint32_t desired = gang_number(request->kind, first), desired_rank = desired ? request->flags + 1 : 0;
+    Byte *manager = world + 0x11a0;
+    Byte *const previous = current ? READ(Byte *, manager, 0x48 + 8 * current) : 0;
+    Byte *const next = desired ? READ(Byte *, manager, 0x48 + 8 * desired) : 0;
+    if ((desired && !next) || (current && !previous)) return -1;
+    if (current == desired && rank == desired_rank) return 0;
+    if (request->mode == CheatPreview) return 1;
+    const uint64_t handle = request->target;
+    if (current != desired) {
+        if (!desired) NativeLeaveGang(manager, actor);
+        else if (!NativeJoinGang(manager, actor, desired, false)) return -1;
+        if (READ(uint32_t, actor, 0xef8) != desired) return -1;
+    }
+    if (previous && (current != desired || desired_rank != 3) && READ(uint64_t, previous, 0x30) == handle)
+        WRITE(uint64_t, previous, 0x30) = UINT64_MAX;
+    if (desired) {
+        if (desired_rank == 3) {
+            const uint64_t leader = READ(uint64_t, next, 0x30);
+            Byte *other = leader != handle ? find_prisoner(world, leader) : 0;
+            if (other && READ(uint32_t, other, 0xef8) == desired && READ(uint32_t, other, 0xefc) == 3)
+                NativeSetGangRank(manager, &leader, desired, 1);
+        }
+        if (READ(uint32_t, actor, 0xefc) != desired_rank) NativeSetGangRank(manager, &handle, desired, desired_rank);
+    }
+    world[0x3030] = 1;
+    return READ(uint32_t, actor, 0xefc) == desired_rank ? 1 : -1;
+}
+
+static int32_t sentence(Byte *world, const CheatRequest *request) {
+    Byte *actor = find_prisoner(world, request->target);
+    if (!actor || READ(uint32_t, actor, 0xa34) == 6) return -1;
+    const float total = READ(float, actor, 0xd4c), served = READ(float, actor, 0xd54);
+    if (!(total >= 0.0f && total <= 100000.0f && served >= 0.0f && served <= 100000.0f)) return -1;
+    if (request->mode == CheatRead) {
+        if (request->amount > 2) return -1;
+        const float years = request->amount == 1 ? served : request->amount == 2 ? (total > served ? total - served : 0.0f) : total;
+        return (int32_t)(years * 100.0f + 0.5f);
+    }
+    enum { EditTotal = 1, EditServed = 2, EditBoth = EditTotal | EditServed };
+    if ((request->mode != CheatApply && request->mode != CheatPreview) || request->flags > EditBoth) return -1;
+    const uint32_t edit = request->flags ? request->flags : EditBoth;
+    const float next_total = (edit & EditTotal) ? (float)request->amount : total;
+    const float next_served = (edit & EditServed) ? (float)request->hours : served;
+    if (((edit & EditTotal) && request->amount > 10000) || next_served > next_total) return -1;
+    if (request->mode == CheatApply) {
+        if (edit & EditTotal) WRITE(float, actor, 0xd4c) = next_total;
+        if (edit & EditServed) WRITE(float, actor, 0xd54) = next_served;
+    }
+    return 1;
+}
+
+static bool valid_course(uint32_t kind) {
+    return kind && CourseDefinitionCount > 0 && kind < (uint32_t)CourseDefinitionCount && kind < MaxCourseKinds;
+}
+
+bool CheatPeopleCoursePass(const Byte *course, const uint64_t *student) {
+    Byte *world = current_world();
+    if (!world || CheatRules.world != world || !CheatRules.passing_courses || !course || !student) return false;
+    const uint32_t kind = READ(uint32_t, course, 0x34);
+    return valid_course(kind) && (CheatRules.passing_courses & (UINT64_C(1) << kind)) && find_prisoner(world, *student);
+}
+
+static int32_t course_pass(Byte *world, const CheatRequest *request) {
+    if (!valid_course(request->kind)) return -1;
+    const uint64_t bit = UINT64_C(1) << request->kind;
+    if (request->mode == CheatRead) return CheatRules.world == world && (CheatRules.passing_courses & bit) != 0;
+    if (request->mode != CheatApply && request->mode != CheatEnable && request->mode != CheatDisable) return -1;
+    bind_world(world);
+    if (request->mode == CheatDisable) { CheatRules.passing_courses &= ~bit; return 0; }
+    CheatRules.passing_courses |= bit;
+    return 1;
+}
+
+uint64_t CheatCourseTypeMask(void) {
+    return current_world() && CheatRules.world == current_world() ? CheatRules.passing_courses : 0;
+}
+
+int32_t CheatCourseTypes(uint64_t mask, uint32_t mode) {
+    Byte *world = current_world();
+    if (!world || !mask || (mask & 1) || CourseDefinitionCount <= 1 ||
+        (mode != CheatApply && mode != CheatEnable && mode != CheatDisable && mode != CheatPreview)) return -1;
+    const uint32_t limit = CourseDefinitionCount < 64 ? (uint32_t)CourseDefinitionCount : 64;
+    if (limit < 64 && (mask >> limit)) return -1;
+    uint64_t remaining = mask;
+    int32_t count = 0;
+    while (remaining) { remaining &= remaining - 1; ++count; }
+    if (mode == CheatPreview) return count;
+    bind_world(world);
+    if (mode == CheatDisable) CheatRules.passing_courses &= ~mask;
+    else CheatRules.passing_courses |= mask;
+    return count;
+}
+
+int32_t CheatProtectionActive(uint32_t group) {
+    Byte *world = current_world();
+    if (!world || group > 2 || CheatRules.world != world) return 0;
+    if (group < 2) return CheatRules.health[group] != 0;
+    if (!CheatPersonalRules || CheatPersonalRules->epoch != CheatPeopleEpoch || CheatPersonalRules->world != world || CheatPersonalRules->tiles != READ(const Byte *, world, 0x48e8) ||
+        READ(double, world, 0x80) < CheatPersonalRules->clock) return CheatRules.health[2] != 0;
+    int32_t count = 0;
+    for (uint32_t i = 0; i < CheatPersonalRules->capacity; ++i) {
+        const PersonalProtection *entry = &CheatPersonalRules->entries[i];
+        if (!entry->reserved) continue;
+        const Byte *actor = find_actor(world, entry->handle);
+        if (actor && READ(uint64_t, actor, 0x38) == entry->handle && !actor[0x6c] && !actor[0x70]) ++count;
+    }
+    return count + (CheatRules.health[2] != 0);
+}
+
+static int32_t movement(Byte *world, const CheatRequest *request) {
+    const uint32_t group = request->kind;
+    if (group >= 4) return -1;
+    if (request->mode == CheatRead) return CheatRules.world == world ? CheatRules.percentages[group] : 100;
+    if (request->mode != CheatApply && request->mode != CheatDisable) return -1;
+    const uint32_t percent = request->mode == CheatDisable ? 100 : request->amount;
+    if (!cheat_valid_rate(percent)) return -1;
+    bind_world(world);
+    CheatRules.percentages[group] = (uint16_t)percent;
+    CheatRules.movement[group] = (float)percent / CheatRateUnit;
+    return 1;
+}
+
+static int32_t toggle(Byte *world, const CheatRequest *request, bool *enabled) {
+    if (request->mode == CheatRead) return CheatRules.world == world && *enabled;
+    if (request->mode != CheatApply && request->mode != CheatEnable && request->mode != CheatDisable) return -1;
+    bind_world(world);
+    *enabled = request->mode != CheatDisable;
+    return *enabled;
+}
+
+static uint8_t contraband_mask_for(const Byte *manager) {
+    const Byte *world = current_world();
+    return world && CheatRules.world == world && manager == world + 0x21a0 ? CheatRules.blocked_sources : 0;
+}
+
+void CheatRoomContraband(Byte *manager, Byte *actor, const uint64_t *room, uint32_t item,
+                         float discovery, float concealment) {
+    const uint8_t mask = contraband_mask_for(manager);
+    if (mask & 3) {
+        Byte *world = current_world();
+        const Byte *source = room && world ? ResolveContrabandRoom(world, room) : 0;
+        if (source) {
+            const uint32_t kind = READ(uint32_t, source, 0x38);
+            const uint8_t blocked = kind == 0x16 ? 2 : 1;
+            if (mask & blocked) return;
+        }
+    }
+    NativeRoomContraband(manager, actor, room, item, discovery, concealment);
+}
+
+bool CheatGangThrownContraband(Byte *manager, Byte *actor) {
+    return !(contraband_mask_for(manager) & 4) && NativeGangThrownContraband(manager, actor);
+}
+
+bool CheatThrownContraband(Byte *manager, Byte *actor) {
+    return !(contraband_mask_for(manager) & 4) && NativeThrownContraband(manager, actor);
+}
+
+static int32_t contraband_sources(Byte *world, const CheatRequest *request) {
+    if (request->kind > 2) return -1;
+    const uint8_t bit = (uint8_t)(1u << request->kind);
+    if (request->mode == CheatRead) return CheatRules.world == world && (CheatRules.blocked_sources & bit) != 0;
+    if (request->mode != CheatApply && request->mode != CheatEnable && request->mode != CheatDisable) return -1;
+    bind_world(world);
+    if (request->mode == CheatDisable) { CheatRules.blocked_sources &= (uint8_t)~bit; return 0; }
+    CheatRules.blocked_sources |= bit;
+    return 1;
+}
+
+static int32_t danger(Byte *world, const CheatRequest *request) {
+    const bool locked = CheatRules.world == world && CheatRules.danger_locked;
+    if (request->mode == CheatRead) {
+        const float actual = READ(float, world, 0x2058);
+        if (!request->amount) return locked;
+        return request->amount == 1 && actual >= 0.0f && actual <= 100.0f ? (int32_t)(actual + 0.5f) : -1;
+    }
+    if (request->mode == CheatDisable) {
+        if (locked) {
+            CheatRules.danger_locked = false;
+            WRITE(float, world, 0x2058) = CheatRules.danger_before;
+        }
+        return 0;
+    }
+    if ((request->mode != CheatApply && request->mode != CheatEnable) || request->kind > 2 ||
+        (!request->kind && request->amount > 100)) return -1;
+    bind_world(world);
+    if (!locked) CheatRules.danger_before = READ(float, world, 0x2058);
+    CheatRules.danger = request->kind == 1 ? 0.0f : request->kind == 2 ? 100.0f : (float)request->amount;
+    CheatRules.danger_locked = true;
+    WRITE(float, world, 0x2058) = CheatRules.danger;
+    return 1;
+}
+
+int32_t CheatPeopleRule(const CheatRequest *request) {
+    if (!request) return -1;
+    if (request->mode == Capability) {
+        if (request->id == Health) return request->kind < 3 ? 1 : -1;
+        if (request->id == Movement) return request->kind < 4 ? 1 : -1;
+        if (request->id == Reputation) return !request->kind || editable_reputation(request->kind) ? 1 : -1;
+        if (request->id == Gang) return request->kind <= 3 ? 1 : -1;
+        if (request->id == Sentence) return 1;
+        if (request->id == Danger) return request->kind <= 2 ? 1 : -1;
+        if (request->id == ContrabandSources) return request->kind <= 2 ? 1 : -1;
+        if (request->id == Tunnels || request->id == FindContraband) return 1;
+        if (request->id == CoursePass) return !request->kind || valid_course(request->kind) ? 1 : -1;
+        return -1;
+    }
+    Byte *world = current_world();
+    if (!world) return -1;
+    if (request->id == Movement) return movement(world, request);
+    if (request->id == CoursePass) return course_pass(world, request);
+    if (request->id == Tunnels) return toggle(world, request, &CheatRules.tunnels);
+    if (request->id == FindContraband) return toggle(world, request, &CheatRules.find_contraband);
+    if (request->id == ContrabandSources) return contraband_sources(world, request);
+    if (request->id != Sentence && request->id != Reputation && request->id != Gang && request->id != Health && request->id != Danger) return -1;
+    if (Game[0x3b80]) WaitForPrisonUpdate(Game);
+    if (current_world() != world) return -1;
+    if (request->id == Sentence) return sentence(world, request);
+    if (request->id == Reputation) return reputation(world, request);
+    if (request->id == Health) return health(world, request);
+    if (request->id == Danger) return danger(world, request);
+    return gang_membership(world, request);
+}

@@ -58,7 +58,7 @@ POLICY_SAVE_HOOKS = (
 )
 
 
-def attach_policy_persistence(image, entries, *, after_load=None):
+def attach_policy_persistence(image, entries, *, after_load=None, research=None):
     for site, signature, name in POLICY_SAVE_HOOKS:
         entry = entries[name]
         if after_load is not None and name == "LoadOrderProperties":
@@ -71,6 +71,20 @@ def attach_policy_persistence(image, entries, *, after_load=None):
                 return code
 
             entry = image.add_code(load_and_reset, unwind=bytes.fromhex("01 04 01 00 04 62 00 00"))
+        if research:
+            callback = research['SaveResearchSettings' if name == 'SaveOrderProperties' else 'LoadResearchSettings']
+            save = name == 'SaveOrderProperties'
+            def world_callback(origin, entry=entry, callback=callback, save=save):
+                code = bytearray(bytes.fromhex("48 83 EC 38"))
+                code.extend(b"\xE8" + near_jump(origin + len(code), entry)[1:])
+                code.extend(bytes.fromhex("48 89 44 24 20"))
+                # The original native save/load routines preserve these nonvolatile
+                # world/root registers. Preserve their return value for the caller.
+                code.extend(bytes.fromhex("48 89 D9 4C 89 F2" if save else "48 89 F1 4C 89 EA"))
+                code.extend(b"\xE8" + near_jump(origin + len(code), callback)[1:])
+                code.extend(bytes.fromhex("48 8B 44 24 20 48 83 C4 38 C3"))
+                return code
+            entry = image.add_code(world_callback, unwind=bytes.fromhex("01 04 01 00 04 62 00 00"))
         replacement = b"\xE8" + near_jump(site, entry)[1:]
         image.patch(site, bytes.fromhex(signature), replacement)
 

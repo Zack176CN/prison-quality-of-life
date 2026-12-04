@@ -1,0 +1,3 @@
+# Preserve verified release source and catalog bytes on every platform.
+* -text
+*.qcp binary

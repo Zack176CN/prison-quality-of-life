@@ -165,7 +165,7 @@ namespace PrisonQoL
             };
             featureActions.Controls.Add(featurePageHeading, 0, 0);
             selectAllButton = CreateButton("全选", false, "check");
-            selectAllButton.AccessibleDescription = "勾选各分类中与当前游戏版本兼容的补丁。";
+            selectAllButton.AccessibleDescription = "勾选与当前游戏版本兼容的各项补丁，包括作弊工具。";
             selectAllButton.Dock = DockStyle.Fill;
             selectAllButton.Margin = Padding.Empty;
             selectAllButton.Click += (sender, args) => SelectAllCompatibleFeatures();
@@ -363,6 +363,11 @@ namespace PrisonQoL
             bool fitDescription = false;
             switch (id)
             {
+                case PatchCatalog.CheatsPanel:
+                    title = "启用游戏内作弊工具";
+                    description = "默认关闭。载入地图后打开「作弊」，按分类查看资金、电网、农业、人员与安保规则。用列表下方的翻页按钮查看更多。";
+                    fitDescription = true;
+                    break;
                 case "removeTreeStumps":
                     title = "砍树后不留树桩";
                     description = "工人完成拆树后照常产出木材。";

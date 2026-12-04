@@ -53,7 +53,7 @@ namespace PrisonQoL
             }, 24F);
             AddFeaturePage(pages, navigation, "experience", "常用功能", layout => {
                 foreach (string id in features.Where(id => !IsRepairFeature(id) && !IsDispatchFeature(id) &&
-                        !PlantOptions.IsCropManagementFeature(id) && !IsPerformanceFeature(id)))
+                        !PlantOptions.IsCropManagementFeature(id) && !IsPerformanceFeature(id) && id != PatchCatalog.CheatsPanel))
                     AddFeature(layout, id);
             });
             if (features.Any(IsDispatchFeature))
@@ -75,6 +75,8 @@ namespace PrisonQoL
                     foreach (string id in repairs) AddFeature(layout, id);
                 });
             }
+            if (features.Contains(PatchCatalog.CheatsPanel))
+                AddFeaturePage(pages, navigation, "cheats", "作弊", layout => AddFeature(layout, PatchCatalog.CheatsPanel));
             workspace.Controls.Add(navigationSurface, 0, 0);
             workspace.Controls.Add(pages, 1, 0);
             ShowFeaturePage("experience");

@@ -38,13 +38,14 @@ def redirect_calls(image, calls, target):
         image.patch(site, bytes.fromhex(signature), call)
 
 
-def apply(image):
-    payload = json.loads((HERE / "thunks.json").read_text(encoding="utf-8"))
+def prepare_matcher(image):
+    cached = getattr(image, "pinyin_matcher_entry", None)
+    if cached is not None:
+        return cached
+    matcher = json.loads((HERE / "thunks.json").read_text(encoding="utf-8"))["matcher"]
     dictionary = (HERE / "pronunciations.bin").read_bytes()
     pronunciation_rva = image.add_code(lambda _: dictionary)
     bindings = {**SYMBOLS, "PinyinDictionary": pronunciation_rva}
-    matcher = payload["matcher"]
-    edit = payload["edit"]
 
     def link_matcher(origin):
         linked = bytearray.fromhex(matcher["code"])
@@ -53,18 +54,26 @@ def apply(image):
             struct.pack_into("<i", linked, offset, destination - origin - offset - adjustment - 4)
         return linked
 
-    def link_edit(origin):
-        linked = bytearray.fromhex(edit["code"])
-        for offset, adjustment, symbol in edit["relocations"]:
-            struct.pack_into("<i", linked, offset, bindings[symbol] - origin - offset - adjustment - 4)
-        return linked
-
     origin = image.add_code(link_matcher)
     for begin, end, unwind in matcher["runtime"]:
         image.add_runtime_function(origin + begin, origin + end, unwind=bytes.fromhex(unwind))
+    image.pinyin_matcher_entry = origin + matcher["procedures"]["PinyinToolbarMatch"]
+    return image.pinyin_matcher_entry
+
+
+def apply(image):
+    matcher_entry = prepare_matcher(image)
+    edit = json.loads((HERE / "thunks.json").read_text(encoding="utf-8"))["edit"]
+
+    def link_edit(origin):
+        linked = bytearray.fromhex(edit["code"])
+        for offset, adjustment, symbol in edit["relocations"]:
+            struct.pack_into("<i", linked, offset, SYMBOLS[symbol] - origin - offset - adjustment - 4)
+        return linked
+
     edit_origin = image.add_code(link_edit)
     edit_entry = edit_origin + edit["procedures"]["AssignAndRefreshToolbarSearch"]
     image.add_runtime_function(edit_entry, edit_origin + len(bytes.fromhex(edit["code"])),
                                unwind=bytes.fromhex("01 04 01 00 04 62 00 00"))
-    redirect_calls(image, MATCH_CALLS, origin + matcher["procedures"]["PinyinToolbarMatch"])
+    redirect_calls(image, MATCH_CALLS, matcher_entry)
     redirect_calls(image, EDIT_CALLS, edit_entry)

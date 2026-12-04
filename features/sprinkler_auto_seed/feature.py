@@ -132,6 +132,8 @@ def link_water_detector(image, *, entry="FindNearbySprinkler", require_cached_re
         return code
 
     base = image.add_code(link)
+    from .water_override import register_water_gate
+    register_water_gate(image, base + check, len(instructions) - check)
     for name, start, end in (("FindNearbySprinkler", 0, check), ("CanSprinklerWater", check, len(instructions))):
         stack_allocation = (STACK_SIZES[name] - 8) * 2 | 2
         unwind = bytes((1, 4, 1, 0, 4, stack_allocation, 0, 0))
@@ -166,7 +168,8 @@ def apply(image, replant_symbols):
     gate = image.add_code(lambda origin: _entry(origin, entry), unwind_from=SPRAY_SEED_SITE)
     redirect = b"\xF8" + branch(0x83, SPRAY_SEED_SITE + 1, gate)
     image.patch(SPRAY_SEED_SITE, STOCK, redirect.ljust(len(STOCK), b"\x90"))
-    return {name: base + payload["procedures"][name] for name in (
+    spend, = [offset for offset, _, symbol, _ in payload["relocations"] if symbol == "NativeChangeSeedStack"]
+    return {"SeedSpendSite": base + spend - 1} | {name: base + payload["procedures"][name] for name in (
         ENTRY, HARVESTED, SEED_DISPATCH_STOCK, FERTILIZER_DISPATCH_STOCK, PRIORITY_FERTILIZER_STOCK, IDLE_SHED_BINDING,
     )} | reservations | {AUTOMATION_UNITS: automation_units, SHED_MANUAL_POLICY: manual_shed_policy}
 

@@ -70,6 +70,7 @@ namespace PrisonQoL
                 case "rightclickdeselect": return "deselect";
                 case "staffoverviewhud": return "staff";
                 case "gangdeploymentcategories": return "groups";
+                case "cheatspanel": return "cheats";
                 case "reformprogramprogress":
                 case "reformteacherscanoptimization": return "course";
                 case "logicbridgesignaloptimization": return "circuit";
@@ -167,6 +168,10 @@ namespace PrisonQoL
                 case "repairs":
                     Path(g, p, 4.5F, 17.5F, 11, 11, 10.5F, 7, 14, 3.5F, 16, 3.5F, 13.5F, 7.5F,
                         16, 10, 20.5F, 7.5F, 20.5F, 10, 17, 13.5F, 13.5F, 13, 7, 20, 4.5F, 20, 4.5F, 17.5F);
+                    break;
+                case "cheats":
+                    g.DrawEllipse(p, 4, 4, 8, 8);
+                    Path(g, p, 11, 11, 20, 20, 20, 16, 17, 16, 17, 13);
                     break;
                 case "performance":
                     g.DrawArc(p, 3.5F, 5, 17, 17, 180, 180);

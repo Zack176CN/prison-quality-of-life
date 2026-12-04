@@ -140,6 +140,25 @@ def _cancel_gate(origin, native):
     return code
 
 
+def _upkeep_material_ready(origin, native):
+    # The stock predicate keeps R11 live across the call at 0x7A579C. The
+    # native scan reuses its cached queue length for the next remainder.
+    code = bytearray.fromhex("48 83 ec 28 4c 89 5c 24 20")  # Shadow space and saved R11.
+    _call(code, origin, native)
+    code.extend(bytes.fromhex("4c 8b 5c 24 20 48 83 c4 28 c3"))
+    return code
+
+
+def _upkeep_queue(origin):
+    # Priority work was considered first. Refresh the ordinary queue's
+    # length and array before advancing the circular cursor.
+    code = bytearray.fromhex("44 8b 5b 54 45 85 db")  # mov r11d, [rbx+54h]; test r11d, r11d
+    _when(code, origin, 0x8E, 0x7A57E1)  # jle native epilogue
+    code.extend(bytes.fromhex("4c 8b 73 48"))  # mov r14, [rbx+48h]
+    _jump(code, origin, 0x7A577E)
+    return code
+
+
 def apply(image, accounting):
     payload = json.loads((HERE / "shed_work.json").read_text(encoding="utf-8"))
     symbols = NATIVE | accounting
@@ -155,6 +174,9 @@ def apply(image, accounting):
     for start, end, unwind in payload["runtime"]:
         image.add_runtime_function(base + start, base + end, unwind=bytes.fromhex(unwind))
     entries = {name: base + entry for name, entry in payload["procedures"].items()}
+    completion, = (offset - 1 for offset, _, symbol, _ in payload["relocations"]
+                   if symbol == "CompleteShedCheckout")
+    entries["ShedCheckoutCompletionSite"] = base + completion
     for site, original, factory, name in (
         (0x795C9F, "48 8b cd e8 19 51 02 00", _source_gate, "AllowShedWorkSource"),
         (0x79F179, "41 80 7c 24 70 00 0f 85 86 08 00 00", _material_gate, "AllowShedWorkMaterial"),
@@ -166,10 +188,22 @@ def apply(image, accounting):
         before = bytes.fromhex(original)
         gate = image.add_code(lambda origin: factory(origin, entries[name]), unwind_from=site)
         image.patch(site, before, near_jump(site, gate).ljust(len(before), b"\x90"))
+
+    queue_site = 0x7A5776
+    queue_gate = image.add_code(_upkeep_queue, unwind_from=queue_site)
+    queue_setup = bytes.fromhex("44 8b 5b 54 4c 8b 73 48")
+    image.patch(queue_site, queue_setup, near_jump(queue_site, queue_gate).ljust(len(queue_setup), b"\x90"))
+    back_edge = 0x7A57A9
+    image.patch(back_edge, b"\x7c\xd5", b"\x7c" + struct.pack("<b", queue_site - back_edge - 2))
+
+    # The priority-list caller consumes AL and the regular caller also needs R11.
+    # Use the same ABI wrapper at both stock predicate replacement sites.
+    ready = image.add_code(lambda origin: _upkeep_material_ready(origin, entries["ShedWorkMaterialReady"]),
+                           unwind=bytes.fromhex("01 04 01 00 04 42 00 00"))  # UWOP_ALLOC_SMALL, 0x28 bytes.
     for site in (0x7A5734, 0x7A579C):
         original, replacement = bytearray(), bytearray()
         _call(original, site, NATIVE["NativeShedJobHasMaterial"])
-        _call(replacement, site, entries["ShedWorkMaterialReady"])
+        _call(replacement, site, ready)
         image.patch(site, original, replacement)
     return entries
 

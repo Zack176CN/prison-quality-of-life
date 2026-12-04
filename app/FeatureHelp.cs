@@ -33,8 +33,16 @@ namespace PrisonQoL
                           "勾选所需功能，点击「应用」。看到成功提示后，从 Steam 正常启动。管理器支持 Windows Steam x64 版 10630057 和可识别的 Tyr 1.5.0 配置。每次应用前会校验游戏程序，初次应用前的文件保存在游戏目录的 Prison QoL Backup 中。升级时请保留该目录。";
                 case SelectAll:
                     return english
-                        ? "Checks the compatible features and opens the Outbound Dispatch and Crop Management groups. The current truck capacity mode, gatherer multiplier, and custom settings stay selected. Review the checkboxes before you click Apply."
-                        : "勾选当前版本兼容的功能，并打开「出货调度」和「作物管理」总开关。货车容量方案、收集器倍数和各项输入值沿用当前选择。核对勾选后再点击「应用」。";
+                        ? "Checks all compatible patches, including Cheats, and opens the Outbound Dispatch and Crop Management groups. The current truck capacity mode, gatherer multiplier, and custom settings stay selected. Review the checkboxes before you click Apply."
+                        : "勾选当前版本兼容的各项补丁，包括「作弊」，并打开「出货调度」和「作物管理」总开关。货车容量方案、收集器倍数和各项输入值沿用当前选择。核对勾选后再点击「应用」。";
+                case PatchCatalog.CheatsPanel:
+                    return english
+                        ? "Save and quit. Enable this option and click Apply. Load your prison and open Cheats. Use the 15 categories and page arrows, or search English, Chinese or Pinyin. Finance, Power, Map and Farming have their own categories. Enter whole multipliers from 1× to 10×; each numeric column keeps its own value and draft. Battery charge uses percent and power uses kW." + Paragraph +
+                          "Staff and prisoner satisfaction pages each have one Keep satisfied switch and one shared hours field. Keep satisfied starts off, so Apply satisfies checked needs once. Turn it on and enter 1–720 game hours for all checked needs in this submission. Browse needs in three columns; arrows move one column at a time and keep the last group in view. Select all and Clear change draft targets only. Staff and prisoner pages remember separate settings." + Paragraph +
+                          "Click a point or area to select targets, or use Whole map to preview immediately. Esc keeps the previous scope. Review the preview, then Apply. Select prisoners to edit their sentence, time served, security, traits or gang together. Drag Cheats to move its launcher, or use the gear to save profile font and colors."
+                        : "保存退出后，勾选此项并点击「应用」。载入监狱后打开「作弊」，使用 15 个分类和列表翻页，或按中文、英文、拼音搜索。财政、电力、地图与农业各有独立分类。倍率输入 1 至 10 的整数，各数值分栏分别保留数值和草稿；电池电量按百分比填写，功率用 kW。" + Paragraph +
+                          "满足员工或囚犯需求时，每页只有一个「持续满足」开关和一组统一小时数。默认关闭持续，应用后只满足本次勾选需求一次；开启持续并填写 1–720 游戏小时，本次所选需求共用该时长。需求按三列浏览，左右按钮每次移动一列，末端保留最后一组内容。全选和清空只改草稿中的目标，员工页与囚犯页分别记住设置。" + Paragraph +
+                          "点选或框选只取范围，「全地图」直接预览。按 Esc 可回到原范围，核对预览后点击「应用」。选择囚犯后，可联合提交刑期、已服刑期、安保等级、特质或帮派等已编辑字段。拖动「作弊」按钮可换位，打开齿轮可保存当前玩家的字号与颜色。";
                 case Restore:
                     return english
                         ? "Restores the verified game executable saved before the manager was first applied. This may be a stock or supported Tyr executable. If you plan to keep playing the same prison, finish or cancel patched construction, let dispatched trucks leave, and dismantle any QoL dispatch consoles. Then save and close the game before restoring."

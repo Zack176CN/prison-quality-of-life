@@ -21,7 +21,7 @@ namespace PrisonQoL
             try
             {
                 var bundle = Assembly.GetExecutingAssembly().GetManifestResourceStream("PrisonQoL.patches.json");
-                var catalog = PatchCatalog.Load(bundle);
+                var catalog = PackedCatalog.LoadEmbedded(bundle);
                 var selectedPath = args.Length == 1 ? args[0] : String.Empty;
                 Application.Run(new MainForm(new PatchInstaller(catalog), selectedPath));
             }

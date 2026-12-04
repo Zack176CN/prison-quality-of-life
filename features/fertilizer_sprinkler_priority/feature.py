@@ -49,6 +49,10 @@ def apply(image, sprinkler_symbols, interval_reader=None):
         return code
 
     base = image.add_code(link)
+    from ..sprinkler_auto_seed.water_override import register_water_gate
+    water = procedures['CanSprinklerWater']
+    water_end = min((value for value in procedures.values() if value > water), default=len(payload['code']) // 2)
+    register_water_gate(image, base + water, water_end - water)
     entry = base + procedures["ScheduleFertilizer"]
     image.patch(SITE, STOCK_CALL, b"\xe8" + struct.pack("<i", entry - (SITE + 5)))
     ordered = sorted(procedures.items(), key=lambda item: item[1])

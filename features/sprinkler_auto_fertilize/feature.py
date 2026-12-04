@@ -83,6 +83,11 @@ def apply(image, *, stock_lookup=None, prefer_premium=False, policy_kind=False):
         "FertilizeTile": base + procedures["FertilizeTile"],
         "FindLocalFertilizerPlan": base + procedures["FindLocalFertilizerPlan"],
     }
+    # Only the inventory withdrawal on the successful path is a consumption.
+    # Later RemoveObject calls revert a failed installation and must still run.
+    stack, = [offset for offset, _, name in payload["relocations"] if name == "ChangeCrateCount"]
+    loose = min(offset for offset, _, name in payload["relocations"] if name == "RemoveObject" and offset > stack)
+    linked.update(FertilizerStackSpendSite=base+stack-1, LooseFertilizerSpendSite=base+loose-1)
     if policy_kind:
         linked.update(FindEquivalentFertilizerPlan=base + procedures["FindEquivalentFertilizerPlan"],
                       FindWateredCrop=base + procedures["FindWateredCrop"], StockGate=stock_gate,

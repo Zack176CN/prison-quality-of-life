@@ -111,6 +111,7 @@ def registered_features():
 
 def native_enhancements():
     from features.autosave_text_padding.feature import apply as batch_save_padding
+    from features.cheats import apply as add_cheats
     from features.gang_deployment_categories.feature import apply as add_gang_deployment
     from features.reform_teacher_scan.feature import apply as filter_reform_teachers
     from features.staff_hud.feature import apply as add_staff_overview
@@ -120,6 +121,7 @@ def native_enhancements():
         "reformTeacherScanOptimization": filter_reform_teachers,
         "staffOverviewHud": add_staff_overview,
         "gangDeploymentCategories": add_gang_deployment,
+        "cheatsPanel": add_cheats,
     }
 
 
@@ -276,6 +278,9 @@ def generate_build(build: str, source: bytes, features: dict, cleanup_constructi
 
     shared_crop_edits = []
     common_policy_edits = []
+    shed_checkout = {}
+    purchase_persistence = None
+    reset_sprinkler_reservations = None
     if crop_logistics:
         from features.agricultural_auto_purchase_policy.feature import apply as add_purchase_policy
         from features.farm_automation_priority.shed_work import apply as protect_shed_checkout
@@ -344,19 +349,44 @@ def generate_build(build: str, source: bytes, features: dict, cleanup_constructi
 
             add_feature_edits(image, by_feature, FARM_AUTOMATION_PRIORITY, install_automation_priority)
         start = len(image.edits)
-        attach_policy_persistence(image, purchase, after_load=reset_sprinkler_reservations)
+        purchase_persistence = purchase
+        # Unified save hooks are installed after optional research exports exist.
         common_policy_edits.extend(edit(*write) for write in sorted(image.edits[start:]))
         start = len(image.edits)
         if enhancements:
             attach_order_runtime(image, purchase)
         stock_fertilizer_sheds(image, purchase)
-        protect_shed_checkout(image, purchase)
+        shed_checkout = protect_shed_checkout(image, purchase)
         shared_crop_edits = [edit(*write) for write in sorted(image.edits[start:])]
         if not shared_crop_edits:
             raise ValueError(f"No fertilizer hauling edits were registered on {build}")
 
     for feature, apply in (enhancements or {}).items():
-        add_feature_edits(image, by_feature, feature, apply)
+        if feature == "cheatsPanel":
+            optional = dict(sprinkler_symbols or {})
+            if seed_symbols:
+                optional['SeedSpendSite'] = seed_symbols['SeedSpendSite']
+            if shed_checkout:
+                optional['ShedCheckoutCompletionSite'] = shed_checkout['ShedCheckoutCompletionSite']
+                optional['NativeShedCheckoutCompletion'] = purchase['CompleteShedCheckout']
+            add_feature_edits(image, by_feature, feature, lambda target: apply(target, optional))
+        else:
+            add_feature_edits(image, by_feature, feature, apply)
+
+    research_persistence = getattr(image, 'research_persistence', None)
+    if purchase_persistence is not None or research_persistence:
+        from features.fertilizer_bulk_purchase.feature import attach_policy_persistence
+        # Cheats-only installations still use the same pair of world save hooks;
+        # no agricultural runtime is required to persist research prerequisites.
+        entries = purchase_persistence or {'SaveOrderProperties': 0x7C9490, 'LoadOrderProperties': 0xED4F0}
+        start = len(image.edits)
+        attach_policy_persistence(image, entries, after_load=reset_sprinkler_reservations,
+                                  research=research_persistence)
+        writes = [edit(*write) for write in sorted(image.edits[start:])]
+        if purchase_persistence is not None:
+            common_policy_edits.extend(writes)
+        else:
+            by_feature['cheatsPanel'].extend(writes)
 
     if enhancements:
         from features.auto_gatherer_capacity.feature import prepare as prepare_gatherer_modes
@@ -467,6 +497,20 @@ def main() -> None:
     previous_farm_deliveries = load_legacy_catalog("legacy_before_direct_farm_purchase.json")
     previous_shed_checkout = load_legacy_catalog("legacy_before_manual_shed_checkout.json")
     previous_shed_slot_limits = load_legacy_catalog("legacy_before_shed_slot_fix.json")
+    previous_cheats = load_legacy_catalog("legacy_before_cheats.json")
+    previous_cheat_suite = load_legacy_catalog("legacy_before_cheat_suite.json")
+    previous_cheat_categories = load_legacy_catalog("legacy_before_cheat_categories.json")
+    previous_cheat_panel = load_legacy_catalog("legacy_before_cheat_panel_redesign.json")
+    previous_cheat_forms = load_legacy_catalog("legacy_before_cheat_action_memory.json")
+    previous_cheat_rules = load_legacy_catalog("legacy_before_cheat_rules.json")
+    previous_cheat_controls = load_legacy_catalog("legacy_before_cheat_controls.json")
+    previous_cheat_numeric_units = load_legacy_catalog("legacy_before_cheat_numeric_units.json")
+    previous_cheat_font_layout = load_legacy_catalog("legacy_before_cheat_font_layout.json")
+    previous_compact_cheat_catalog = load_legacy_catalog("legacy_before_compact_cheat_catalog.json")
+    previous_cheat_improvements = load_legacy_catalog("legacy_before_cheat_improvements.json")
+    previous_collector_reentry = load_legacy_catalog("legacy_before_collector_reentry.json")
+    previous_shared_needs = load_legacy_catalog("legacy_before_shared_needs.json")
+    previous_needs_columns_utilities = load_legacy_catalog("legacy_before_needs_columns_utilities.json")
     previous_fertilizer_packing = load_legacy_catalog("legacy_before_dynamic_fertilizer_packing.json")
     previous_stock_consolidation = load_legacy_catalog("legacy_before_shed_stock_consolidation.json")
     previous_farm_capacity = load_legacy_catalog("legacy_before_configurable_shed_capacity.json")
@@ -521,6 +565,20 @@ def main() -> None:
             sprinkler_feature=True, fertilizer_capacity=True, crop_logistics=True, enhancements=enhancements)
         source_hash = record["sourceSha256"]
         record["previousNativeEnhancementLayouts"] = [
+            previous_needs_columns_utilities[source_hash],
+            previous_shared_needs[source_hash],
+            previous_collector_reentry[source_hash],
+            previous_cheat_improvements[source_hash],
+            previous_compact_cheat_catalog[source_hash],
+            previous_cheat_font_layout[source_hash],
+            previous_cheat_numeric_units[source_hash],
+            previous_cheat_controls[source_hash],
+            previous_cheat_rules[source_hash],
+            previous_cheat_forms[source_hash],
+            previous_cheat_panel[source_hash],
+            previous_cheat_categories[source_hash],
+            previous_cheat_suite[source_hash],
+            previous_cheats[source_hash],
             previous_shed_slot_limits[source_hash]["nativeEnhancementLayout"],
             previous_shed_checkout[source_hash]["nativeEnhancementLayout"],
             previous_farm_deliveries[source_hash]["nativeEnhancementLayout"],

@@ -23,6 +23,7 @@ namespace PrisonQoL
         internal const string ReformTeacherScan = "reformTeacherScanOptimization";
         internal const string StaffOverview = "staffOverviewHud";
         internal const string GangDeploymentCategories = "gangDeploymentCategories";
+        internal const string CheatsPanel = "cheatsPanel";
         internal const int DefaultMapObjectPickerKey = 4;
         internal static readonly int[] MapObjectPickerKeys = new[] { DefaultMapObjectPickerKey }
             .Concat("IJKLMNUVY".Select(key => (int)key)).ToArray();
@@ -47,7 +48,7 @@ namespace PrisonQoL
             if (stream == null) throw new InvalidDataException("应用内缺少补丁数据。");
             using (var reader = new StreamReader(stream, Encoding.UTF8))
             {
-                var serializer = new JavaScriptSerializer { MaxJsonLength = 96 * 1024 * 1024 };
+                var serializer = new JavaScriptSerializer { MaxJsonLength = 128 * 1024 * 1024 };
                 var data = serializer.Deserialize<CatalogRecord>(reader.ReadToEnd());
                 var knownBuilds = LoadBuilds(data);
                 var previousCatalogs = data.previousCatalogs ?? new CatalogRecord[0];
@@ -451,7 +452,7 @@ namespace PrisonQoL
                     if (record.previousNativeEnhancementLayout != null)
                         earlierLayouts = earlierLayouts.Concat(new[] { record.previousNativeEnhancementLayout }).ToArray();
                     PreviousNativeEnhancementLayouts = earlierLayouts.Select(old => LoadExtension(record, old,
-                        expected.Where(id => (!PlantOptions.IsGathererMode(id) && id != GangDeploymentCategories &&
+                        expected.Where(id => (!PlantOptions.IsGathererMode(id) && id != GangDeploymentCategories && id != CheatsPanel &&
                             id != PlantOptions.FarmAutomationInterval && id != PlantOptions.SprinklerSeedSowing &&
                             id != PlantOptions.FarmAutomationPriority) || old != null &&
                             old.features != null && old.features.ContainsKey(id)))).ToArray();

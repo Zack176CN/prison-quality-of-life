@@ -1,12 +1,12 @@
-生活与质量更新 · Prison Quality of Life 1.6.15
+生活与质量更新 · Prison Quality of Life 1.6.16
 适用于《监狱建筑师》Windows Steam x64 构建 10630057。支持原版和已识别的 Tyr 1.5.0 配置。通过独立管理器 Prison QoL.exe 应用补丁，再从 Steam 正常启动。
-本版修复小屋箱位占满时无法补购新选肥料的问题，改进自动化与人工种植、施肥工单的分配。覆盖多个种植区的同一台喷洒装置按目标地块分别使用各区小屋库存。
+本版首次公开游戏内作弊工具，含15分类、独立数值、地图选区及三列需求；无限供电和供水各自控制。管理器缩小到约7.64 MiB，保留完整历史兼容和原有功能。修复收集器周期后再次启动和喷洒器共享供水。下文保留完整安装、农业及各功能说明。
 
 下载、安装与升级
 1. 任选一种方式获取管理器。
    • Steam 创意工坊。点击「订阅」，启动游戏，等待模组下载完成，再保存退出。在资源管理器地址栏粘贴下方路径。
      %LOCALAPPDATA%\Introversion\Prison Architect\mods\-451698453\data\prisonqol
-   • GitHub。在 https://github.com/Zack176CN/prison-quality-of-life/releases/tag/v1.6.15 的 Assets 下载 Prison-QoL-1.6.15-Windows-x64.zip，完整解压。订阅目录未出现时也可用此法。
+   • GitHub。在 https://github.com/Zack176CN/prison-quality-of-life/releases/tag/v1.6.16 的 Assets 下载 Prison-QoL-1.6.16-Windows-x64.zip，完整解压。订阅目录未出现时也可用此法。
 2. 保存并完全退出游戏，再双击对应目录里的 Prison QoL.exe。
 3. 管理器右上角可切换简体中文和 English。点「安装说明」可查看安装步骤，点各选项旁的「详情」可查看使用条件和游戏内设置位置。
 4. 核对自动识别的安装路径和版本。点「自动检测」可重新搜索，或点「选择目录…」指定含 Prison Architect64.exe 的文件夹。在 Steam 库右键《监狱建筑师》，点「管理 → 浏览本地文件」即可找到。
@@ -20,6 +20,10 @@
 • 取样后的菜单。如果目标被当前筛选隐藏，会先调整相关的物件类型或内容包筛选。目标仍被搜索词隐藏时才清空搜索词。自选快捷键在搜索框内可照常输入。
 • 拼音搜索。启用并应用后，在物品、房间、墙壁和门、地板或快速建造的原版搜索框输入中文名、无声调全拼或首字母。例如 guidian 和 gd 都可查找「跪垫」，jiaoshi 和 js 可查找「教室」。支持大小写，ü 可写成 v。首字母可能匹配多个项目，游戏原有分类和内容限制照常生效。
 • 右键取消选中物品。启用并应用后，从建造栏或用地图取样选中物品，然后在地图上右键单击。游戏先按原版规则处理该次右键的工单取消，再清除建造预览及高亮，保留建造栏、标签页和搜索词。墙壁、门、地板和普通公用设施也可这样取消。按住右键拖动、搬动物件和设施连线沿用原版操作。
+
+游戏内作弊需求与数值
+• 满足员工或囚犯需求：每页共用一个「持续满足」开关和一组小时数。默认只满足一次；开启持续并填写 1–720 游戏小时，本次勾选需求统一使用该时长。需求按三列浏览，左右按钮每次移动一列，末端保留最后一组内容。全选、清空只改待提交目标。
+• 建造与拆装、收入、生长和产量等数值分栏分别编辑、保留自己的草稿，不使用共用倍率。
 
 作物管理与农业政策
 1. 退出游戏，打开管理器，在「体验优化」打开「作物管理」总开关，勾选需要的子项，点击「应用」，再从 Steam 启动。关闭总开关后，九项子功能停用，保留原有选择。
@@ -64,15 +68,15 @@
 • 「员工死亡士气惩罚逐渐消退」每过 1,440 游戏分钟减轻 1 点，沿用原版死亡统计和无事故奖励。识别到 Tyr 的对应选项时本项会变灰。若要改用本补丁，先退出游戏并恢复应用前的 Tyr 文件，在 Tyr 关闭 Staff death morale penalty fades，再回到本管理器应用。
 • 需要停用所有补丁时，完全退出游戏后打开管理器点「恢复原文件」。完成后可退订。每次 Steam 校验或更新游戏文件后，都可以重新打开管理器核对状态。
 
-English · Prison Quality of Life 1.6.15
+English · Prison Quality of Life 1.6.16
 For Windows Steam x64 build 10630057, stock and supported Tyr 1.5.0 profiles. Apply your choices in Prison QoL.exe, then launch through Steam.
-This release fixes fertilizer restocking when all original shed slots are in use and improves how sprinklers claim sowing and fertilizing jobs. One sprinkler can serve neighboring growing areas using each area's own shed stock.
+This release publicly introduces in-game cheat tools with 15 categories, independent fields, map scopes and three-column needs, plus separate unlimited power and water. The manager is about 7.64 MiB with the complete compatibility history and existing features retained. Collector restart and sprinkler shared-water support are fixed. Full installation, farming and feature instructions remain below.
 
 Download, install or upgrade
 1. Get the manager either way.
    • Steam Workshop. Subscribe, start the game, wait for the mod to download, then save and quit. Paste this path into the File Explorer address bar.
      %LOCALAPPDATA%\Introversion\Prison Architect\mods\-451698453\data\prisonqol
-   • GitHub. Download Prison-QoL-1.6.15-Windows-x64.zip from Assets at https://github.com/Zack176CN/prison-quality-of-life/releases/tag/v1.6.15 and extract the entire archive. Use this option if the Workshop folder is missing.
+   • GitHub. Download Prison-QoL-1.6.16-Windows-x64.zip from Assets at https://github.com/Zack176CN/prison-quality-of-life/releases/tag/v1.6.16 and extract the entire archive. Use this option if the Workshop folder is missing.
 2. Save and fully exit the game, then open Prison QoL.exe from the corresponding folder.
 3. Use the language switch in the top right to choose Simplified Chinese or English. Open Setup guide for installation steps or Details beside an option for requirements and in-game settings.
 4. Verify the folder and version. Click 自动检测 (Auto-detect) to scan again or 选择目录… (Choose folder) to select the folder containing Prison Architect64.exe. In Steam Library, right-click Prison Architect and choose Manage → Browse local files to locate it.
@@ -86,6 +90,10 @@ Building controls
 • Menu filters after picking. The picker adjusts any object-type or content-pack filter that hides the selected item. It clears the search only when the item remains hidden. Custom shortcuts still type normally in a search field.
 • Pinyin search. After applying the option, use the existing search box in Objects, Rooms, Walls & Doors, Flooring or Quick Builds. Search by displayed name, toneless Pinyin, or initials. Try guidian or gd for 跪垫 (Prayer Mat), or jiaoshi or js for 教室 (Classroom). Matching ignores case, and v can stand for ü. A set of initials can match more than one entry. The game's category and content rules still apply.
 • Right-click to deselect build item. Apply the option, select a build item, or pick it from the map, then right-click the map. Any stock job cancellation triggered by that click runs first. The preview and highlight clear while the build menu, tab and search stay open. This covers walls, doors, flooring and ordinary utilities. Right-button dragging, moving objects, and utility connection tools retain their stock controls.
+
+In-game cheat needs and numeric fields
+• Staff and prisoner needs each have one page-wide Keep satisfied switch and shared hours field. Apply satisfies checked needs once by default. Enable Keep satisfied and enter 1–720 game hours for the checked needs in that submission. Browse needs in three columns; arrows move one column at a time and keep the last group in view. Select all and Clear edit draft targets only.
+• Construction, dismantling, installation, income, growth and yield numeric columns retain independent values and drafts.
 
 Crop management and Farming Policy
 1. Close the game, open the manager and turn on Crop Management under Quality of life. Choose the options you want, click Apply and launch from Steam. Turning off Crop Management disables all nine options and keeps your choices.
