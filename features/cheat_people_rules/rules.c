@@ -102,7 +102,7 @@ static bool staff_kind(uint32_t kind) {
 
 static uint8_t health_mode(const Byte *actor) {
     const Byte *world = current_world();
-    if (!actor || !world || CheatRules.world != world) return 0;
+    if (!actor || !world || CheatRules.world != world || actor[0x6c] || actor[0x70] || (READ(uint32_t,actor,0x40)==Prisoner && actor[0x30a])) return 0;
     if (CheatPersonalRules && CheatPersonalRules->epoch == CheatPeopleEpoch && CheatPersonalRules->world == world && CheatPersonalRules->tiles == READ(const Byte *, world, 0x48e8) &&
         READ(double, world, 0x80) >= CheatPersonalRules->clock) {
         const uint64_t handle = READ(uint64_t, actor, 0x38);
@@ -479,4 +479,83 @@ int32_t CheatPeopleRule(const CheatRequest *request) {
     if (request->id == Health) return health(world, request);
     if (request->id == Danger) return danger(world, request);
     return gang_membership(world, request);
+}
+
+#include "../cheat_personnel/persist_fields.h"
+void BindPeopleSettings(Byte *world) {
+    if(CheatPersonalRules&&CheatPersonalRules->epoch==CheatPeopleEpoch&&CheatPersonalRules->world==world&&!CheatPersonalRules->tiles){
+        PersonalProtectionState *s=CheatPersonalRules;
+        const int32_t count=READ(int32_t,world,0x44b4);
+        if(count<0||count>1048576)return;
+        if(s->count){
+            PersonalProtection *next=count?RulesAllocate((size_t)count*sizeof(*next)):0;
+            if(count&&!next)return;
+            for(uint32_t k=0;k<(uint32_t)count;++k)next[k]=(PersonalProtection){0};
+            uint32_t kept=0;
+            for(uint32_t k=0;k<s->capacity;++k){
+                const PersonalProtection p=s->entries[k];const uint32_t slot=(uint32_t)(p.handle>>32);
+                const Byte *actor=p.reserved&&slot<(uint32_t)count?find_actor(world,p.handle):0;
+                if(!actor||actor[0x6c]||actor[0x70]||(READ(uint32_t,actor,0x40)==Prisoner&&actor[0x30a]))continue;
+                if(!next[slot].reserved)++kept;next[slot]=p;
+            }
+            RulesFree(s->entries);s->entries=next;s->capacity=(uint32_t)count;s->count=kept;
+        }
+        if(CheatRules.world==world&&CheatRules.danger_locked)WRITE(float,world,0x2058)=CheatRules.danger;
+        CheatPersonalRules->tiles=READ(const Byte *,world,0x48e8);CheatPersonalRules->clock=READ(double,world,0x80);
+    }
+}
+void SavePeopleSettings(Byte *world,void *root){
+    pf_save(root,'P',0,0,1);
+    /* Fixed values are written field by field; native addresses and transient actions are excluded. */
+    const bool valid=CheatRules.world==world;
+    const bool pending=valid&&CheatPersonalRules&&CheatPersonalRules->world==world&&CheatPersonalRules->epoch==CheatPeopleEpoch&&!CheatPersonalRules->tiles;
+    pf_save64(root,'P',0,1,valid?CheatRules.passing_courses:0);
+    for(uint32_t i=0;i<4;++i)pf_save(root,'P',0,3+i,valid?CheatRules.percentages[i]:100);
+    pf_save(root,'P',0,7,valid&&CheatRules.tunnels);
+    pf_save(root,'P',0,8,valid?CheatRules.health[0]:0);pf_save(root,'P',0,9,valid?CheatRules.health[1]:0);
+    pf_save(root,'P',0,10,valid&&CheatRules.danger_locked);
+    union{float f;uint32_t u;} d={.f=CheatRules.danger},b={.f=CheatRules.danger_before};
+    pf_save(root,'P',0,11,valid?d.u:0);pf_save(root,'P',0,12,valid?b.u:0);
+    pf_save(root,'P',0,13,valid&&CheatRules.find_contraband);pf_save(root,'P',0,14,valid?CheatRules.blocked_sources:0);
+    uint32_t n=0;
+    if(valid&&CheatRules.health[2]&&(pending||find_actor(world,CheatRules.protected_actor))){
+        pf_save64(root,'P',++n,0,CheatRules.protected_actor);pf_save(root,'P',n,2,CheatRules.health[2]);pf_save(root,'P',n,3,1);
+    }
+    if(valid&&CheatPersonalRules&&CheatPersonalRules->world==world&&CheatPersonalRules->epoch==CheatPeopleEpoch)
+    for(uint32_t i=0;i<CheatPersonalRules->capacity;++i){
+        const PersonalProtection *p=&CheatPersonalRules->entries[i];const Byte *actor=!pending&&p->reserved?find_actor(world,p->handle):0;
+        if(!p->reserved||(!pending&&(!actor||actor[0x6c]||actor[0x70]||(READ(uint32_t,actor,0x40)==Prisoner&&actor[0x30a]))))continue;
+        pf_save64(root,'P',++n,0,p->handle);pf_save(root,'P',n,2,p->mode);pf_save(root,'P',n,3,0);
+    }
+    pf_save(root,'P',0,15,n);
+}
+void LoadPeopleSettings(Byte *world,void *root){
+    CheatRules.world=0;bind_world(world);
+    if(CheatPersonalRules){if(CheatPersonalRules->entries)RulesFree(CheatPersonalRules->entries);*CheatPersonalRules=(PersonalProtectionState){0};}
+    if(!world||pf_load(root,'P',0,0,0)!=1)return;
+    CheatRules.passing_courses=pf_load64(root,'P',0,1,0);
+    for(uint32_t i=0;i<4;++i){const uint32_t rate=pf_load(root,'P',0,3+i,100);CheatRules.percentages[i]=cheat_valid_rate(rate)?rate:100;CheatRules.movement[i]=(float)CheatRules.percentages[i]/CheatRateUnit;}
+    CheatRules.tunnels=pf_load(root,'P',0,7,0)==1;
+    for(uint32_t i=0;i<2;++i){const uint32_t h=pf_load(root,'P',0,8+i,0);CheatRules.health[i]=h<=3?h:0;}
+    union{float f;uint32_t u;}d={.u=pf_load(root,'P',0,11,0)},b={.u=pf_load(root,'P',0,12,0)};
+    CheatRules.danger_locked=pf_load(root,'P',0,10,0)==1&&d.f>=0&&d.f<=100&&b.f>=0&&b.f<=100;
+    CheatRules.danger=d.f;CheatRules.danger_before=b.f;
+    CheatRules.find_contraband=pf_load(root,'P',0,13,0)==1;CheatRules.blocked_sources=pf_load(root,'P',0,14,0)&7;
+    const uint32_t n=pf_load(root,'P',0,15,0);if(n>1048576)return;
+    if(!CheatPersonalRules){CheatPersonalRules=RulesAllocate(sizeof(*CheatPersonalRules));if(!CheatPersonalRules)return;*CheatPersonalRules=(PersonalProtectionState){0};}
+    PersonalProtectionState *state=CheatPersonalRules;
+    state->world=world;state->epoch=CheatPeopleEpoch;
+    uint32_t valid=0;
+    for(uint32_t i=1;i<=n;++i){
+        const uint64_t h=pf_load64(root,'P',i,0,UINT64_MAX);const uint32_t mode=pf_load(root,'P',i,2,0);
+        if((uint32_t)(h>>32)>=1048576||(uint32_t)h==UINT32_MAX||!mode||mode>3)continue;
+        if(pf_load(root,'P',i,3,0)==1){CheatRules.protected_actor=h;CheatRules.health[2]=mode;}else ++valid;
+    }
+    if(valid){state->entries=RulesAllocate((size_t)valid*sizeof(*state->entries));if(!state->entries)return;}
+    for(uint32_t i=1;i<=n;++i){
+        const uint64_t h=pf_load64(root,'P',i,0,UINT64_MAX);const uint32_t mode=pf_load(root,'P',i,2,0);
+        if((uint32_t)(h>>32)>=1048576||(uint32_t)h==UINT32_MAX||!mode||mode>3||pf_load(root,'P',i,3,0)==1)continue;
+        state->entries[state->count++]=(PersonalProtection){h,mode,1};
+    }
+    state->capacity=state->count;
 }

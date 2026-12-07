@@ -22,6 +22,7 @@ WITHER_STOCK = bytes.fromhex("48 8b 03 45 33 c9 f3 0f 10 0d 63 a2 58 00 45 33 c0
 WITHER_DOSE = 0xB1B544
 PROTECTION_STATE_SIZE = 288
 SYMBOLS = {
+    "InsertSaveProperty": 0x1610E0, "FindSaveProperty": 0x161040,
     "Game": 0xD57900,
     "ObjectDefinitions": 0xDECCA0,
     "ObjectDefinitionCount": 0xE085CC,
@@ -107,6 +108,11 @@ def prepare(image, optional_bindings=None, *, exports=None):
     origin = image.add_code(link)
     for start, end, unwind in payload["runtime"]:
         image.add_runtime_function(origin + start, origin + end, unwind=bytes.fromhex(unwind))
+    from ..cheat_persistence.feature import register
+    register(image, origin + payload['procedures']['SaveLogisticsSettings'],
+             origin + payload['procedures']['LoadLogisticsSettings'],
+             origin + payload['procedures']['BindLogisticsSettings'])
+    image.cheat_reset_slots = getattr(image, 'cheat_reset_slots', []) + [bindings['CheatCropProtection'], bindings['CheatForcedSprinkler']]
     hook = image.add_code(lambda base: sprinkler_clock(base, bindings["CheatForcedSprinkler"]), unwind_from=SPRINKLER_CLOCK)
     image.patch(SPRINKLER_CLOCK, SPRINKLER_STOCK,
                 b"\xf8" + relative(b"\x0f\x83", SPRINKLER_CLOCK + 1, hook))
@@ -127,5 +133,5 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("object_file", type=Path)
     args = cli.parse_args()
-    record = export(args.object_file.read_bytes(), (ENTRY, WITHER_PROBE, PICKER, BATCH, "CheatFarmDiagnostics"))
+    record = export(args.object_file.read_bytes(), (ENTRY, WITHER_PROBE, PICKER, BATCH, "CheatFarmDiagnostics", "SaveLogisticsSettings", "LoadLogisticsSettings", "BindLogisticsSettings"))
     (HERE / "logistics.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")

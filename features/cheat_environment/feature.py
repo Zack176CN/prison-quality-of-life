@@ -22,6 +22,7 @@ WORLD_INITIALIZE = 0x7B987F
 WORLD_INITIALIZE_STOCK = bytes.fromhex('c6 87 f8 45 00 00 00')
 SAVE_SITES = (0x184E2C, 0x18B01E, 0x18F0EA, 0x248606, 0x248D25, 0x265FBD, 0x3B7D06)
 SYMBOLS = {
+    'InsertSaveProperty': 0x1610E0, 'FindSaveProperty': 0x161040,
     'Game': 0xD57900,
     'Viewport': 0xD57868,
     'Font': 0xD57898,
@@ -77,6 +78,8 @@ def prepare(image, exports=None):
     state = image.add_zeroed_state(STATE_SIZE)
     payload = json.loads((HERE / 'environment.json').read_text(encoding='utf-8'))
     symbols = link_payload(image, payload, SYMBOLS | {'CheatEnvironmentState': state})
+    from features.cheat_persistence.feature import register
+    register(image, symbols['SaveEnvironmentSettings'], symbols['LoadEnvironmentSettings'], bind=symbols['BindEnvironmentSettings'])
     # Only the corresponding automatic selection is suppressed. Active events
     # and the subsequent weather effects still run through their game code.
     for site, stock, field, skip, read_game in (
@@ -113,6 +116,6 @@ if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('object_file', type=Path)
     args = cli.parse_args()
-    payload = export(args.object_file.read_bytes(), (ENTRY, 'CheatEventName', 'CheatDrawContraband', 'CheatSavePrison',
+    payload = export(args.object_file.read_bytes(), ('SaveEnvironmentSettings', 'LoadEnvironmentSettings', 'BindEnvironmentSettings', ENTRY, 'CheatEventName', 'CheatDrawContraband', 'CheatSavePrison',
                                                   'CheatBatchEnvironment'))
     (HERE / 'environment.json').write_text(json.dumps(payload, indent=2) + '\n', encoding='utf-8')

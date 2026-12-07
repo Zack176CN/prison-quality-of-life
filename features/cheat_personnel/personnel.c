@@ -594,3 +594,96 @@ int32_t CheatPersonnel(const CheatRequest *request) {
     return -1;
 }
 
+
+#include "persist_fields.h"
+void BindPersonnelSettings(Byte *world) {
+    if (!world || CheatPersonnelState.epoch != CheatPeopleEpoch || CheatPersonnelState.world != world || CheatPersonnelState.tiles) return;
+    if (CheatPeopleState && PeopleState.world==world && PeopleState.policy_count) {
+        const int32_t count=GET(int32_t,world,0x44b4);
+        if(count<0||count>1048576)return;
+        /* Loaded records are compact. Only the completed native table determines
+           the indexed allocation, never an untrusted saved slot number. */
+        PersonNeedPolicy *next=count?PeopleAllocate((size_t)count*sizeof(*next)):0;
+        if(count&&!next)return;
+        for(uint32_t k=0;k<(uint32_t)count;++k)next[k]=(PersonNeedPolicy){0};
+        uint32_t kept=0;
+        for(uint32_t k=0;k<PeopleState.capacity;++k){
+            PersonNeedPolicy p=PeopleState.policies[k];const uint32_t slot=(uint32_t)(p.handle>>32);
+            if(p.reserved&&slot<(uint32_t)count&&!next[slot].reserved&&people_resolve(world,p.handle,2)){
+                next[slot]=p;++kept;
+            }else if(p.until)PeopleFree(p.until);
+        }
+        PeopleFree(PeopleState.policies);PeopleState.policies=next;PeopleState.capacity=(uint32_t)count;PeopleState.policy_count=kept;
+    }
+    CheatPersonnelState.tiles=GET(const Byte *,world,0x48e8);
+    CheatPersonnelState.since=GET(double,world,0x80);
+    if (CheatPeopleState && PeopleState.world==world) {PeopleState.tiles=CheatPersonnelState.tiles;PeopleState.clock=CheatPersonnelState.since;}
+
+}
+void SavePersonnelSettings(Byte *world, void *root) {
+    pf_save(root,'N',0,0,1);
+    const bool pending=world&&CheatPersonnelState.world==world&&CheatPersonnelState.epoch==CheatPeopleEpoch&&!CheatPersonnelState.tiles;
+    const bool active=pending||same_world(world);
+    for(uint32_t g=0;g<2;++g){
+        const NeedPolicy *p=&CheatPersonnelState.group[g];
+        pf_save64(root,'N',g+1,0,active?p->kinds:0);
+        pf_saved(root,'N',g+1,2,active&&(pending||p->until>GET(double,world,0x80))?p->until:0);
+        pf_save(root,'N',g+1,4,active&&p->hold_all);
+    }
+    uint32_t n=0;
+    const bool people_pending=pending&&CheatPeopleState&&PeopleState.world==world&&PeopleState.epoch==CheatPeopleEpoch&&!PeopleState.tiles;
+    if(people_pending||people_same_world(world))for(uint32_t i=0;i<PeopleState.capacity;++i){
+        const PersonNeedPolicy *p=&PeopleState.policies[i];
+        if(p->reserved!=1||(!people_pending&&!people_resolve(world,p->handle,2)))continue;
+        const uint64_t sat=people_pending?p->satisfied:active_person_satisfied(p,GET(double,world,0x80));
+        if(!p->frozen&&!sat)continue;
+        const uint32_t row=++n+2;
+        pf_save64(root,'N',row,0,p->handle);pf_save64(root,'N',row,2,p->frozen);
+        pf_save64(root,'N',row,4,sat);pf_save64(root,'N',row,6,p->held&sat);
+        for(uint32_t k=0;k<64;++k)if((sat&~p->held)&(UINT64_C(1)<<k))pf_saved(root,'N',row,8+2*k,p->until[k]);
+    }
+    pf_save(root,'N',0,1,n);
+}
+void LoadPersonnelSettings(Byte *world, void *root) {
+    /* Reset first even for old saves. Selection snapshots and one-shot work are never persisted. */
+    CheatPersonnelState.world=0;
+    if(world) {bind_world(world);if(CheatPeopleState)PeopleState.epoch=~CheatPeopleEpoch;people_bind(world);}
+    if(!world||pf_load(root,'N',0,0,0)!=1)return;
+    for(uint32_t g=0;g<2;++g){
+        NeedPolicy *p=&CheatPersonnelState.group[g];
+        p->kinds=pf_load64(root,'N',g+1,0,0)&~UINT64_C(1);
+        p->until=pf_loadd(root,'N',g+1,2);
+        if(!(p->until>0&&p->until<1.0e10))p->until=0;
+        p->hold_all=pf_load(root,'N',g+1,4,0)==1;
+    }
+    const uint32_t n=pf_load(root,'N',0,1,0);
+    uint32_t valid=0;
+    /* A count or high slot alone cannot force a large allocation: preflight
+       actual, bounded records and allocate the compact pending array once. */
+    if(CheatPeopleState&&n<=1048576){
+        for(uint32_t i=0;i<n;++i){
+            const uint32_t row=i+3;const uint64_t h=pf_load64(root,'N',row,0,UINT64_MAX);
+            if((uint32_t)(h>>32)<1048576&&(uint32_t)h!=UINT32_MAX&&
+               (pf_load64(root,'N',row,2,0)||pf_load64(root,'N',row,4,0)))++valid;
+        }
+        if(valid){PeopleState.policies=PeopleAllocate((size_t)valid*sizeof(*PeopleState.policies));if(PeopleState.policies)PeopleState.capacity=valid;}
+        for(uint32_t i=0;PeopleState.policies&&i<n;++i){
+            const uint32_t row=i+3;const uint64_t h=pf_load64(root,'N',row,0,UINT64_MAX);
+            if((uint32_t)(h>>32)>=1048576||(uint32_t)h==UINT32_MAX)continue;
+            const uint64_t frozen=pf_load64(root,'N',row,2,0),sat=pf_load64(root,'N',row,4,0);
+            if(!frozen&&!sat)continue;
+            PersonNeedPolicy p={.handle=h,.frozen=frozen,.satisfied=sat,.held=pf_load64(root,'N',row,6,0)&sat,.reserved=1};
+            if(p.satisfied&~p.held){
+                p.until=PeopleAllocate(64*sizeof(double));
+                if(!p.until){p.satisfied&=p.held;}else for(uint32_t k=0;k<64;++k){
+                    p.until[k]=pf_loadd(root,'N',row,8+2*k);
+                    if(!(p.held&(UINT64_C(1)<<k))&&!(p.until[k]>0&&p.until[k]<1.0e10))p.satisfied&=~(UINT64_C(1)<<k);
+                }
+            }
+            PeopleState.policies[PeopleState.policy_count++]=p;
+        }
+        /* Allocation can leave no holes; all scanned valid rows were appended. */
+        PeopleState.capacity=PeopleState.policy_count;
+    }
+    CheatPersonnelState.tiles=0;if(CheatPeopleState)PeopleState.tiles=0;
+}

@@ -222,8 +222,9 @@ def prepare(image, *, exports=None):
     origin = image.add_code(link)
     for start, end, unwind in payload['runtime']:
         image.add_runtime_function(origin + start, origin + end, unwind=bytes.fromhex(unwind))
-    image.research_persistence = {name: origin + payload['procedures'][name]
-                                  for name in ('SaveResearchSettings', 'LoadResearchSettings')}
+    from ..cheat_persistence.feature import register
+    register(image, origin + payload['procedures']['SaveResearchSettings'],
+             origin + payload['procedures']['LoadResearchSettings'])
     for site in (0x36D1BD, 0x4831E3, 0x483269, 0x6EE9EA):
         image.patch(site, relative(b'\xe8', site, SYMBOLS['ResearchCompleteChain']),
                     relative(b'\xe8', site, origin + payload['procedures']['CheatResearchPrerequisite']))
@@ -235,7 +236,10 @@ def prepare(image, *, exports=None):
     bind_water_override(image, state)
     insert_gate(image, POWER_WARNING_SITE, POWER_WARNING_STOCK,
                 lambda location: power_warning_gate(location, state))
-    insert_gate(image, WORLD_INITIALIZE, WORLD_INITIALIZE_STOCK, lambda location: initialize_world(location, state))
+    if not hasattr(image, 'cheat_reset_slots'):
+        image.cheat_reset_slots = []
+    image.cheat_reset_slots.extend(state + offset for offset in (0, 8, 16))
+    image.cheat_reset_slots.extend(bindings['CheatResearchSettings'] + offset for offset in (0, 8, 16))
     for site, (success, plan_register, expected) in BUDGET_CHECKS.items():
         stock = bytes.fromhex(expected)
         # The two fallback branches jump over the eligibility filter, which may be

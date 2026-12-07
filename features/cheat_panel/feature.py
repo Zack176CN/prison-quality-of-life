@@ -58,7 +58,9 @@ def apply(image, area_symbols, add_funds, suite_symbols=None):
             "CheatLogisticsChoice": image.add_code(lambda _: b"\x83\xc8\xff\xc3"),
             "CheatInmateCaption": image.add_code(lambda _: b"\x31\xc0\xc3"),
         }
+    from ..cheat_persistence.feature import prepare_binding
     bindings = {
+        "BindCheatSettings": prepare_binding(image),
         **NATIVE,
         **area_symbols,
         **suite_symbols,

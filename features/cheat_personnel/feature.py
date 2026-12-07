@@ -16,6 +16,7 @@ GRADE_SCORE = 0x6DDBEE
 GRADE_SCORE_BODY = bytes.fromhex('E8 0D FD FF FF')
 AVAILABLE = (13, 14, 15, 16, 17, 18, 19)
 SYMBOLS = {
+    'InsertSaveProperty': 0x1610E0, 'FindSaveProperty': 0x161040,
     'Game': 0xD57900,
     'PeopleAllocate': 0x8F261C, 'PeopleFree': 0x8F2614,
     'ObjectDefinitions': 0xDECCA0,
@@ -36,7 +37,7 @@ SYMBOLS = {
     'NativeFinishPresentation': 0x6E2150,
 }
 PEOPLE_EXPORTS = ('CheatSelectPeople', 'CheatPeopleCount', 'CheatSelectedPerson', 'CheatApplyPeople', 'CheatPeopleNeeds', 'CheatPeopleNeedsBatch', 'CheatPeopleCourses', 'CheatPeopleNeedActive', 'CheatBatchPeople', 'CheatPickPerson', 'CheatCommitPeopleSelection')
-EXPORTS = ('CheatPersonnel', 'CheatUpdateNeeds', 'CheatCourseGradeScore', 'CheatPickInmate', 'CheatInmateCaption') + PEOPLE_EXPORTS
+EXPORTS = ('SavePersonnelSettings', 'LoadPersonnelSettings', 'BindPersonnelSettings', 'CheatPersonnel', 'CheatUpdateNeeds', 'CheatCourseGradeScore', 'CheatPickInmate', 'CheatInmateCaption') + PEOPLE_EXPORTS
 
 
 def prepare(image, exports=None):
@@ -77,6 +78,8 @@ def prepare(image, exports=None):
     origin = image.add_code(link)
     for start, end, unwind in payload['runtime']:
         image.add_runtime_function(origin + start, origin + end, unwind=bytes.fromhex(unwind))
+    from features.cheat_persistence.feature import register
+    register(image, origin + payload['procedures']['SavePersonnelSettings'], origin + payload['procedures']['LoadPersonnelSettings'], bind=origin + payload['procedures']['BindPersonnelSettings'])
     update = origin + payload['procedures']['CheatUpdateNeeds']
     image.patch(UPDATE, UPDATE_BODY, near_jump(UPDATE, update) + b'\x90')
     grade_score = origin + payload['procedures']['CheatCourseGradeScore']

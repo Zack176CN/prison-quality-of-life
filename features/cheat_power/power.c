@@ -32,7 +32,7 @@ typedef struct { uint64_t first, second; } StationEdge;
 typedef struct {
     uint32_t generation[5], no_conditions[2], reserve_capacity, export_price;
     uint32_t rule_count, link_count, edge_count[2], cycle;
-    bool rebuilding;
+    bool rebuilding, waiting_bind;
     LocalRule rules[RuleCount];
     WirelessLink links[LinkCount];
     StationEdge edges[2][EdgeCount];
@@ -88,7 +88,7 @@ static Rules *initialize(Byte *world) {
     rules->reserve_capacity = rules->export_price = FactorOne;
     rules->rule_count = rules->link_count = rules->cycle = 0;
     rules->edge_count[0] = rules->edge_count[1] = 0;
-    rules->rebuilding = false;
+    rules->rebuilding = rules->waiting_bind = false;
     PowerRules.capacitor = 50;
     PowerRules.large_capacitor = 100;
     PowerRules.battery_step = 1.0f / 12000.0f;
@@ -354,6 +354,37 @@ static void remove_link(Rules *rules, uint32_t index) {
     --rules->link_count;
 }
 
+/* Resolve the complete native identity before using type/installed predicates.
+   A reused slot must never revive a removed target or a wireless endpoint. */
+static bool live_target(Byte *world, uint64_t handle, uint32_t id) {
+    if (!has_handle(handle)) return false;
+    const Byte *object=PowerResolveObject(world,&handle);
+    return object && READ(uint64_t,object,0x38)==handle && target_type(object,id);
+}
+static bool live_link(Byte *world, const WirelessLink *link) {
+    return live_target(world,link->sender,Wireless) && live_target(world,link->receiver,Wireless);
+}
+static void prune_targets(Byte *world, Rules *rules) {
+    if(!world || !rules || rules->waiting_bind) return;
+    uint32_t kept=0;
+    for(uint32_t i=0;i<rules->rule_count;++i) {
+        const LocalRule rule=rules->rules[i];
+        if(has_handle(rule.target) && !live_target(world,rule.target,rule.id)) continue;
+        rules->rules[kept++]=rule;
+    }
+    rules->rule_count=kept; kept=0;
+    for(uint32_t i=0;i<rules->link_count;++i) {
+        const WirelessLink link=rules->links[i];
+        if(live_link(world,&link)) rules->links[kept++]=link;
+    }
+    rules->link_count=kept;
+}
+void BindPowerSettings(Byte *world) {
+    if(!world || PowerRules.world!=world || !PowerRules.rules || !PowerRules.rules->waiting_bind) return;
+    PowerRules.rules->waiting_bind=false;
+    prune_targets(world,PowerRules.rules);
+}
+
 static int32_t wireless_rule(Byte *world, Rules *rules, const CheatRequest *request) {
     const uint64_t sender = request->target, receiver = ((uint64_t)request->hours << 32) | request->flags;
     const bool specific = has_handle(receiver);
@@ -404,6 +435,7 @@ int32_t CheatPowerRule(const CheatRequest *request) {
     const bool passive = request->mode == CheatRead || request->mode == CheatPreview;
     Rules *rules = passive ? active_rules() : initialize(world);
     if (!rules && !passive) return -1;
+    if (!passive) prune_targets(world,rules);
     if (id == Wireless) return wireless_rule(world, rules, request);
     if (id == Demand || id == BatteryCharge || id == TransformerLimit || id == TransformerGain || id == TransformerFloor)
         return apply_local(world, rules, request);
@@ -651,19 +683,109 @@ uint32_t PowerTransformerOutput(Byte *transformer) {
     return on;
 }
 
-/* Global rule-table summary for the panel. No map/object traversal. */
+/* Count effective rules. Identity lookups do not traverse the map. */
 int32_t CheatPowerActive(uint32_t id, uint32_t kind) {
     const Rules *rules = active_rules();
     if (!rules) return 0;
     if (id == BatteryCharge && kind == BatterySet) return 0;
-    if (id == Wireless) return (int32_t)rules->link_count;
+    if (id == Wireless) {
+        uint32_t count=0;
+        for(uint32_t i=0;i<rules->link_count;++i) if(!rules->waiting_bind && live_link(PowerRules.world,&rules->links[i])) ++count;
+        return (int32_t)count;
+    }
     if (id != Demand && id != BatteryCharge && id != TransformerLimit &&
         id != TransformerGain && id != TransformerFloor) return -1;
     uint32_t count = 0;
     for (uint32_t i = 0; i < rules->rule_count; ++i) {
         const LocalRule *rule = &rules->rules[i];
         if (rule->id != id || (kind != UINT32_MAX && rule->kind != kind)) continue;
+        if(has_handle(rule->target) && (rules->waiting_bind || !live_target(PowerRules.world,rule->target,rule->id))) continue;
         if (id == BatteryCharge || rule->amount != default_amount(id, rule->kind)) ++count;
     }
     return (int32_t)count;
+}
+
+#include "../cheat_persistence/persistence.h"
+/* Fixed-width field keys avoid formatting/runtime dependencies in the payload. */
+static void setting_key(char *key, char domain, unsigned row, unsigned field) {
+    key[0]='Q'; key[1]=domain; key[2]=(char)('A'+row/26);
+    key[3]=(char)('A'+row%26); key[4]=(char)('A'+field); key[5]=0;
+}
+static void save_field(void *root, char domain, unsigned row, unsigned field, int32_t value) {
+    char key[6]; setting_key(key,domain,row,field); QolSaveInt(root,key,value);
+}
+static int32_t load_field(void *root, char domain, unsigned row, unsigned field, int32_t fallback) {
+    char key[6]; setting_key(key,domain,row,field); return QolLoadInt(root,key,fallback);
+}
+
+void SavePowerSettings(Byte *world, void *root) {
+    Rules *s=world && PowerRules.world==world ? PowerRules.rules : NULL;
+    prune_targets(world,s);
+    QolSaveInt(root,"QPower",1);
+    for(unsigned i=0;i<5;++i) save_field(root,'P',i,0,s ? s->generation[i] : FactorOne);
+    for(unsigned i=0;i<2;++i) save_field(root,'P',i,1,s ? s->no_conditions[i] : 0);
+    save_field(root,'P',0,2,s ? PowerRules.large_capacitor : FactorOne);
+    save_field(root,'P',0,3,s ? s->reserve_capacity : FactorOne);
+    save_field(root,'P',0,4,s ? s->export_price : FactorOne);
+    save_field(root,'P',0,5,s ? PowerRules.preserve_power : 0);
+    save_field(root,'P',0,6,s ? PowerRules.parallel : 0);
+    QolSaveInt(root,"QPowerCount",s ? s->rule_count : 0);
+    for(unsigned i=0;s && i<s->rule_count;++i) {
+        const LocalRule *r=&s->rules[i];
+        save_field(root,'R',i,0,(int32_t)r->target);save_field(root,'R',i,1,(int32_t)(r->target>>32));
+        save_field(root,'R',i,2,r->left);save_field(root,'R',i,3,r->top);
+        save_field(root,'R',i,4,r->right);save_field(root,'R',i,5,r->bottom);
+        save_field(root,'R',i,6,r->id);save_field(root,'R',i,7,r->kind);save_field(root,'R',i,8,r->amount);
+    }
+    QolSaveInt(root,"QLinkCount",s ? s->link_count : 0);
+    for(unsigned i=0;s && i<s->link_count;++i) {
+        const WirelessLink *l=&s->links[i];
+        save_field(root,'W',i,0,(int32_t)l->sender);save_field(root,'W',i,1,(int32_t)(l->sender>>32));
+        save_field(root,'W',i,2,(int32_t)l->receiver);save_field(root,'W',i,3,(int32_t)(l->receiver>>32));
+        save_field(root,'W',i,4,l->requested);
+    }
+}
+void LoadPowerSettings(Byte *world, void *root) {
+    PowerRules.world=NULL;
+    Rules *s=initialize(world);
+    if(!s || QolLoadInt(root,"QPower",0)!=1) return;
+    s->waiting_bind=true;
+    for(unsigned i=0;i<5;++i) {
+        uint32_t n=load_field(root,'P',i,0,FactorOne);
+        if(cheat_valid_rate(n)) s->generation[i]=n;
+    }
+    for(unsigned i=0;i<2;++i) s->no_conditions[i]=load_field(root,'P',i,1,0)==1;
+    uint32_t cap=load_field(root,'P',0,2,FactorOne),reserve=load_field(root,'P',0,3,FactorOne),price=load_field(root,'P',0,4,FactorOne);
+    if(cheat_valid_rate(cap)) {PowerRules.capacitor=(int32_t)multiply(50,cap); PowerRules.large_capacitor=(int32_t)cap;}
+    if(cheat_valid_rate(reserve)) {
+        s->reserve_capacity=reserve; PowerRules.battery_step=(1.0f/12000.0f)*100.0f/(float)reserve;
+        PowerRules.battery_sale_units=(float)reserve;
+    }
+    if(cheat_valid_rate(price)) {s->export_price=price;PowerRules.export_price=(float)price/100.0f;}
+    PowerRules.preserve_power=load_field(root,'P',0,5,0)==1;
+    /* Edges and grid queues are rebuilt by native updates, never loaded as pointers. */
+    PowerRules.parallel=load_field(root,'P',0,6,0)==1;
+    uint32_t count=QolLoadInt(root,"QPowerCount",0);
+    if(count<=RuleCount) for(unsigned i=0;i<count;++i) {
+        LocalRule r={.target=(uint32_t)load_field(root,'R',i,0,-1)|((uint64_t)(uint32_t)load_field(root,'R',i,1,-1)<<32),
+            .left=load_field(root,'R',i,2,-2),.top=load_field(root,'R',i,3,-2),
+            .right=load_field(root,'R',i,4,-2),.bottom=load_field(root,'R',i,5,-2),
+            .id=load_field(root,'R',i,6,0),.kind=load_field(root,'R',i,7,0),.amount=load_field(root,'R',i,8,0)};
+        CheatRequest q={.id=r.id,.kind=r.kind,.amount=r.amount};
+        bool local=r.id==Demand || r.id==BatteryCharge || r.id==TransformerLimit || r.id==TransformerGain || r.id==TransformerFloor;
+        bool all=r.left==-1 && r.top==-1 && r.right==-1 && r.bottom==-1;
+        bool region=r.left>=0 && r.top>=0 && r.right>=r.left && r.bottom>=r.top &&
+            r.right<4096 && r.bottom<4096;
+        if(local && capability(r.id,r.kind) && valid_amount(&q) &&
+            !(r.id==BatteryCharge && r.kind==BatterySet) && (has_handle(r.target) || all || region))
+            s->rules[s->rule_count++]=r;
+    }
+    count=QolLoadInt(root,"QLinkCount",0);
+    if(count<=LinkCount) for(unsigned i=0;i<count;++i) {
+        WirelessLink l={.sender=(uint32_t)load_field(root,'W',i,0,-1)|((uint64_t)(uint32_t)load_field(root,'W',i,1,-1)<<32),
+            .receiver=(uint32_t)load_field(root,'W',i,2,-1)|((uint64_t)(uint32_t)load_field(root,'W',i,3,-1)<<32),
+            .requested=load_field(root,'W',i,4,0),.pending=0};
+        if(has_handle(l.sender) && has_handle(l.receiver) && l.sender!=l.receiver && l.requested>0 &&
+            l.requested<=MaxPower && !reaches(s,l.receiver,l.sender)) s->links[s->link_count++]=l;
+    }
 }

@@ -338,3 +338,70 @@ int32_t CheatEconomyActive(uint32_t id, uint32_t kind) {
         if (kind == UINT32_MAX || rules->dressings[i].grade == kind + 1) ++count;
     return (int32_t)count;
 }
+
+#include "../cheat_persistence/persistence.h"
+/* Fixed-width field keys avoid formatting/runtime dependencies in the payload. */
+static void setting_key(char *key, char domain, unsigned row, unsigned field) {
+    key[0]='Q'; key[1]=domain; key[2]=(char)('A'+row/26);
+    key[3]=(char)('A'+row%26); key[4]=(char)('A'+field); key[5]=0;
+}
+static void save_field(void *root, char domain, unsigned row, unsigned field, int32_t value) {
+    char key[6]; setting_key(key,domain,row,field); QolSaveInt(root,key,value);
+}
+static int32_t load_field(void *root, char domain, unsigned row, unsigned field, int32_t fallback) {
+    char key[6]; setting_key(key,domain,row,field); return QolLoadInt(root,key,fallback);
+}
+
+void SaveEconomySettings(Byte *world, void *root) {
+    const Rules *s = world && EconomyWorld == world ? EconomyRules : 0;
+    QolSaveInt(root,"QEconomy",1);
+    QolSaveInt(root,"QBalMode",s ? s->balance_mode : BalanceFree);
+    union {float f; int32_t i;} target = {.f=s ? s->balance_target : 0};
+    QolSaveInt(root,"QBalTarget",target.i);
+    for (unsigned i=0;i<3;++i) {
+        save_field(root,'E',i,0,s ? s->income[i] : 100);
+        save_field(root,'E',i,1,s ? s->work[i] : 100);
+        save_field(root,'E',i,2,s ? s->yield[i] : 100);
+        save_field(root,'E',i,3,s ? s->growth[i] : 100);
+    }
+    for(unsigned i=0;i<4;++i) save_field(root,'E',i,4,s ? s->protection[i] : 0);
+    for(unsigned i=0;i<5;++i) save_field(root,'E',i,5,s ? s->infinite[i] : 0);
+    QolSaveInt(root,"QDressCount",s ? s->dressing_count : 0);
+    for(unsigned i=0;s && i<s->dressing_count;++i) {
+        const Dressing *d=&s->dressings[i];
+        save_field(root,'D',i,0,d->bounds.left); save_field(root,'D',i,1,d->bounds.top);
+        save_field(root,'D',i,2,d->bounds.right); save_field(root,'D',i,3,d->bounds.bottom);
+        save_field(root,'D',i,4,d->grade);
+    }
+}
+void LoadEconomySettings(Byte *world, void *root) {
+    EconomyWorld=0; EconomyTreeFactor=1.0f;
+    Rules *s=begin_rules(world);
+    if(!s || QolLoadInt(root,"QEconomy",0)!=1) return;
+    int32_t mode=QolLoadInt(root,"QBalMode",0);
+    union {float f; int32_t i;} target={.i=QolLoadInt(root,"QBalTarget",0)};
+    if(mode>=BalanceFree && mode<=BalanceMinimum && cheat_valid_balance(target.f)) {
+        s->balance_mode=mode; s->balance_target=target.f;
+    }
+    for(unsigned i=0;i<3;++i) {
+        uint32_t *fields[4]={&s->income[i],&s->work[i],&s->yield[i],&s->growth[i]};
+        for(unsigned f=0;f<4;++f) {
+            uint32_t v=load_field(root,'E',i,f,100);
+            if(cheat_valid_rate(v)) *fields[f]=v;
+        }
+    }
+    for(unsigned i=0;i<4;++i) s->protection[i]=load_field(root,'E',i,4,0)==1;
+    for(unsigned i=0;i<5;++i) s->infinite[i]=load_field(root,'E',i,5,0)==1;
+    EconomyTreeFactor=(float)s->growth[2]/100.0f;
+    uint32_t count=QolLoadInt(root,"QDressCount",0);
+    if(count>MaxDressings) return;
+    for(unsigned i=0;i<count;++i) {
+        Dressing d={{load_field(root,'D',i,0,-2),load_field(root,'D',i,1,-2),
+            load_field(root,'D',i,2,-2),load_field(root,'D',i,3,-2)},load_field(root,'D',i,4,0)};
+        Bounds b=d.bounds;
+        bool all=b.left==-1 && b.top==-1 && b.right==-1 && b.bottom==-1;
+        if((d.grade==1 || d.grade==2) && (all || (b.left>=0 && b.top>=0 && b.right>=b.left &&
+            b.bottom>=b.top && b.right<4096 && b.bottom<4096)))
+            s->dressings[s->dressing_count++]=d;
+    }
+}

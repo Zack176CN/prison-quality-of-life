@@ -1,0 +1,42 @@
+[h1]1.6.17: Automatically save enabled cheats[/h1]
+Ongoing cheats save per prison and reload; switching prisons clears previous settings. Drafts/selections are not saved. Old saves without records start off; existing research waivers remain compatible. One-time funds, jobs, sentence edits, spawns, releases, need satisfaction and events never replay. Cancel keeps completed results.
+Quit, enable In-game cheat tools in Prison QoL.exe and Apply. Load and click Cheats below the map; defaults off. Search English/Chinese/Pinyin; pick point/area/all, preview, Apply. Enabled cheats reviews/cancels rules; Select all/Clear edit drafts. Switch columns, drag the launcher, set font/colors via gear.
+
+[h2]Install, upgrade and restore[/h2]
+Windows Steam x64 10630057; stock or supported Tyr 1.5.0.
+[b]Steam[/b] Subscribe, launch once, save and quit after download. Press Win+E and open
+[code]%LOCALAPPDATA%\Introversion\Prison Architect\mods\-451698453\data\prisonqol[/code]
+[b]GitHub[/b] Extract Windows-x64.zip from Assets on the [url=https://github.com/Zack176CN/prison-quality-of-life/releases/tag/v1.6.17]release page[/url].
+Run Prison QoL.exe (or search parent mods). Check the Prison Architect64.exe folder: Steam Library > Manage > Browse local files. Tick, Apply, launch via Steam. Keep Prison QoL Backup and reapply on upgrade. Quit before Restore original file.
+
+[h2]Features and how to use them[/h2]
+[h3]Cheats: 15 categories, 106 searchable names[/h3]
+[list]
+[*][b]Construction[/b] Finish approved jobs or repair damaged fixtures in the selection. Build for free or remove minimum room sizes. Set build/dismantle/install speeds separately (1–10×). Protect walls, doors, furniture or equipment by type.
+[*][b]Map[/b] Expand a chosen map edge or see through fog of war.
+[*][b]Finance[/b] Add or remove a preset or custom sum per click. Set or lock funds, or set a floor and keep earnings. Scale daily grants, intake payments, exports and power sales separately.
+[*][b]Power and water[/b] Waive electrical or water connection requirements independently. Adjust generator, solar, wind, hybrid and backup output separately, or keep wind and solar at full output. Scale power demand, capacitor capacity and battery capacity. Set battery charge once, lock it or enforce a minimum. Ignore overload or link power networks.
+[*][b]Transformers[/b] Adjust the transfer limit, output multiplier or minimum output. Keep power flowing at zero input. For wireless transfer pick a sender, receiver and amount.
+[*][b]Farming[/b] Refill shed seeds, compost or fertilizer up to capacity. Start a ready sprinkler, scythe, harvester or basic/advanced collector for one cycle. Mature plants now, prevent wilting or maintain a chosen fertilizer effect. Set crop, fruit-tree and other tree growth separately, and adjust field, allotment and orchard yields.
+[*][b]Logistics and supplies[/b] Send a chosen item/quantity to Deliveries. Clear garbage or sell eligible Exports goods at game prices. Reuse existing seeds/compost/fertilizer/food/building materials without consuming them.
+[*][b]People and needs[/b] Spawn staff by role for free or receive inmates by security level; specify headcount. For staff or prisoners, satisfy selected needs once or maintain them for a shared 1–720 game hours per submission; prior per-person/per-need timers stay independent. Freeze until canceled.
+[*][b]Character settings[/b] Apply damage immunity, death protection or invincibility to staff, prisoners or selected people; personal rules take priority. Set worker/farmer/guard/prisoner speeds. Edit total sentence, time served and security together (blank fields keep their value). Edit traits, gang and rank, or confirm a normal release.
+[*][b]Research and reform[/b] Complete queued projects, waive prerequisites only, or unlock and complete all research available in this game. Grade selected classes now or pass attendees. Guarantee future passes by program type.
+[*][b]Security[/b] Highlight carried or hidden contraband. Block items from rooms, visits or throws over the wall, or guarantee discovery during an actual search. Hold doors open/shut or open/close once. Cancel restores prior temporary locks/danger. Lock danger; block new/extended tunnels, retaining existing ones.
+[*][b]Time, weather and events[/b] Jump to a chosen time or the next regime activity. Change the weather once or hold the current weather. Pause random events or trigger one by name.
+[/list]
+[h3]Manager features and fixes[/h3]
+[list]
+[*][b]Trees and doors[/b] Fell trees for wood without new stumps. Click old doors with single/double replacements, or click/drag walls over them; pack old doors on completion. Clearance builds clear wall tiles first, blocked tiles after clearing; doors wait for full clearance. Charge same-material overlapping wall tiles once.
+[*][b]Pick, search and deselect[/b] Point at an object, door, wall or floor and press Middle Mouse or your chosen key to open and highlight its build entry. Full Pinyin and initials work in object, room, wall, floor and quick-build searches. Right-click clears the build preview after the normal job cancellation action.
+[*][b]Staff and gangs[/b] HUD shows other staff on standby/total. Hover for busy, break-needed, resting and standby counts by role. Zone for red, blue, green or all gangs alongside security levels. Housing, canteens, emergency orders, scheduled searches and programs use gang categories.
+[*][b]Dispatch and truck capacity[/b] Build a console for 200 under Objects. Queue 1/2 trucks or dispatch by interval/backlog, max 1–5. Balanced pickups alternate garbage/exports. Settings save per prison. Preferred: console selects extra 8/12/16-slot truck bodies. Fallback: fix all supply trucks at 8/12/16 slots with stock bodies. Stop dispatch, clear trucks and save before switching; disable old equivalents.
+[*][b]Replanting and searches[/b] Enable Crop Management and Continuous Planting under Reports > Policy > Farming Policy. Replant damaged crops, flowers and fruit trees from saved variety records. Protect fields, allotments, flowers and fruit trees separately from search damage; guards still confiscate contraband.
+[*][b]Sprinklers[/b] Enable sowing and fertilization separately; sowing needs replanting. With water, each tile draws one matching seed or one bag of policy fertilizer from its own area's shed, even across zones. Sprinklers still water without stock and can run again after harvest.
+[*][b]Sheds and purchasing[/b] Expanded sheds have six slots. Per-type fertilizer/fruit-seed/crop-seed limits default to 2000/200/500, each up to 5000. Farming Policy sets purchase quantities/intervals: order policy fertilizer/local seed varieties directly into sheds within capacity; pay on receipt. Staff reserves: 0–100 per type, with shed overrides. Issued/returning stock counts toward replenishment.
+[*][b]Farm automation[/b] Use the stock interval, 30 game minutes or 1–24 game hours. Ready machines get first claim on supplies; staff fill in while accepted and urgent jobs continue. Expand basic and advanced collectors from 5 slots to 10, 15 or 20 at stock box size/range.
+[*][b]Fixes[/b] Preserve Three Strikes and Flower Therapy course progress. Fade staff-death morale penalties by one point per full game day while retaining incident rewards; disable the equivalent Tyr option first. The bulk-construction fix (on by default) releases spent marker buffers to stop sustained FPS loss.
+[*][b]Optional performance patches[/b] All three off: batch autosave spaces; skip unrelated objects in instructor lookup; accelerate large Logic Bridge signals, retaining order/output.
+[/list]
+Manager capacities/intervals differ from cheat multipliers, refills and run-once actions.
+[url=https://github.com/Zack176CN/prison-quality-of-life#readme]Source and full guide[/url]  [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3843268843&l=schinese]简体中文[/url]

@@ -1,0 +1,63 @@
+{
+  "code": "554889e531c04885c90f95c0488905000000005dc3662e0f1f840000000000905556574883ec20488d6c242048833dffffffff007415488b35000000004885f6740980be4f0e00000074084883c4205f5e5dc3488bbe980100004885ff74ec4883bfe84800000074e2837f60007edc837f64007ed680be803b00000074114889f1e8000000004839350000000075bc80be4f0e00000075b34839be9801000075aa4889f9e80000000048c705fcffffff00000000eb95",
+  "relocations": [
+    [
+      15,
+      0,
+      "CheatBindingPending",
+      0
+    ],
+    [
+      47,
+      0,
+      "CheatBindingPending",
+      -1
+    ],
+    [
+      57,
+      0,
+      "Game",
+      0
+    ],
+    [
+      130,
+      0,
+      "WaitForPrisonUpdate",
+      0
+    ],
+    [
+      137,
+      0,
+      "Game",
+      0
+    ],
+    [
+      165,
+      0,
+      "BindCheatDomains",
+      0
+    ],
+    [
+      172,
+      0,
+      "CheatBindingPending",
+      -4
+    ]
+  ],
+  "procedures": {
+    "ArmCheatBinding": 0,
+    "BindCheatSettings": 32
+  },
+  "runtime": [
+    [
+      0,
+      21,
+      "0104020504030150"
+    ],
+    [
+      32,
+      182,
+      "010c05250c0307320370026001500000"
+    ]
+  ]
+}

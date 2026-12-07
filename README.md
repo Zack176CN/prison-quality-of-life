@@ -2,18 +2,30 @@
 
 适用于 Windows Steam x64 版 **10630057**，支持原版、Tyr 1.5.0 的默认修复配置，以及该配置加上 Tyr 士气衰减的版本。
 
-**1.6.16** 首次公开游戏内作弊工具：15 分类、紧凑双栏和手动三栏、独立数值与地图选区、三列需求清单。管理器缩小到约 7.64 MiB，完整历史兼容数据、当前功能和已保存选项均保留；无需新增运行库或解压文件。另修复收集器周期后再次启动，并让独立无限供电/供水与普通视图提示、喷洒器联动一致。[Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3843268843) · [GitHub 源码与下载](https://github.com/Zack176CN/prison-quality-of-life/releases/tag/v1.6.16)
+## 1.6.17：自动保存已启用的作弊功能
 
-**1.6.16** publicly introduces the in-game cheat tools: 15 categories, compact and manual wide layouts, independent fields, map scopes and three-column needs. The manager is now about 7.64 MiB while preserving the complete compatibility history, current features and saved choices, with no new runtime or extracted files. It also fixes collector restart after a native cycle and connects independent unlimited power/water to ordinary-map warnings and sprinklers. [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3843268843) · [GitHub source and downloads](https://github.com/Zack176CN/prison-quality-of-life/releases/tag/v1.6.16)
+沿用游戏的手动保存和自动保存时机，本版自动把已经应用的持续作弊规则写入当前 `.prison`：资金模式与原数额、独立倍率、逐类开关、人物与电力对象目标、限时需求及农业区域均随这所监狱恢复。正常保存后退出，再加载即可继续；不必先打开作弊面板。切换监狱或新建监狱会清除上一所的规则。人物、门禁、电池、变压器与无线连接按对象身份恢复；已拆除、缺失或类型不符的电力目标在加载就绪后剔除，不占用规则名额。
+
+限时满足按存档中的游戏时间计算到期，不因重载重新计时。取消已应用／取消所选只移除所选字段、范围或需求，其他规则保留；保存后取消结果也会保存。选数值、勾选、全选、清空和地图预览只是草稿，仍需点「应用」。草稿及编辑选区不作为已启用规则恢复；要修改某对象规则时重新选择对象。
+
+加款、扣款、一次设置余额／电池电量、补仓、收获和人物编辑只执行一次，重载不重放；已经发生的结果仍按正常游戏存档保存。没有新规则记录的旧档从关闭／原版倍率开始，已有研发前置豁免记录继续兼容。更新需退出游戏、保留 `Prison QoL Backup`，在新版管理器复核选项并点击「应用」；这是可恢复的游戏补丁版。
+
+## 1.6.17: Automatically save enabled cheats
+
+The game’s normal manual saves and autosaves now automatically include applied ongoing cheats in the current `.prison`: balance mode and exact target, independent multipliers, category switches, actor and electrical-object targets, timed needs and agricultural regions. Save normally, quit and reload to continue; opening the cheat panel first is unnecessary. Switching or creating prisons clears the previous prison’s rules. Actor, door, battery, transformer and wireless rules use object identity. Removed, missing or wrong-type power targets are discarded after loading is ready and no longer occupy rule slots.
+
+Timed satisfaction expires against saved in-game time instead of restarting its duration on reload. Cancel applied / Cancel selected removes only the indicated fields, scope or needs; unrelated rules remain. Save again to retain a cancellation. Numeric edits, checkboxes, Select all, Clear and map previews are drafts until Apply. Drafts and editor selections are not restored as enabled rules; pick an object again to edit its rule.
+
+Deposits, withdrawals, one-time balance or battery settings, refills, harvests and prisoner edits execute once and are not replayed on reload. Their completed results are saved through normal game data. Older prisons without rule records begin with cheats off and stock multipliers; existing research-waiver records remain compatible. To upgrade, quit the game, keep `Prison QoL Backup`, review the options in the new manager and click Apply. This remains a reversible game-executable patch.
 
 ## 应用和恢复 / Apply and Restore
 
 ### 获取管理器 / Get the manager
 
 - **Steam 创意工坊**。订阅条目后启动游戏一次，等模组下载完毕，再保存并退出。在资源管理器地址栏粘贴 `%LOCALAPPDATA%\Introversion\Prison Architect\mods\-451698453\data\prisonqol`，找到 **Prison QoL.exe**。[订阅页面](https://steamcommunity.com/sharedfiles/filedetails/?id=3843268843)
-- **GitHub**。在发布页的 **Assets** 下载 `Prison-QoL-1.6.16-Windows-x64.zip`，完整解压后找到 **Prison QoL.exe**。工坊目录未出现时也可以使用这个下载包。[GitHub 1.6.16 发布页](https://github.com/Zack176CN/prison-quality-of-life/releases/tag/v1.6.16)
+- **GitHub**。在发布页的 **Assets** 下载 `Prison-QoL-1.6.17-Windows-x64.zip`，完整解压后找到 **Prison QoL.exe**。工坊目录未出现时也可以使用这个下载包。[GitHub 1.6.17 发布页](https://github.com/Zack176CN/prison-quality-of-life/releases/tag/v1.6.17)
 - **Steam Workshop**. Subscribe, start the game once, wait for the mod to download, then save and quit. Paste `%LOCALAPPDATA%\Introversion\Prison Architect\mods\-451698453\data\prisonqol` into the File Explorer address bar to find **Prison QoL.exe**. [Workshop page](https://steamcommunity.com/sharedfiles/filedetails/?id=3843268843)
-- **GitHub**. Download `Prison-QoL-1.6.16-Windows-x64.zip` from **Assets** and extract the entire archive to find **Prison QoL.exe**. Use this download if the Workshop folder is missing. [GitHub release 1.6.16](https://github.com/Zack176CN/prison-quality-of-life/releases/tag/v1.6.16)
+- **GitHub**. Download `Prison-QoL-1.6.17-Windows-x64.zip` from **Assets** and extract the entire archive to find **Prison QoL.exe**. Use this download if the Workshop folder is missing. [GitHub release 1.6.17](https://github.com/Zack176CN/prison-quality-of-life/releases/tag/v1.6.17)
 
 ### 安装、升级和恢复 / Install, upgrade, and restore
 
@@ -23,7 +35,7 @@ Use the button in the top right to switch the manager between Simplified Chinese
 
 1. 保存并退出游戏。双击 **Prison QoL.exe**。
 2. 等待程序检测 Steam 库并核对游戏版本。窗口会显示选中的目录、识别到的版本和已启用的补丁。游戏换了安装盘时，可点「自动检测」重新搜索。
-3. 用左侧导航切换「常用功能」「出货调度」「作物管理」「性能优化」和「补丁修复」。「全选」可勾选各分类中兼容的功能，供给货车容量保持当前方案。性能选项默认关闭。首次使用时，默认勾选「出货调度」「出货调度台」和「均衡取货」，并选中容量的「首选方案」。首次进入游戏时，调度台仍从标准 8 格开始。已有配置时，窗口读取已应用的选择。确认后点「应用」，成功后可关闭管理器，从 Steam 正常启动游戏。
+3. 用左侧导航切换「常用功能」「出货调度」「作物管理」「性能优化」「补丁修复」和「作弊」。「全选」可勾选各分类中兼容的功能，供给货车容量保持当前方案。性能选项默认关闭。首次使用时，默认勾选「出货调度」「出货调度台」和「均衡取货」，并选中容量的「首选方案」。首次进入游戏时，调度台仍从标准 8 格开始。已有配置时，窗口读取已应用的选择。确认后点「应用」，成功后可关闭管理器，从 Steam 正常启动游戏。
 4. 更改选项时，退出游戏后再次打开应用。点「恢复原文件」可恢复首次应用时使用的原版或 Tyr 文件。
 
 Steam 有多个库时，程序优先检查已登记的安装，并选择第一个通过版本校验的目录。要指定另一份安装，可以点「选择目录」，或把游戏文件夹或其中的 `Prison Architect64.exe` 拖进窗口。「复查当前目录」只重新读取窗口中这份安装的版本和补丁状态。
@@ -34,7 +46,7 @@ Steam 有多个库时，程序优先检查已登记的安装，并选择第一�
 
 1. Save and close the game, then open **Prison QoL.exe**.
 2. Verify the detected Steam installation. Use **自动检测** (Auto-detect) to scan again or **选择目录** (Choose folder) to select another installation. You can also drag the game folder or its `Prison Architect64.exe` into the window.
-3. Use the left navigation to switch among **General**, **Dispatch**, **Crops**, **Performance**, and **Bug fixes**. **Select all** checks compatible options across categories and keeps the current truck capacity mode. Performance options are off by default. On first use, **Outbound Dispatch**, **Outbound Dispatch Console**, and **Balanced pickups** are checked, with the **Preferred** capacity mode selected. The console starts with the standard eight-slot truck. The manager reads any previously applied choices. Confirm your choices and click **Apply**. After it succeeds, you can close the manager and start the game normally through Steam.
+3. Use the left navigation to switch among **General**, **Dispatch**, **Crops**, **Performance**, **Bug fixes**, and **Cheats**. **Select all** checks compatible options across categories and keeps the current truck capacity mode. Performance options are off by default. On first use, **Outbound Dispatch**, **Outbound Dispatch Console**, and **Balanced pickups** are checked, with the **Preferred** capacity mode selected. The console starts with the standard eight-slot truck. The manager reads any previously applied choices. Confirm your choices and click **Apply**. After it succeeds, you can close the manager and start the game normally through Steam.
 4. To change settings, close the game and reopen the manager. **恢复原文件** (Restore original file) restores the stock or Tyr executable from before the manager was applied. Keep the `Prison QoL Backup` folder when upgrading.
 
 If the manager detects an older patch, review the preselected options and click **应用** (Apply). It rebuilds the game executable from the verified backup, carries over available selections and removes retired optimizations.
@@ -299,9 +311,9 @@ Enable **In-game cheat tools** on the manager’s **Cheats** page, apply, and st
 
 ### 扩展作弊规则 / Additional cheat rules
 
-打开「作弊」，选择分类，再用列表下方的箭头翻页。每个独立入口连接对应的真实字段或原生操作；右侧分别显示「当前生效」和「待应用」数值。输入数值或选取地图目标，然后点底部「应用」。电池、变压器、补货、农机和清运分别保留自身的点选或框选；预览与执行使用同一类型筛选。电力的「无限供电」和供水的「无限供水」各自独立。倍率输入整数 1 至 10，`1` 是原版速度或数量。电池电量使用百分比，功率使用 kW。持续规则可逐项恢复。切换或重载监狱后，选区和多数会话规则需重新设置；研发前置豁免按当前监狱保存。已结算的资金、收获或人物修改会随正常保存写入存档。
+打开「作弊」，选择分类，再用列表下方的箭头翻页。每个独立入口连接对应的真实字段或原生操作；右侧分别显示「当前生效」和「待应用」数值。输入数值或选取地图目标，然后点底部「应用」。电池、变压器、补货、农机和清运分别保留自身的点选或框选；预览与执行使用同一类型筛选。电力的「无限供电」和供水的「无限供水」各自独立。倍率输入整数 1 至 10，`1` 是原版速度或数量。电池电量使用百分比，功率使用 kW。持续规则可逐项恢复。1.6.17 会把已应用的持续规则随当前 `.prison` 保存，包括建设与独立水电、经济、人员、环境、电力设备规则及农业区域规则；重新加载时恢复实际生效状态，未应用的输入和地图选区仍需重新选择。没有规则记录的旧存档按关闭状态开始，切换监狱不会继承上一所监狱的规则；原有研发前置豁免记录继续兼容。已结算的资金、收获或人物修改会随正常保存写入存档。
 
-Open **Cheats**, choose a category, and use the arrows below the list to change pages. Each entry routes to its real field or native operation. **Live** and **Draft** separate the current reading from the value awaiting submission. Enter a value or pick a map target, then use **Apply** at the bottom. Batteries, transformers, shed supplies, farm equipment and cargo keep independent selections, with the same type filter used for preview and execution. **Unlimited power** in Power and **Unlimited water** in Water are independent. Multipliers take a whole number from 1 to 10, with `1` equal to the stock rate. Battery charge uses percent and power uses kW. You can restore individual ongoing rules. Map selections and most session rules must be set again after loading a prison; the research prerequisite waiver is saved per prison. Completed transactions, harvests and changes to prisoners are saved normally.
+Open **Cheats**, choose a category, and use the arrows below the list to change pages. Each entry routes to its real field or native operation. **Live** and **Draft** separate the current reading from the value awaiting submission. Enter a value or pick a map target, then use **Apply** at the bottom. Batteries, transformers, shed supplies, farm equipment and cargo keep independent selections, with the same type filter used for preview and execution. **Unlimited power** in Power and **Unlimited water** in Water are independent. Multipliers take a whole number from 1 to 10, with `1` equal to the stock rate. Battery charge uses percent and power uses kW. You can restore individual ongoing rules. Version 1.6.17 saves applied ongoing rules in the current `.prison`, including construction and independent utilities, economy, people, environment, electrical equipment and agricultural area rules. Reloading restores the applied state; draft inputs and map selections must be selected again. Older saves without rule records start with the rules off, and switching prisons does not inherit the previous prison's rules. Existing research prerequisite waiver records remain compatible. Completed transactions, harvests and changes to prisoners are saved normally.
 
 | 游戏内位置 / Category | 功能与用法 / What to change |
 | --- | --- |
@@ -445,15 +457,174 @@ Version 1.6.1 was tested in an isolated Tyr 1.5.0 game. The console appeared in 
 
 已确认的游戏调用链、对照测试与性能分析入口见 [游戏底层笔记](游戏底层笔记.md)。
 
-## 复现本次发布 / Reproduce this release
 
-仓库中的 `catalog/releases/v1.6.16.qcp` 无损保存完整目录和全部升级历史。124 MB排版JSON是生成数据，不作为单个Git文件提交。Windows下先恢复精确紧凑JSON并验证正式raw/packed两个加载入口，再重建管理器：
+## 管理器全部选项与子选项索引
+
+下面按当前管理器可见页面列出全部开关和下级设置。退出游戏后更改并点击「应用」；「详情」提供条件说明。管理器选择控制这份游戏安装，作弊持续规则则属于每所监狱。农业政策、调度台和小屋自己的设置仍在游戏内调整并随监狱保存。
+
+| 管理器位置与项目 | 作用、子选项及游戏内入口 |
+| --- | --- |
+| 常用功能 → 砍树后不留树桩 | 正常拆树产木，不生成新树桩。 |
+| 常用功能 → 自动替换已安装的旧门 | 选新单/双格门点旧门，或用墙点/拖；完工后打包旧门。 |
+| 常用功能 → 建门和墙前自动清理树木 | 墙逐格清理派工，门等全占地；停用前完成或取消相关施工。 |
+| 常用功能 → 地图物件取样 | 地图指向目标按中键；可选I/J/K/L/M/N/U/V/Y，打开对应建造栏并定位。 |
+| 常用功能 → 拼音搜索 | 原版建造栏搜索支持中文、无声调全拼和首字母。 |
+| 常用功能 → 右键取消选中物品 | 单击地图先处理原版工单取消，再清建造预览，保留菜单筛选。 |
+| 常用功能 → 员工信息栏 | 默认关闭；顶部其他员工待命/总数，悬停分岗位状态。 |
+| 常用功能 → 帮派囚犯分类 | 默认关闭；部署、自定义区域、紧急命令、定时搜查与课程调度使用帮派分类。 |
+| 出货调度 → 出货调度总开关 | 控制本组，保留子项选择；游戏退出后应用。 |
+| 出货调度 → 出货调度台 | 物件栏200建造；手动1/2辆、队列5辆、间隔5分钟、上限1–5；自动关闭/15/30/60分钟，门槛4/8/16堆。 |
+| 出货调度 → 均衡取货 | 调度台内开启；两类积压时额外车辆交替取垃圾与出口货物。 |
+| 出货调度 → 供给货车容量：首选／备选 | 首选在调度台选8/12/16格，新加派车使用；备选在管理器选原版8或固定12/16，含正常送货车。切换前清空派车队列并等车离场。 |
+| 作物管理 → 作物管理总开关 | 统一开关九项农务功能，保留子项及容量草稿。 |
+| 作物管理 → 损坏后自动补种 | 农业政策开启不间断种植；保存原品种记录，材料/地块条件满足后补种。 |
+| 作物管理 → 搜查不破坏植物 | 农田、菜园、花卉、果树四子类独立勾选；仍搜查和没收违禁品。 |
+| 作物管理 → 喷洒装置自动施肥 | 农业政策选堆肥/优质肥料；每成功格耗同区小屋一袋，缺料仍喷水。 |
+| 作物管理 → 调整小屋肥料和种子容量 | 肥料/果树种子/农作物种子三独立值1–5000，默认2000/200/500；六共享箱位。 |
+| 作物管理 → 肥料自动补货 | 农业政策设每次量及频率；按容量/箱位/资金成功入库才扣款；含人工肥料备用量。 |
+| 作物管理 → 自动装置频率 | 农业政策选择原版、30游戏分钟或1–24游戏小时，随监狱保存。 |
+| 作物管理 → 喷洒播种与自动购种 | 需要自动补种；政策1–100粒/种/屋或关闭、频率30分钟/1–24小时；同区种子每格一粒，含收割后补喷与每种种子人工备用量。 |
+| 作物管理 → 农业自动化优先 | 设备能按时完成则优先；缺水、缺料或无法覆盖时员工补位，不抢已接手工单。 |
+| 作物管理 → 扩充自动收集器箱位 | 初级/高级共用倍数，当前发行目录2×/3×/4×即10/15/20箱位，每箱容量不变。 |
+| 性能优化 → 逻辑桥信号传播优化 | 默认关闭；大片电路传播减少重复查找，保留原版信号写入顺序。 |
+| 性能优化 → 自动保存文本写入优化 | 默认关闭；合并存档格式化空格写入，游戏自动保存间隔不变。 |
+| 性能优化 → 改造课程讲师查找优化 | 默认关闭；排课提前排除不匹配物件，保留原版选择顺序。 |
+| 补丁修复 → 修复批量复制建造后持续掉帧 | 默认开启；施工标记绘制结束释放临时OpenGL缓冲。 |
+| 补丁修复 → 修复改造计划进度保存 | 保留三振出局计划和鲜花疗法进度；照常安排课程使用。 |
+| 补丁修复 → 员工死亡士气惩罚逐渐消退 | 每1440游戏分钟减轻1点；Tyr同项开启时禁用此重复选项。 |
+| 作弊 → 启用游戏内作弊工具 | 默认关闭；应用后从地图作弊入口使用下列全部目录与子选项。 |
+
+## 游戏内106条可搜索目录逐项说明
+
+以下是15分类下的106条可搜索目录记录，不代表106套互不相关的系统；普通列表把关联字段合并为89个入口，搜索仍能直达细项。通常用「应用」提交该行的数额、范围和勾选；财政加减款预设按钮点击即提交一次交易。倍率为整数1–10，电池用0–100%，电力配额用kW。子选项与入口按实际面板列出。
+
+| # | 分类 → 可搜索目录名称 | 作用与使用方式 |
+| --- | --- | --- |
+| 1 | 建造 → 选区施工立即完工 | 点选、框选或全图预览后应用，一次完成符合条件的施工。 |
+| 2 | 建造 → 免费建造 | 启用后免除新建造工单费用；取消后新工单恢复收费。 |
+| 3 | 建造 → 建造速度倍数 | 编辑该项独立1–10倍数并应用，调整工人的对应施工进度。 |
+| 4 | 建造 → 拆除速度倍数 | 编辑该项独立1–10倍数并应用，调整工人的对应施工进度。 |
+| 5 | 建造 → 安装速度倍数 | 编辑该项独立1–10倍数并应用，调整工人的对应施工进度。 |
+| 6 | 建造 → 一键修复设施 | 选择范围后应用，一次修复可维修设施。 |
+| 7 | 建造 → 墙壁免伤 | 勾选该类后应用，阻止对应设施伤害；可按类取消。 |
+| 8 | 建造 → 门免伤 | 勾选该类后应用，阻止对应设施伤害；可按类取消。 |
+| 9 | 建造 → 家具免伤 | 勾选该类后应用，阻止对应设施伤害；可按类取消。 |
+| 10 | 建造 → 设备免伤 | 勾选该类后应用，阻止对应设施伤害；可按类取消。 |
+| 11 | 建造 → 无房间面积限制 | 启用后免除房间最小面积要求，其余房间条件照常。 |
+| 12 | 地图 → 地图拓展 | 选择上、下、左或右方向后应用，一次拓展一块原版地皮。 |
+| 13 | 地图 → 全图可见 | 启用全图视野；取消后恢复正常视野判定。 |
+| 14 | 财政 → 增加余额 | 输入金额，或点1万/2万/5万/10万预设，一次加款并正常入账。 |
+| 15 | 财政 → 减少余额 | 输入金额或点预设，一次扣款；余额锁定时须先解除锁定。 |
+| 16 | 财政 → 设定余额 | 输入目标余额并应用一次；不会在重载时重复设置。 |
+| 17 | 财政 → 锁定当前余额 | 锁定当时的精确余额，包括零、小数或欠款；取消恢复自由变化。 |
+| 18 | 财政 → 余额保底 | 输入并应用余额下限；低于下限时补至下限，不能同时使用余额锁定。 |
+| 19 | 财政 → 每日补助倍数 | 编辑该项独立1–10倍数并应用，只影响对应收入来源。 |
+| 20 | 财政 → 接收囚犯收入倍数 | 编辑该项独立1–10倍数并应用，只影响对应收入来源。 |
+| 21 | 财政 → 货物出口收入倍数 | 编辑该项独立1–10倍数并应用，只影响对应收入来源。 |
+| 22 | 电力 → 变压器传输上限 | 选择变压器范围；可用原版5000、自定义或解除上限；应用后持续生效。 |
+| 23 | 电力 → 变压器输出倍数 | 选择变压器范围并应用1–10倍输出增幅。 |
+| 24 | 电力 → 变压器保底供电 | 选择变压器范围并应用；保底功率与零输入维持是独立设置。 |
+| 25 | 电力 → 零输入时维持输出 | 选择变压器范围并应用；保底功率与零输入维持是独立设置。 |
+| 26 | 电力 → 无线输电 | 依次点选发送、接收变压器并填写kW配额；应用建立有向连接，不能形成循环。 |
+| 27 | 电力 → 普通发电机发电倍数 | 编辑该类发电设备的独立1–10倍数并应用。 |
+| 28 | 电力 → 太阳能发电倍数 | 编辑该类发电设备的独立1–10倍数并应用。 |
+| 29 | 电力 → 风力发电倍数 | 编辑该类发电设备的独立1–10倍数并应用。 |
+| 30 | 电力 → 风光混合发电倍数 | 编辑该类发电设备的独立1–10倍数并应用。 |
+| 31 | 电力 → 备用发电机发电倍数 | 编辑该类发电设备的独立1–10倍数并应用。 |
+| 32 | 电力 → 太阳能恒满功率 | 独立启用该类可再生能源的恒满功率条件。 |
+| 33 | 电力 → 风力恒满功率 | 独立启用该类可再生能源的恒满功率条件。 |
+| 34 | 电力 → 电容器倍数 | 应用1–10倍数，改变普通和大型电容器的供电贡献。 |
+| 35 | 电力 → 电池容量倍数 | 应用1–10倍数，改变满电容量，并保持充放电与售电的容量换算一致。 |
+| 36 | 电力 → 一次设置电池电量 | 选择电池范围，填0–100%并应用一次；重载不会再次充电。 |
+| 37 | 电力 → 锁定电池电量 | 选择电池范围，填0–100%并应用持续锁定。 |
+| 38 | 电力 → 电池最低电量 | 选择电池范围，填0–100%并应用最低电量。 |
+| 39 | 电力 → 用电需求倍数 | 点选、框选或全图选择用电设备，应用1–10倍需求；保留各区域规则。 |
+| 40 | 电力 → 忽略电网过载 | 启用后忽略适用电站的电网过载停机条件。 |
+| 41 | 电力 → 连通供电网络 | 启用后让实际连接在一起的普通电站共同供电；不是远程无线连接。 |
+| 42 | 财政 → 售电价格倍数 | 应用独立1–10倍数，只改变实际售出电量的价格。 |
+| 43 | 电力 → 无限供电 | 独立启用本项，无需对应水源或电源即可运行适用设备。 |
+| 44 | 供水 → 无限供水 | 独立启用本项，无需对应水源或电源即可运行适用设备。 |
+| 45 | 农业 → 补充小屋种子 | 选择种子品种或对应肥料、每屋数量与小屋范围；只补可容纳的数量。 |
+| 46 | 农业 → 补充小屋堆肥 | 选择种子品种或对应肥料、每屋数量与小屋范围；只补可容纳的数量。 |
+| 47 | 农业 → 补充小屋优质肥料 | 选择种子品种或对应肥料、每屋数量与小屋范围；只补可容纳的数量。 |
+| 48 | 农业 → 立即运行喷洒装置 | 选择该类已建成设备后应用；仍检查电力、供水、空间或路线条件。 |
+| 49 | 农业 → 立即运行自动镰刀 | 选择该类已建成设备后应用；仍检查电力、供水、空间或路线条件。 |
+| 50 | 农业 → 立即运行自动收割装置 | 选择该类已建成设备后应用；仍检查电力、供水、空间或路线条件。 |
+| 51 | 农业 → 立即运行自动收集器 | 选择该类已建成设备后应用；仍检查电力、供水、空间或路线条件。 |
+| 52 | 农业 → 作物立即成熟 | 选择作物范围并预览、应用，一次推进到可成熟阶段。 |
+| 53 | 农业 → 关闭植物枯萎 | 框选保护区域并应用；只阻止缺水枯萎，保留正常生长与收获。 |
+| 54 | 农业 → 农作物生长倍数 | 分别设置该类植物1–10倍自然生长速度，原版季节等生长条件保留。 |
+| 55 | 农业 → 果树生长倍数 | 分别设置该类植物1–10倍自然生长速度，原版季节等生长条件保留。 |
+| 56 | 农业 → 普通树木生长倍数 | 分别设置该类植物1–10倍自然生长速度，原版季节等生长条件保留。 |
+| 57 | 农业 → 农田产量倍数 | 分别设置该类种植区1–10倍产量，不与其他种植区共用倍率。 |
+| 58 | 农业 → 菜园产量倍数 | 分别设置该类种植区1–10倍产量，不与其他种植区共用倍率。 |
+| 59 | 农业 → 果园产量倍数 | 分别设置该类种植区1–10倍产量，不与其他种植区共用倍率。 |
+| 60 | 农业 → 保持肥料效果 | 选择堆肥或优质肥料效果及点/区/全图范围；应用生长加成，重叠区域以后应用者优先。 |
+| 61 | 物流 → 获取指定物品 | 搜索物品、填写数量并应用一次，将物品放入运载区。 |
+| 62 | 物流 → 清运垃圾区 | 选择区域并预览；只清理对应垃圾/出货区中符合条件、未被领取的货物，出口收入按正常规则入账。 |
+| 63 | 物流 → 清运出货区 | 选择区域并预览；只清理对应垃圾/出货区中符合条件、未被领取的货物，出口收入按正常规则入账。 |
+| 64 | 物资 → 种子无限使用 | 先准备对应物资，勾选并应用后重复使用现有库存；不会自动生成该物资。 |
+| 65 | 物资 → 堆肥无限使用 | 先准备对应物资，勾选并应用后重复使用现有库存；不会自动生成该物资。 |
+| 66 | 物资 → 优质肥料无限使用 | 先准备对应物资，勾选并应用后重复使用现有库存；不会自动生成该物资。 |
+| 67 | 物资 → 食材无限使用 | 先准备对应物资，勾选并应用后重复使用现有库存；不会自动生成该物资。 |
+| 68 | 物资 → 建材无限使用 | 先准备对应物资，勾选并应用后重复使用现有库存；不会自动生成该物资。 |
+| 69 | 人员 → 生成员工 | 搜索岗位、填写数量、选择生成位置后应用，免费生成对应员工。 |
+| 70 | 人员 → 立即接收囚犯 | 选择囚犯类别和人数后应用，按正常入监流程登记到达。 |
+| 71 | 人员 → 满足员工需求 | 选择员工和需求。持续满足默认关闭，只处理一次；开启后填写1–720游戏小时。取消所选只移除所选需求规则。 |
+| 72 | 人员 → 满足囚犯需求 | 选择囚犯和需求。持续满足默认关闭，只处理一次；开启后填写1–720游戏小时。取消所选不影响员工或其他需求。 |
+| 73 | 人员 → 冻结员工需求 | 选择该组人员与需求并应用，无时长输入；取消所选只解除相应需求的冻结。 |
+| 74 | 人员 → 冻结囚犯需求 | 选择该组人员与需求并应用，无时长输入；取消所选只解除相应需求的冻结。 |
+| 75 | 人员 → 员工免伤与无敌 | 选免伤、不死或组合模式并应用；不死仍可受伤。指定人员需重新点选目标后操作。 |
+| 76 | 人员 → 囚犯免伤与无敌 | 选免伤、不死或组合模式并应用；不死仍可受伤。指定人员需重新点选目标后操作。 |
+| 77 | 人员 → 指定人员免伤与无敌 | 选免伤、不死或组合模式并应用；不死仍可受伤。指定人员需重新点选目标后操作。 |
+| 78 | 人员 → 工人移动速度 | 分别设置该组人员1–10倍移动速度。 |
+| 79 | 人员 → 农民移动速度 | 分别设置该组人员1–10倍移动速度。 |
+| 80 | 人员 → 警卫移动速度 | 分别设置该组人员1–10倍移动速度。 |
+| 81 | 人员 → 囚犯移动速度 | 分别设置该组人员1–10倍移动速度。 |
+| 82 | 人员 → 总刑期 | 先选择囚犯；编辑总刑期或已服刑期，可与其他已编辑人员字段一起提交。 |
+| 83 | 人员 → 已服刑期 | 先选择囚犯；编辑总刑期或已服刑期，可与其他已编辑人员字段一起提交。 |
+| 84 | 人员 → 安保等级 | 选择囚犯，设置安保等级并应用；可与其他已编辑人员字段联合提交。 |
+| 85 | 人员 → 编辑囚犯特质 | 先选择囚犯，再勾选要编辑的特质和添加/移除方式，应用修改。 |
+| 86 | 人员 → 编辑帮派与职级 | 先选择囚犯，再选择帮派与职级并应用。 |
+| 87 | 人员 → 正常释放囚犯 | 选择囚犯并走正常释放流程，不直接删除人物。 |
+| 88 | 研发 → 立即完成研发 | 一次完成当前已排队研发。 |
+| 89 | 研发 → 解锁所有研发 | 启用持续研发前置豁免；可取消，不代替一次完成全部研发。 |
+| 90 | 研发 → 解锁并完成所有研发 | 一次解锁并完成全部研发。 |
+| 91 | 改造 → 按正常规则立即结算 | 选择当前在办课程并应用一次，不建立持续必过规则。 |
+| 92 | 改造 → 让在场学员立即通过 | 选择当前课程，一次让符合条件的在场学员通过。 |
+| 93 | 改造 → 指定课程必通过 | 搜索并选择课程类型后应用；该类型符合条件的在场学员到正常结业时通过。 |
+| 94 | 安保 → 高亮违禁品 | 启用后在地图标出违禁品位置；不会自动搜查或没收。 |
+| 95 | 安保 → 批量控制门禁 | 点选、框选或全图预览，选择锁开、锁闭或恢复；取消只恢复所选覆盖中仍符合条件的门。 |
+| 96 | 安保 → 封锁违禁品房间取得 | 勾选该来源并应用，仅阻止对应途径产生或带入违禁品。 |
+| 97 | 安保 → 封锁违禁品探访带入 | 勾选该来源并应用，仅阻止对应途径产生或带入违禁品。 |
+| 98 | 安保 → 封锁违禁品外部投掷 | 勾选该来源并应用，仅阻止对应途径产生或带入违禁品。 |
+| 99 | 安保 → 搜查必发现违禁品 | 启用后在警卫实际搜查目标时保证发现藏匿违禁品。 |
+| 100 | 安保 → 锁定监狱危险度 | 选择最低、最高或自定义0–100并应用锁定；取消后恢复启用前的危险度。 |
+| 101 | 安保 → 禁止挖掘及延伸地道 | 启用后阻止地道新挖与延伸，保留已存在地道。 |
+| 102 | 时间 → 跳到指定时刻 | 输入一天中的目标时间，或选择下一作息活动后应用；一次向前跳转。 |
+| 103 | 天气 → 指定天气 | 指定天气并应用一次。 |
+| 104 | 天气 → 锁定当前天气 | 启用后阻止天气自动更替；取消后恢复正常天气变化。 |
+| 105 | 事件 → 暂停随机事件 | 启用后暂停随机事件自动开始，已经运行的事件继续处理。 |
+| 106 | 事件 → 手动触发事件 | 搜索事件并应用触发一次，仍须符合事件条件。 |
+
+## 面板操作与细项选择补充
+
+- **入口与布局**：地图下方「作弊」单击开关，按住拖动保存位置，面板底部可重置位置；默认双栏，大窗口图标切三栏、小窗口图标返回，窄窗口自动回双栏。分类箭头、列表翻页和顶栏中英/拼音搜索访问同一目录；「已启用的作弊」独立展开和分页。
+- **数值与提交**：各倍率各自保存草稿，整倍数1–10；电池0–100%，功率kW。输入框外显示单位。全选/清空只改草稿，勾选只决定本次要应用或取消的字段。地图点选/框选先回到面板预览；全图直接预览，Esc返回原范围；目标或容量改变时先复核新预览。
+- **资金**：底部+10,000/−10,000每点一次进行一笔原生交易；加款/扣款页各有10,000、20,000、50,000、100,000预设与自定义金额。点击预设即执行一次。余额锁定时先取消锁定再加减款；保底下的操作仍须满足保底约束。
+- **人员需求清单**：员工为排尿、排便、食物、安全、娱乐、舒适、环境、休息、保暖；囚犯为排尿、排便、睡眠、食物、安全、卫生、锻炼、家庭、娱乐、舒适、环境、保暖、隐私、自由、衣物、毒品、酒精、精神寄托、识字、奢侈品。满足页每页一个持续开关和统一1–720游戏小时，默认一次；冻结页没有时长。三列横向翻页，全选/清空修改当前组，取消所选移除目标人员中勾选需求的规则。
+- **人员保护与编辑**：员工/囚犯/指定人物可选免伤、不死或两者组合。不死允许受伤。安保类别为轻刑、普通、重刑、超重刑、死刑、精神病犯、保护性拘禁。选人后可联合提交总刑期、已服刑期、安保、特质添加/移除、帮派及职级。人员、课程、事件与物品搜索列出当前游戏实际可用项，中文支持拼音和首字母。
+- **门禁**：持续常开、持续常闭、仅打开一次、仅关闭一次；恢复/取消持续覆盖时还原符合条件的原门状态。仅开/关一次不建立持续规则。
+- **天气与时间**：天气细项为保持当前天气、晴朗、下雨、下雪、阴天、热浪、暴雨、严寒、雷暴、极端热浪；时间细项为指定时刻、下一次用餐、下一次睡觉、下一次自由活动，指定时刻采用24小时制HHMM。指定天气可一次执行，保持天气阻止后续自动更替。
+- **电力与农业**：变压器传输上限选择原版5000、自定义或解除；保底功率与零输入维持分别应用。无线按发送端→接收端及配额建立有向关系。电池一次设置、锁定、最低电量分别选择。肥效选堆肥/优质肥料并保留区域优先顺序；无限物资先要有对应库存。
+- **外观**：齿轮设置字号以及背景、文字、选中颜色的六位RGB十六进制值；预览后应用，默认值再应用可还原。外观和入口位置属于玩家配置，持续规则属于监狱存档。
+
+## 复现本次发布
+
+完整补丁目录和兼容历史保存在 `catalog/releases/v1.6.17.qcp`.
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Restore-ReleaseCatalog.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File .\app\Build-App.ps1 -CatalogPath .\catalog\patches.json -OutputPath '.\build\Prison QoL.exe'
+powershell -NoProfile -File .\tools\Restore-ReleaseCatalog.ps1
 python .\tools\verify_release_source.py
+powershell -NoProfile -File .\app\Build-App.ps1 -CatalogPath .\catalog\patches.json -OutputPath '.\build\Prison QoL.exe'
 ```
-
-恢复脚本核验打包数据SHA256及117,106,392字节canonical JSON。目录、原生源码和历史布局全部保留，不分发游戏EXE或存档。开发者也可用自己合法的受支持Steam/Tyr输入运行原有 `build_patch_catalog.py`；本次已实测重建原排版目录，与交付输入逐字节一致。具体指纹见[发布来源记录](docs/release-1.6.16-provenance.json)。重新编译的PE时间戳可能改变EXE哈希，目录及游戏补丁输出可按相同输入独立核验。
-

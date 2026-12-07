@@ -215,7 +215,7 @@ static uint32_t personnel_ui_hit(SuiteLayout layout, int32_t x, int32_t y) {
     if((courses||protection)&&contains(equal_button(paging,3,2),x,y))return 4061;
     if(contains(equal_button(personnel_footer(layout),2,0),x,y))return 4070;
     if(contains(equal_button(personnel_footer(layout),2,1),x,y))return 4071;
-    return 0;
+    return !courses&&!protection&&contains(layout.detail,x,y)?Blocked:0;
 }
 static bool personnel_ui_activate(uint32_t hit) {
     if(hit<4000||hit>=4100)return false;

@@ -31,6 +31,7 @@ CONTRABAND_CALLS = (
     (0x4F995D, 'NativeThrownContraband', 'CheatThrownContraband'),
 )
 SYMBOLS = {
+    'InsertSaveProperty': 0x1610E0, 'FindSaveProperty': 0x161040,
     'Game': 0xD57900, 'RulesAllocate': 0x8F261C, 'RulesFree': 0x8F2614, 'CourseDefinitionCount': 0xDF850C, 'ResolvePeopleObject': 0x7BADC0,
     'WaitForPrisonUpdate': 0x185390, 'ActorUnavailable': 0x5434D0,
     'NativeJoinGang': 0x5B7980, 'NativeLeaveGang': 0x5B78E0, 'NativeSetGangRank': 0x5B7400,
@@ -38,7 +39,7 @@ SYMBOLS = {
     'ResolveContrabandRoom': 0x7BEA70, 'NativeRoomContraband': 0x4FB460,
     'NativeGangThrownContraband': 0x4FA810, 'NativeThrownContraband': 0x4F9E00,
 }
-EXPORTS = ('CheatPeopleRule', 'CheatPeopleCoursePass', 'CheatActorDamage', 'CheatInmateDamage',
+EXPORTS = ('SavePeopleSettings', 'LoadPeopleSettings', 'BindPeopleSettings', 'CheatPeopleRule', 'CheatPeopleCoursePass', 'CheatActorDamage', 'CheatInmateDamage',
            'CheatRoomContraband', 'CheatGangThrownContraband', 'CheatThrownContraband', 'CheatPersonalHealth', 'CheatProtectionMode', 'CheatCourseTypeMask', 'CheatCourseTypes', 'CheatProtectionActive')
 
 
@@ -194,6 +195,8 @@ def prepare(image, exports=None):
     entries = {name: origin + offset for name, offset in payload['procedures'].items()}
     for start, end, unwind in payload['runtime']:
         image.add_runtime_function(origin + start, origin + end, unwind=bytes.fromhex(unwind))
+    from features.cheat_persistence.feature import register
+    register(image, entries['SavePeopleSettings'], entries['LoadPeopleSettings'], bind=entries['BindPeopleSettings'])
     reset = image.add_code(lambda start: world_gate(start, state, epoch), unwind_from=WORLD_INIT)
     image.patch(WORLD_INIT, WORLD_STOCK, b'\xf8' + relative(b'\x0f\x83', WORLD_INIT + 1, reset))
     movement = image.add_code(lambda start: move_gate(start, state), unwind_from=MOVE)

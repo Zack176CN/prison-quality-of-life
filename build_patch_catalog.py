@@ -373,11 +373,12 @@ def generate_build(build: str, source: bytes, features: dict, cleanup_constructi
         else:
             add_feature_edits(image, by_feature, feature, apply)
 
-    research_persistence = getattr(image, 'research_persistence', None)
+    from features.cheat_persistence.feature import callbacks as cheat_world_callbacks
+    research_persistence = cheat_world_callbacks(image)
     if purchase_persistence is not None or research_persistence:
         from features.fertilizer_bulk_purchase.feature import attach_policy_persistence
         # Cheats-only installations still use the same pair of world save hooks;
-        # no agricultural runtime is required to persist research prerequisites.
+        # no agricultural runtime is required to persist cheat rules.
         entries = purchase_persistence or {'SaveOrderProperties': 0x7C9490, 'LoadOrderProperties': 0xED4F0}
         start = len(image.edits)
         attach_policy_persistence(image, entries, after_load=reset_sprinkler_reservations,
@@ -511,6 +512,8 @@ def main() -> None:
     previous_collector_reentry = load_legacy_catalog("legacy_before_collector_reentry.json")
     previous_shared_needs = load_legacy_catalog("legacy_before_shared_needs.json")
     previous_needs_columns_utilities = load_legacy_catalog("legacy_before_needs_columns_utilities.json")
+    previous_cheat_persistence = load_legacy_catalog("legacy_before_cheat_persistence.json")
+    previous_needs_blank_guard = load_legacy_catalog("legacy_before_needs_blank_guard.json")
     previous_fertilizer_packing = load_legacy_catalog("legacy_before_dynamic_fertilizer_packing.json")
     previous_stock_consolidation = load_legacy_catalog("legacy_before_shed_stock_consolidation.json")
     previous_farm_capacity = load_legacy_catalog("legacy_before_configurable_shed_capacity.json")
@@ -565,6 +568,8 @@ def main() -> None:
             sprinkler_feature=True, fertilizer_capacity=True, crop_logistics=True, enhancements=enhancements)
         source_hash = record["sourceSha256"]
         record["previousNativeEnhancementLayouts"] = [
+            previous_cheat_persistence[source_hash],
+            previous_needs_blank_guard[source_hash],
             previous_needs_columns_utilities[source_hash],
             previous_shared_needs[source_hash],
             previous_collector_reentry[source_hash],

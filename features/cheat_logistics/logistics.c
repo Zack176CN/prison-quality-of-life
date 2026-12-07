@@ -689,3 +689,51 @@ bool CheatBatchLogistics(const CheatRequest *request, uint32_t scope, CheatBatch
     }
     return true;
 }
+
+#include "../cheat_persistence/persistence.h"
+/* Fixed-width field keys avoid formatting/runtime dependencies in the payload. */
+static void setting_key(char *key, char domain, unsigned row, unsigned field) {
+    key[0]='Q'; key[1]=domain; key[2]=(char)('A'+row/26);
+    key[3]=(char)('A'+row%26); key[4]=(char)('A'+field); key[5]=0;
+}
+static void save_field(void *root, char domain, unsigned row, unsigned field, int32_t value) {
+    char key[6]; setting_key(key,domain,row,field); QolSaveInt(root,key,value);
+}
+static int32_t load_field(void *root, char domain, unsigned row, unsigned field, int32_t fallback) {
+    char key[6]; setting_key(key,domain,row,field); return QolLoadInt(root,key,fallback);
+}
+
+void SaveLogisticsSettings(Byte *world, void *root) {
+    const ProtectionState *s=&CheatCropProtection;
+    uint32_t count=world && s->world==world && (s->enabled_at<0 || relevant_protection(world)) ? s->count : 0;
+    QolSaveInt(root,"QLogistics",1); QolSaveInt(root,"QWitherCount",count);
+    for(unsigned i=0;i<count;++i) {
+        Rectangle r=s->regions[i];
+        save_field(root,'L',i,0,r.left);save_field(root,'L',i,1,r.top);
+        save_field(root,'L',i,2,r.right);save_field(root,'L',i,3,r.bottom);
+    }
+}
+void LoadLogisticsSettings(Byte *world, void *root) {
+    ProtectionState *s=&CheatCropProtection;
+    s->world=world; s->grid=NULL; s->enabled_at=-1; s->count=0;
+    CheatForcedSprinkler=NULL;
+    if(QolLoadInt(root,"QLogistics",0)!=1) return;
+    uint32_t count=QolLoadInt(root,"QWitherCount",0);
+    if(count>ProtectedRegionCount) return;
+    for(unsigned i=0;i<count;++i) {
+        Rectangle r={load_field(root,'L',i,0,-1),load_field(root,'L',i,1,-1),
+            load_field(root,'L',i,2,-1),load_field(root,'L',i,3,-1)};
+        if(r.left>=0 && r.top>=0 && r.right>=r.left && r.bottom>=r.top &&
+            r.right<4096 && r.bottom<4096) s->regions[s->count++]=r;
+    }
+}
+
+/* Called after the native loading barrier, never while an old grid is in use. */
+void BindLogisticsSettings(Byte *world) {
+    ProtectionState *s=&CheatCropProtection;
+    if(!world || s->world!=world || s->enabled_at>=0) return;
+    const Byte *grid=GET(const Byte *,world,0x48e8);
+    double now=GET(double,world,0x80);
+    if(!grid || !(now>=0.0)) return;
+    s->grid=grid; s->enabled_at=now;
+}

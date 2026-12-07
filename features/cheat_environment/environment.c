@@ -412,3 +412,47 @@ bool CheatBatchEnvironment(const CheatRequest *request, uint32_t scope, CheatBat
     return world && request && result && request->id == 22 &&
         control_doors(world, synchronize(world), request, scope, result) >= 0;
 }
+
+#include "../cheat_personnel/persist_fields.h"
+void BindEnvironmentSettings(Byte *world){
+    EnvironmentState *s=&CheatEnvironmentState;if(s->world!=world||s->tiles)return;
+    s->tiles=READ(const Byte *,world,0x48e8);s->clock=READ(double,world,0x80);
+    uint32_t kept=0;
+    for(uint32_t i=0;i<s->door_count;++i){
+        const DoorOverride p=s->doors[i];Byte *door=ResolveObject(world,&p.handle);
+        if(!door||door[0x6c]||door[0x70]||!IsDoorKind(READ(uint32_t,door,0x40)))continue;
+        const uint32_t actual=READ(uint32_t,door,0x27c);
+        if(actual!=p.prior&&actual!=p.placed)continue;
+        WRITE(uint32_t,door,0x27c)=p.placed;s->doors[kept++]=p;
+    }
+    s->door_count=kept;if(s->reveal)RefreshVisibility(world);
+}
+void SaveEnvironmentSettings(Byte *world,void *root){
+    const EnvironmentState *s=&CheatEnvironmentState;const bool pending=world&&s->world==world&&!s->tiles;
+    const bool valid=pending||(world&&s->world==world&&s->tiles==READ(const Byte *,world,0x48e8));
+    pf_save(root,'E',0,0,1);pf_save(root,'E',0,1,valid&&s->reveal);pf_save(root,'E',0,2,valid&&s->pause_events);
+    pf_save(root,'E',0,3,valid&&s->hold_weather);pf_save(root,'E',0,4,valid&&s->highlight);
+    uint32_t n=0;
+    if(valid)for(uint32_t i=0;i<s->door_count;++i){
+        const DoorOverride p=s->doors[i];const Byte *door=pending?0:ResolveObject(world,&p.handle);const uint32_t placed=p.placed&0x7fffffff;
+        if(!pending&&(!door||door[0x6c]||door[0x70]||!IsDoorKind(READ(uint32_t,door,0x40))))continue;
+        const uint32_t actual=pending?placed:READ(uint32_t,door,0x27c);
+        /* CheatSavePrison temporarily writes the original mode before native serialization. */
+        if(actual!=placed&&(!(p.placed&0x80000000)||actual!=p.prior))continue;
+        pf_save64(root,'E',++n,0,p.handle);pf_save(root,'E',n,2,p.prior);pf_save(root,'E',n,3,placed);
+    }
+    pf_save(root,'E',0,5,n);
+}
+void LoadEnvironmentSettings(Byte *world,void *root){
+    EnvironmentState *s=&CheatEnvironmentState;
+    s->world=world;s->tiles=0;s->clock=0;s->door_count=0;s->reveal=s->pause_events=s->hold_weather=s->highlight=false;
+    if(!world||pf_load(root,'E',0,0,0)!=1)return;
+    s->reveal=pf_load(root,'E',0,1,0)==1;s->pause_events=pf_load(root,'E',0,2,0)==1;
+    s->hold_weather=pf_load(root,'E',0,3,0)==1;s->highlight=pf_load(root,'E',0,4,0)==1;
+    const uint32_t n=pf_load(root,'E',0,5,0);if(n>DoorLimit)return;
+    if(n&&!s->doors)s->doors=AllocateNative(DoorLimit*sizeof(*s->doors));if(n&&!s->doors)return;
+    for(uint32_t i=1;i<=n;++i){DoorOverride p={pf_load64(root,'E',i,0,UINT64_MAX),pf_load(root,'E',i,2,3),pf_load(root,'E',i,3,0)};
+        if((uint32_t)p.handle==UINT32_MAX||(uint32_t)(p.handle>>32)>=1048576||p.prior>2||p.placed<1||p.placed>2)continue;
+        s->doors[s->door_count++]=p;
+    }
+}

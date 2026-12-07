@@ -7,13 +7,13 @@ from ..cheat_panel.services import link_payload
 from patch_image import near_jump
 
 HERE = Path(__file__).parent
-SYMBOLS = dict(Game=0xD57900, AllocateEconomy=0x8F261C, AddTransaction=0x5A0410,
+SYMBOLS = dict(InsertSaveProperty=0x1610E0, FindSaveProperty=0x161040, Game=0xD57900, AllocateEconomy=0x8F261C, AddTransaction=0x5A0410,
                NativeGrowth=0x591BF0, NativeCompostFactor=0xB1B5C8, NativePremiumFactor=0xB1B6A4,
                ResolveEconomyObject=0x7BADC0, IsDoorKind=0x7DD6B0, IsUtilityBuildItem=0x1F4E70,
                CanRepair=0x7DE580, IsObjectMenuItem=0x22E530,NativeWorkRate=0x7AD040,
                NativeChangeStack=0x729B10, NativeRemoveStock=0x7BAC70,
                NativeChangeTerrain=0x605740,IsWallMaterial=0x60A800)
-EXPORTS = ('CheatEconomyActive','CheatEconomyRule','EconomyTransaction','EconomyYield','EconomyGrowth','EconomyProtect',
+EXPORTS = ('SaveEconomySettings','LoadEconomySettings','CheatEconomyActive','CheatEconomyRule','EconomyTransaction','EconomyYield','EconomyGrowth','EconomyProtect',
            'EconomyGrant','EconomyWorkRate','EconomyFarmStack','EconomyFarmDose','EconomyInfiniteStock',
            'EconomyWallProtected','EconomyHazardTerrain')
 
@@ -26,6 +26,9 @@ def prepare(image, exports=None):
     bindings = SYMBOLS | {key: image.add_zeroed_state(size) for key,size in
                            (('EconomyRules',8),('EconomyWorld',8),('EconomyTreeFactor',4))}
     proc = link_payload(image,json.loads((HERE/'rules.json').read_text(encoding='utf-8')),bindings)
+    from ..cheat_persistence.feature import register
+    register(image, proc['SaveEconomySettings'], proc['LoadEconomySettings'])
+    image.cheat_reset_slots = getattr(image, 'cheat_reset_slots', []) + [bindings['EconomyWorld']]
     from .materials import prepare as preserve_materials
     proc.update(preserve_materials(image,proc))
 

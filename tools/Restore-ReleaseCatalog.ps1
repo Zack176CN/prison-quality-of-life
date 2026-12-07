@@ -1,9 +1,12 @@
-﻿[CmdletBinding()]
-param([string]$OutputPath)
+[CmdletBinding()]
+param(
+ [string]$OutputPath,
+ [ValidatePattern('^1\.6\.[0-9]+$')][string]$Version = '1.6.17'
+)
 $ErrorActionPreference = 'Stop'
 if ([IntPtr]::Size -ne 8) {
  $native = Join-Path $env:WINDIR 'Sysnative/WindowsPowerShell/v1.0/powershell.exe'
- $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath)
+ $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath, '-Version', $Version)
  if ($OutputPath) { $arguments += @('-OutputPath', $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputPath)) }
  & $native @arguments
  exit $LASTEXITCODE
@@ -11,9 +14,15 @@ if ([IntPtr]::Size -ne 8) {
 $project = Split-Path -Parent $PSScriptRoot
 if (-not $OutputPath) { $OutputPath = Join-Path $project 'catalog/patches.json' }
 $OutputPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputPath)
-$packedPath = Join-Path $project 'catalog/releases/v1.6.16.qcp'
-$expectedPacked = '320bbba4bc28ee3108e0eb0049474793e791eb9c47b75cfe524c8ad2d77d5591'
-$expectedJson = 'cc498e90e350f87f42022b5feeb508510905f2e1e8efd5ca10e4b8e50f7eef49'
+# Versioned provenance keeps earlier shipped resources independently restorable.
+$proofPath = Join-Path $project ('docs/release-' + $Version + '-provenance.json')
+$proof = Get-Content -LiteralPath $proofPath -Raw -Encoding UTF8 | ConvertFrom-Json
+if ($proof.version -ne $Version) { throw 'Provenance version mismatch.' }
+$packedPath = Join-Path $project ('catalog/releases/v' + $Version + '.qcp')
+$expectedPacked = $proof.packedSha256
+$expectedJson = $proof.canonicalSha256
+$expectedBytes = [long]$proof.canonicalBytes
+if ((Get-Item -LiteralPath $packedPath).Length -ne $proof.packedBytes) { throw 'Release resource size mismatch.' }
 if ((Get-FileHash -LiteralPath $packedPath -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expectedPacked) { throw 'Release resource checksum mismatch.' }
 $build = Join-Path $project 'build'
 [IO.Directory]::CreateDirectory($build) | Out-Null
@@ -32,7 +41,7 @@ try {
  finally { $source.Dispose() }
  try { $destination = [IO.File]::Create($temporary); try { $json.CopyTo($destination) } finally { $destination.Dispose() } }
  finally { $json.Dispose() }
- if ((Get-Item -LiteralPath $temporary).Length -ne 117106392 -or (Get-FileHash -LiteralPath $temporary -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expectedJson) { throw 'Restored JSON checksum mismatch.' }
+ if ((Get-Item -LiteralPath $temporary).Length -ne $expectedBytes -or (Get-FileHash -LiteralPath $temporary -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expectedJson) { throw 'Restored JSON checksum mismatch.' }
  # Exercise both APIs: the existing raw loader and the embedded packed loader.
  $raw = [IO.File]::OpenRead($temporary)
  try { $catalog = $assembly.GetType('PrisonQoL.PatchCatalog').GetMethod('Load').Invoke($null, @($raw)) }
@@ -42,7 +51,7 @@ try {
  finally { $source.Dispose() }
  if (Test-Path -LiteralPath $OutputPath) { [IO.File]::Replace($temporary, $OutputPath, [NullString]::Value) }
  else { [IO.File]::Move($temporary, $OutputPath) }
- [pscustomobject]@{ path=$OutputPath; bytes=117106392; sha256=$expectedJson; rawAndPackedLoad=$true }
+ [pscustomobject]@{ version=$Version; path=$OutputPath; bytes=$expectedBytes; sha256=$expectedJson; rawAndPackedLoad=$true }
 } finally {
  if (Test-Path -LiteralPath $temporary) { Remove-Item -LiteralPath $temporary }
  if (Test-Path -LiteralPath $library) { Remove-Item -LiteralPath $library }

@@ -282,12 +282,7 @@ static void research_resized(uint8_t *before, uint8_t *after) {
     CheatResearchSettings.world=after;CheatResearchSettings.grid=*(const void **)(after+0x48e8);
 }
 extern bool ResearchCompleteChain(void *, int32_t, bool);
-typedef struct { char text[16]; uint64_t length, capacity; } ResearchSaveKey;
-extern uint8_t *InsertSaveProperty(void *, const ResearchSaveKey *);
-extern const uint8_t *FindSaveProperty(void *, const ResearchSaveKey *);
-static ResearchSaveKey research_save_key(void) {
-    ResearchSaveKey k = {{'Q','o','L','R','e','s','e','a','r','c','h','O','p','e','n',0},15,15}; return k;
-}
+#include "../cheat_persistence/persistence.h"
 static bool research_waiver(uint8_t *world) {
     if (!world || CheatResearchSettings.world != world || CheatResearchSettings.enabled != 1) return false;
     const void *grid = *(const void **)(world + 0x48e8);
@@ -297,19 +292,29 @@ static bool research_waiver(uint8_t *world) {
     if (!CheatResearchSettings.grid) CheatResearchSettings.grid = grid;
     return CheatResearchSettings.grid == grid;
 }
+/* Keep the legacy key while adding the independent construction settings. */
 void SaveResearchSettings(uint8_t *world, void *root) {
-    if (!world || !root || CheatResearchSettings.world != world) return;
-    ResearchSaveKey key = research_save_key();
-    if (!research_waiver(world) && !FindSaveProperty(root, &key)) return;
-    uint8_t *property = InsertSaveProperty(root, &key);
-    if (property) { *(uint32_t *)(property+0x20)=1; *(uint32_t *)(property+0x24)=research_waiver(world); }
+    const bool research_active = world && CheatResearchSettings.world == world &&
+        CheatResearchSettings.enabled == 1 && (!CheatResearchSettings.grid ||
+            CheatResearchSettings.grid == *(const void **)(world + 0x48e8));
+    QolSaveInt(root, "QoLResearchOpen", research_active);
+    const bool active = world && CheatConstructionSettings.world == world;
+    QolSaveInt(root, "QoLBuildFree", active && CheatConstructionSettings.free_construction);
+    QolSaveInt(root, "QoLUtilities", active ? CheatConstructionSettings.ignore_utilities & 3 : 0);
+    QolSaveInt(root, "QoLRoomSize", active && CheatConstructionSettings.ignore_room_size);
 }
 void LoadResearchSettings(uint8_t *world, void *root) {
-    CheatResearchSettings.world=world; CheatResearchSettings.grid=NULL;
-    CheatResearchSettings.enabled=0;
+    CheatConstructionSettings = (ConstructionSettings){0};
+    CheatConstructionSettings.world = world;
+    CheatResearchSettings = (ResearchSettings){0};
+    CheatResearchSettings.world = world;
     if (!world || !root) return;
-    ResearchSaveKey key=research_save_key();const uint8_t *p=FindSaveProperty(root,&key);
-    if(p && *(const uint32_t *)(p+0x20)==1 && *(const uint32_t *)(p+0x24)==1)CheatResearchSettings.enabled=1;
+    CheatConstructionSettings.free_construction = QolLoadInt(root, "QoLBuildFree", 0) == 1;
+    int32_t utilities = QolLoadInt(root, "QoLUtilities", 0);
+    CheatConstructionSettings.ignore_utilities = utilities >= 0 && utilities <= 3 ? (uint8_t)utilities : 0;
+    CheatConstructionSettings.ignore_room_size = QolLoadInt(root, "QoLRoomSize", 0) == 1;
+    CheatConstructionSettings.room_world = CheatConstructionSettings.ignore_room_size ? GameEntitlements : NULL;
+    CheatResearchSettings.enabled = QolLoadInt(root, "QoLResearchOpen", 0) == 1;
 }
 /* Installed only at native research-menu and research-progression call sites.
    Other gameplay completion/entitlement consumers keep the original routine. */

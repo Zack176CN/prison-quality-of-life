@@ -405,7 +405,9 @@ static void draw_status(Rect status, uint32_t mode) {
     button(status_button(status, 1), &cancel_label, true);
 }
 
+extern void BindCheatSettings(void);
 void DrawCheatPanel(void) {
+    BindCheatSettings();
     const Byte *world = current_world();
     synchronize(world);
     if (can_show(world)) {

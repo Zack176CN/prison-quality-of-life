@@ -11,11 +11,13 @@ from features.cheat_panel.services import link_payload
 HERE = Path(__file__).resolve().parent
 AVAILABLE = tuple(range(31, 44))
 EXPORTS = (
+    'SavePowerSettings', 'LoadPowerSettings', 'BindPowerSettings',
     'CheatPowerActive', 'CheatPowerRule', 'PowerRegular', 'PowerBackupUpdate', 'PowerRenewable', 'PowerDemandUpdate', 'PowerDemandCheck',
     'PowerBatteryUpdate', 'PowerTransformerOutput', 'PowerGridRebuild', 'PowerFinishGrid',
     'PowerCollisionFirst', 'PowerCollisionSecond', 'PowerStationOverload', 'PowerCanDraw',
 )
 STOCK = {
+    'InsertSaveProperty': 0x1610E0, 'FindSaveProperty': 0x161040,
     'Game': 0xD57900,
     'BatteryVtable': 0xAF0218,
     'TransformerVtable': 0xB0F450,
@@ -168,6 +170,9 @@ def prepare(image, exports=None):
     state = image.add_zeroed_state(48)
     payload = json.loads((HERE / 'power.json').read_text(encoding='utf-8'))
     linked = link_payload(image, payload, STOCK | {'PowerRules': state})
+    from ..cheat_persistence.feature import register
+    register(image, linked['SavePowerSettings'], linked['LoadPowerSettings'], bind=linked['BindPowerSettings'])
+    image.cheat_reset_slots = getattr(image, 'cheat_reset_slots', []) + [state + 8]
     for site, native, hook in (
         (0x6975A3, 'StockRenewablePower', 'PowerRenewable'),
         (0x7E23E0, 'StockPowerSourceUpdate', 'PowerBackupUpdate'),

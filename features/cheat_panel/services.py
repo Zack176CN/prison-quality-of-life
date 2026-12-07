@@ -61,6 +61,8 @@ def prepare(image, optional_bindings):
         bindings[name] = entry
         available.update(kinds)
 
+    from ..cheat_persistence.feature import install_world_reset
+    install_world_reset(image)
     mask = sum(1 << item for item in available)
     bindings['CheatAvailable'] = image.add_code(lambda _: struct.pack('<I', mask))
     if 'CheatEventName' not in selectors:

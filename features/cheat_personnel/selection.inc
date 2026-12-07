@@ -199,7 +199,7 @@ static void prune_person_policies(Byte *world) {
     }
 }
 static uint64_t person_need_mask(const Byte *actor, double clock) {
-    if (!people_same_world(current_world()) || !PeopleState.policy_count) return 0;
+    if (!people_same_world(current_world()) || !PeopleState.policy_count || !people_resolve((Byte *)current_world(),GET(uint64_t,actor,0x38),2)) return 0;
     const PersonNeedPolicy *policy=find_person_policy(GET(uint64_t,actor,0x38),false);
     return policy ? policy->frozen | active_person_satisfied(policy,clock) : 0;
 }
