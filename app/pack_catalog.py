@@ -82,13 +82,26 @@ def encode(document):
                 refs = tuple(refs)
                 append_ids[value] = intern((b"b", refs), (b"b", refs))
             return append_ids[value]
-        tag = b"s" if isinstance(value, str) else b"v"
+        if isinstance(value, str):
+            if value not in node_ids:
+                return intern(value, (b"s", json_bytes(value)))
+            return node_ids[value]
         literal = json_bytes(value)
-        return intern((tag, literal), (tag, literal))
+        return intern((b"v", literal), (b"v", literal))
 
     root = visit(document)
     if not 1 <= len(nodes) <= MAX_NODES or len(chunks) > MAX_CHUNKS:
         raise ValueError("Catalog dictionary exceeds the decoder limits")
+    # Historical layouts share code sequences even when their 96-byte boundaries
+    # shift. Keep blocks with the same smallest 12-byte window near each other
+    # so gzip can reuse those sequences within its 32 KiB history.
+    def chunk_key(block):
+        return min((block[i:i + 12] for i in range(len(block) - 11)), default=block)
+
+    chunks.sort(key=chunk_key)
+    wire_ids = [0] * len(chunks)
+    for wire_id, block in enumerate(chunks):
+        wire_ids[chunk_ids[block]] = wire_id
     output = io.BytesIO()
     output.write(MAGIC)
     output.write(U32.pack(root) + U32.pack(len(nodes)) + U32.pack(len(chunks)))
@@ -97,6 +110,8 @@ def encode(document):
         if tag in (b"s", b"v"):
             output.write(value)
         else:
+            if tag == b"b":
+                value = (wire_ids[index] for index in value)
             for index in value:
                 output.write(U32.pack(index))
     for chunk in chunks:
@@ -134,7 +149,7 @@ def verify_roundtrip(binary, expected):
                 raise ValueError("Invalid object pairs")
             if count > len(binary) // 4:
                 raise ValueError("Oversized reference array")
-            value = tuple(integer() for _ in range(count))
+            value = struct.unpack(f"<{count}I", read(count * U32.size))
             limit = chunk_count if tag == b"b" else index
             if any(ref >= limit for ref in value):
                 raise ValueError("Invalid or cyclic catalog reference")

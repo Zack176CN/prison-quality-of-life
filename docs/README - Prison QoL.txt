@@ -1,558 +1,869 @@
-生活与质量更新 · Prison Quality of Life 1.6.17
-适用于《监狱建筑师》Windows Steam x64 构建 10630057。支持原版和已识别的 Tyr 1.5.0 配置。通过独立管理器 Prison QoL.exe 应用补丁，再从 Steam 正常启动。
-本版主要新增持续作弊规则随监狱保存、重载恢复、取消结果保存及旧档缺失记录回退。原有15分类作弊、农业、调度和安装操作保留。
-
-下载、安装与升级
-1. 任选一种方式获取管理器。
-   • Steam 创意工坊。点击「订阅」，启动游戏，等待模组下载完成，再保存退出。在资源管理器地址栏粘贴下方路径。
-     %LOCALAPPDATA%\Introversion\Prison Architect\mods\-451698453\data\prisonqol
-   • GitHub。在 https://github.com/Zack176CN/prison-quality-of-life/releases/tag/v1.6.17 的 Assets 下载 Prison-QoL-1.6.17-Windows-x64.zip，完整解压。订阅目录未出现时也可用此法。
-2. 保存并完全退出游戏，再双击对应目录里的 Prison QoL.exe。
-3. 管理器右上角可切换简体中文和 English。点「安装说明」可查看安装步骤，点各选项旁的「详情」可查看使用条件和游戏内设置位置。
-4. 核对自动识别的安装路径和版本。点「自动检测」可重新搜索，或点「选择目录…」指定含 Prison Architect64.exe 的文件夹。在 Steam 库右键《监狱建筑师》，点「管理 → 浏览本地文件」即可找到。
-5. 用左侧菜单切换「常用功能」「出货调度」「作物管理」「性能优化」「补丁修复」和「作弊」，勾选所需选项。「全选」勾选各分类的兼容功能，已有的容量方案和取样快捷键继续沿用。性能选项默认关闭。核对后点「应用」，成功后从 Steam 启动。
-6. 首次使用时默认勾选出货调度、调度台和均衡取货，容量采用首选方案。已有出货调度配置时，均衡取货沿用已应用的选择。已恢复原文件或只应用过其他功能时，均衡取货显示为预选项，开启「出货调度」后才能应用。
-7. 升级时请保留游戏目录中的 Prison QoL Backup。打开新版管理器，核对读到的选项，再次点「应用」。首次应用时，管理器会把应用前的原版或 Tyr 游戏文件存入该目录。需要恢复时，先退出游戏，再点击「恢复原文件」。
-
-建造交互
-• 建门和墙前自动清理树木。墙线可直接拖过树木或树桩，无障碍的墙格先派工，受阻的墙格清理后各自派工。门会等整个占地清理完。同种墙线重复规划时只提交新增格。旧存档中尚未结算的计划也会扣除跳过的重复格费用。
-• 地图物件取样。勾选并应用后，将光标指向已放置的物件、门、墙壁、围栏或地板，按鼠标中键，或使用管理器中自选的快捷键。游戏打开对应的物品、墙壁和门、地板或公用设施栏，滚到所选条目并高亮。选项会沿用原版的内容和研究限制。物件与地板重叠时优先取样物件。
-• 取样后的菜单。如果目标被当前筛选隐藏，会先调整相关的物件类型或内容包筛选。目标仍被搜索词隐藏时才清空搜索词。自选快捷键在搜索框内可照常输入。
-• 拼音搜索。启用并应用后，在物品、房间、墙壁和门、地板或快速建造的原版搜索框输入中文名、无声调全拼或首字母。例如 guidian 和 gd 都可查找「跪垫」，jiaoshi 和 js 可查找「教室」。支持大小写，ü 可写成 v。首字母可能匹配多个项目，游戏原有分类和内容限制照常生效。
-• 右键取消选中物品。启用并应用后，从建造栏或用地图取样选中物品，然后在地图上右键单击。游戏先按原版规则处理该次右键的工单取消，再清除建造预览及高亮，保留建造栏、标签页和搜索词。墙壁、门、地板和普通公用设施也可这样取消。按住右键拖动、搬动物件和设施连线沿用原版操作。
-
-游戏内作弊需求与数值
-• 满足员工或囚犯需求：每页共用一个「持续满足」开关和一组小时数。默认只满足一次；开启持续并填写 1–720 游戏小时，本次勾选需求统一使用该时长。需求按三列浏览，左右按钮每次移动一列，末端保留最后一组内容。全选、清空只改待提交目标。
-• 建造与拆装、收入、生长和产量等数值分栏分别编辑、保留自己的草稿，不使用共用倍率。
-
-作物管理与农业政策
-1. 退出游戏，打开管理器，在「体验优化」打开「作物管理」总开关，勾选需要的子项，点击「应用」，再从 Steam 启动。关闭总开关后，九项子功能停用，保留原有选择。
-2. 喷洒播种与自动购种。勾选时会一并启用自动补种。在「报告 → 政策 → 农业政策」开启「不间断种植」。在种植区建小屋并给喷洒装置接通供水。装置按覆盖内空地的品种记录补种，每格消耗该地块所属区小屋的一粒对应种子。同一台装置覆盖多个种植区时，每个区各用自己的库存。无品种记录的地块需要先手动选种。
-3. 自动购买种子。在同一页把标尺设为每种每单 1–100 粒，拨到最左端可关闭采购。「种子购买频率」可选 30 游戏分钟或 1–24 游戏小时，默认 2 小时。品种由小屋所在种植区的植株、待补种记录和种植工单决定。
-4. 喷洒施肥和肥料自动补货。先在「不间断施肥」选堆肥或优质肥料，再设置购肥量与频率。每成功施肥一格从地块所属区的小屋取一袋。一区缺少所选肥料时，仍可喷水，覆盖的其他区有料就照常施肥。自动采购直接入下单的小屋，按该品种余量、可用箱位和资金限制数量，入库后才扣款。开启自定义小屋容量会把货位从 5 增为 6，给同时保留常见四种种子和两种肥料留出空间。肥料、果实种子和农作物种子仍逐品种计数，默认 2,000 袋、200 粒和 500 粒，各可设 1–5,000。
-5. 农业自动化优先。可运行且覆盖目标的设备优先。喷洒装置可接手只绑定闲置物资的种植和施肥工单，包括闲置货箱原先绑定在其他小屋的情况。设备按目标格所属区取货，已经派人、正在执行、提高优先级或占用整箱搬运的工作照常。设备无法完成时可由员工补位。启用「自动装置频率」后，可在农业政策选原版、30 游戏分钟或 1–24 游戏小时。
-6. 待补种记录与搜查保护。农田、菜园、花园、果园的原品种记录随监狱保存。农田和菜园收获后也可按记录接续种植。按类勾选搜查保护后，警卫仍会搜查及没收违禁品。自动收集器扩容提高箱位数，每箱容量沿用原版。
-7. 收割后补喷。沿用「喷洒播种与自动购种」和「不间断种植」。自动镰刀或移动收割装置收完且旧苗已清理时，供水正常的喷洒装置为覆盖内的收割格补种、浇水，每格取同区小屋一粒对应种子。启用自动施肥且有政策指定的肥料时，每格再取一袋。正常喷洒周期照旧。收割过程中重载存档时，该次仍走原有补种流程。
-8. 人工备用量。在农业政策里，开启肥料自动补货可调「小屋肥料人工备用量」，开启喷洒播种与自动购种可调「每种种子人工备用量」。均可设 0–100，各小屋按品种独立计算，默认每种肥料 100 袋、每种种子 10 粒。打开小屋选项，可让本屋依次选跟随政策、0、10、25、50 或 100。人工每单只领一份，已领取或待退回的物资仍计入补货库存。启用小屋扩容后，悬停可查看设备、人工和已领取的数量。相关设置与领用记录随存档保存。
-
-帮派、员工栏与性能修复
-• 在管理器开启「帮派囚犯分类」。解锁部署后，用各帮派或「全部帮派」图标给区域分配范围。牢房和食堂分配沿用正常规则及原有条件。紧急命令、定时搜查和课程筛选也可选择帮派范围。
-• 「员工信息栏」显示除警卫和囚犯以外的员工可用／总人数。悬停查看各岗位需要休息、休息中和待命的人数。
-• 「修复批量复制建造后持续掉帧」默认开启。大型存档写入和改造课程讲师查找是独立的性能选项，默认关闭。适用场景和基准记录可在源码页查看。
-
-使用出货调度台、自动派车和均衡取货
-1. 从独立的旧物流模组迁移时，先在「保存监狱」另存一份备份。若使用旧模组的调度台，关闭自动调度和均衡取货，停止手动派车，等额外车驶离，再拆除旧调度台并保存迁移用存档。在「附加功能 → 模组」停用旧 12 格、16 格和 Outbound Logistics - Dispatch，完全退出。应用新版后直接从 Steam 启动，停用旧 Start Balanced Logistics.cmd。首次重载若提示缺少模组，请核对是否为刚停用的旧模组。确认存档使用新版功能后，可在 Steam 的对应旧条目退订。
-2. 在管理器勾选「出货调度」及其下的「出货调度台」。想轮流清运垃圾和出口货物时，同时勾选「均衡取货」。点击「应用」，从 Steam 启动并载入监狱。
-3. 在「物件」栏搜索「出货调度台」，也可在送货区、垃圾区或出货区的推荐物件中找到它。造价 200，占一格，可建在室内、室外或区域外。建成后选中设备。
-4. 点击「召唤一辆货车」或「召唤两辆货车」。队列最多等待 5 辆，每次加派至少间隔 5 个游戏分钟。「货车上限」可设为 1–5，已进场的供给货车也会计入。道路入口被占用时，请等现有车辆通过。
-5. 反复点击「自动调度」在关闭和每 15、30、60 游戏分钟检查之间切换。点击「积压门槛」选择 4、8 或 16 堆（默认 8 堆）。达到门槛时每次尝试加派一辆。保持停靠点和垃圾区、出货区可用。
-6. 看菜单底部的「垃圾积压」「出货积压」和「最近调度」。积压统计覆盖停靠点服务的区域。加载后暂时显示「待统计」时，让游戏时间推进。「最近调度」可看到请求入队、发车、等待间隔、入口被占用、达到上限或未达门槛等结果。
-7. 在设备菜单启用「均衡取货」。两类都有积压时，加派车交替专收垃圾或出口货物。只有一类积压时，车辆按通常规则取货。
-8. 同一座监狱的各台共用设置。用「保存监狱」保存自动调度、均衡取货、货车上限、积压门槛和首选方案的车长，再次载入时会读回。排队等待发出的手动请求在重新载入时清空，需要时重新下单。
-9. 升级后可保留旧档内已建好的原生调度台。没有调度记录的监狱从原默认设置开始，选定设置后保存一次即可。
-
-选择 8、12 或 16 格货车
-• 首选方案在管理器启用后，选中已建成的调度台，点击「车长」在标准 8 格、中型 12 格、加长 16 格间循环。新加派的车辆使用所选车型。车长随监狱保存，重载后仍用于新派车辆。正常送货车保持原版 8 格。
-• 备选方案在管理器设置。退出游戏，在「出货调度 → 供给货车容量」选「备选方案」，再选「游戏默认（原版 8 格）」「固定容量（12 格）」或「固定容量（16 格）」。固定容量也用于正常送货车。车身沿用原版，车上画面只显示前 8 个货位，可用车辆提示核对货量。
-• 切换方案前，关闭自动调度，停止添加请求，等队列处理完并让现有车辆离场，再保存退出。要在同一存档里关闭调度台补丁，请先拆除全部调度台并存档。
-
-逻辑桥信号传播优化
-• 默认关闭。频繁向大片连线传播时适合常驻，保留原版信号值与传播顺序。低负载收益尚无实测，建议保持关闭。
-• 同一大型电路存档的两轮原版 10 倍速对照中，实际模拟推进提高 27.45%–34.81%，FPS 提高 38.32%–46.93%。p95 帧时间缩短 7.52–9.15 ms，p99 缩短 8.74–9.53 ms。
-
-施工、课程与恢复
-• 「砍树后不留树桩」保留工人砍伐和木材产出，砍完时不再生成新树桩。
-• 「自动替换已安装的旧门」支持单格和双格门。选另一种门后单击旧门占用格，或选墙壁工具点按或拖过旧门。旧门在新门或墙体完工后打包。要封住整个双格门洞，用墙工具拖过两格。新门的相邻占用格仍须可施工。
-• 开启「建门和墙前自动清理树木」后，可将门或墙安排在有树木或树桩的格子。无障碍墙格可先施工，其余墙格清理后逐格进队列。门会等到整个占地清理完。同种墙重复规划只提交新增格。关闭施工补丁前先完成或取消相关任务。
-• 「修复改造计划进度保存」在刷新名单时采用课程额定人数，适用于三振出局计划（Second Chances）和鲜花疗法（Going Green）。应用后在游戏中照常开课，可继续积累存档中已有的进度。曾手动覆盖 data/reform_programs_dlc.txt 的玩家可备份并移出覆盖文件以使用原版器材要求。
-• 「员工死亡士气惩罚逐渐消退」每过 1,440 游戏分钟减轻 1 点，沿用原版死亡统计和无事故奖励。识别到 Tyr 的对应选项时本项会变灰。若要改用本补丁，先退出游戏并恢复应用前的 Tyr 文件，在 Tyr 关闭 Staff death morale penalty fades，再回到本管理器应用。
-• 需要停用所有补丁时，完全退出游戏后打开管理器点「恢复原文件」。完成后可退订。每次 Steam 校验或更新游戏文件后，都可以重新打开管理器核对状态。
-
-English · Prison Quality of Life 1.6.17
-For Windows Steam x64 build 10630057, stock and supported Tyr 1.5.0 profiles. Apply your choices in Prison QoL.exe, then launch through Steam.
-This release mainly adds ongoing cheat rules saved with each prison, restored on reload, saved cancellations and old-save fallback. Existing cheats, farming, dispatch and installation controls remain.
-
-Download, install or upgrade
-1. Get the manager either way.
-   • Steam Workshop. Subscribe, start the game, wait for the mod to download, then save and quit. Paste this path into the File Explorer address bar.
-     %LOCALAPPDATA%\Introversion\Prison Architect\mods\-451698453\data\prisonqol
-   • GitHub. Download Prison-QoL-1.6.17-Windows-x64.zip from Assets at https://github.com/Zack176CN/prison-quality-of-life/releases/tag/v1.6.17 and extract the entire archive. Use this option if the Workshop folder is missing.
-2. Save and fully exit the game, then open Prison QoL.exe from the corresponding folder.
-3. Use the language switch in the top right to choose Simplified Chinese or English. Open Setup guide for installation steps or Details beside an option for requirements and in-game settings.
-4. Verify the folder and version. Click 自动检测 (Auto-detect) to scan again or 选择目录… (Choose folder) to select the folder containing Prison Architect64.exe. In Steam Library, right-click Prison Architect and choose Manage → Browse local files to locate it.
-5. Use the left navigation for General, Dispatch, Crops, Performance, Bug fixes, and Cheats. Select all checks compatible options across categories and keeps the capacity mode and picker shortcut. Performance options start off. Review your choices and click Apply, then launch through Steam.
-6. On first use, Outbound Dispatch, Outbound Dispatch Console and Balanced pickups are checked, and the capacity mode is Preferred. Existing dispatch settings keep the previously applied Balanced Pickup choice. After restoring the game executable or applying only other features, Balanced pickups remains preselected within the disabled group. Turn on Outbound Dispatch to apply it.
-7. Keep Prison QoL Backup in the game folder when upgrading. Open the newer manager, review the imported options, and click Apply. On first application the manager saves the original or Tyr executable to that folder. To restore it, close the game and choose 恢复原文件 (Restore original).
-
-Building controls
-• Clear trees before building. Drag a wall through trees or stumps. Clear cells enter the build queue first, and blocked cells join as workers clear them. Doors wait for their entire footprint to clear. Overlapping walls of the same material only add new tiles. Unsettled plans from older saves also omit skipped duplicate tiles when charged.
-• Map object picker. Point to a placed object, door, wall, fence, or floor, then press Middle Mouse or the shortcut you chose in the manager. The game opens Objects, Walls & Doors, Flooring or Utilities, scrolls the entry into view and highlights it. The usual research and content rules apply. A buildable object takes precedence when it overlaps a floor.
-• Menu filters after picking. The picker adjusts any object-type or content-pack filter that hides the selected item. It clears the search only when the item remains hidden. Custom shortcuts still type normally in a search field.
-• Pinyin search. After applying the option, use the existing search box in Objects, Rooms, Walls & Doors, Flooring or Quick Builds. Search by displayed name, toneless Pinyin, or initials. Try guidian or gd for 跪垫 (Prayer Mat), or jiaoshi or js for 教室 (Classroom). Matching ignores case, and v can stand for ü. A set of initials can match more than one entry. The game's category and content rules still apply.
-• Right-click to deselect build item. Apply the option, select a build item, or pick it from the map, then right-click the map. Any stock job cancellation triggered by that click runs first. The preview and highlight clear while the build menu, tab and search stay open. This covers walls, doors, flooring and ordinary utilities. Right-button dragging, moving objects, and utility connection tools retain their stock controls.
-
-In-game cheat needs and numeric fields
-• Staff and prisoner needs each have one page-wide Keep satisfied switch and shared hours field. Apply satisfies checked needs once by default. Enable Keep satisfied and enter 1–720 game hours for the checked needs in that submission. Browse needs in three columns; arrows move one column at a time and keep the last group in view. Select all and Clear edit draft targets only.
-• Construction, dismantling, installation, income, growth and yield numeric columns retain independent values and drafts.
-
-Crop management and Farming Policy
-1. Close the game, open the manager and turn on Crop Management under Quality of life. Choose the options you want, click Apply and launch from Steam. Turning off Crop Management disables all nine options and keeps your choices.
-2. Sprinkler sowing and seed orders also enables automatic replanting. Turn on Continuous Planting under Reports → Policy → Farming Policy. Build sheds in your growing areas and connect the sprinkler to water. Sprinklers replant recorded species in range, taking one matching seed per tile from the shed in that tile's own growing area. One sprinkler can serve tiles in different areas. Plant manually to establish a species on an unrecorded plot.
-3. Auto-buy seeds. On the same page, choose 1–100 seeds per species per order. The far-left position disables orders. Choose 30 in-game minutes or 1–24 hours under Seed purchase frequency. The default is 2 hours. Sheds buy varieties used by nearby crops, pending replant records, and planting jobs in their own growing area.
-4. Sprinkler fertilization and automatic fertilizer restocking. Select compost or high-quality fertilizer under Continuous Fertilizer, then set the quantity and interval. Each application takes one bag from the target area's shed. If an area runs out of the selected fertilizer, the sprinkler still waters it and fertilizes any other covered area with stock. Automatic purchases go straight into the ordering shed. Orders are limited by spare capacity for that type, open slots, and funds. The game charges after storing the supplies. Custom shed capacity expands five slots to six, enough for four seed types and both fertilizers. Limits are per type. Fertilizer, fruit seeds, and crop seeds default to 2,000, 200, and 500 respectively, and each accepts 1–5,000.
-5. Prioritize farm automation gives ready sprinklers, harvesters and gatherers the first chance to handle targets in range. A sprinkler may complete an unassigned sowing or fertilizing job whose crate is sitting idle, including a crate bound at another shed. The sprinkler takes supplies from the target area's shed. Jobs with assigned staff, work in progress, player priority, or a whole-crate move continue as usual. Staff can fill in when a device cannot finish. Farm automation interval offers stock timing, 30 in-game minutes, and 1–24 hours under Farming Policy.
-6. The prison save keeps pending replanting records for fields, allotments, flower gardens and orchards. Field and allotment crops can be replanted after harvest. Crop-specific search protection keeps searches and confiscation active. The optional auto-gatherer expansion adds box slots using the original capacity per box.
-7. Post-harvest sprinkler pass. Use the existing Sprinkler sowing and seed orders option with Continuous Planting. Once an automatic scythe or mobile harvester finishes and the old crop has been cleared, a watered sprinkler replants and waters the harvested tile in range. Each tile uses one matching seed from a shed in the same area. Enable sprinkler auto-fertilization to use one bag of the fertilizer selected in Farming Policy when it is in stock. Regular schedules continue as before. Reloading during a harvest leaves that cut on the usual replanting path.
-8. Staff reserves. In Farming Policy, Automatic fertilizer restocking enables Manual fertilizer reserve, and Sprinkler sowing and seed orders enables Seed reserve per type. The range is 0–100 per type and shed. Defaults are 100 bags of each fertilizer and 10 seeds of each variety. Use a shed's options to cycle through its policy setting or 0, 10, 25, 50, and 100. Each staff job withdraws one unit. Issued and returning supplies count toward restocking. With expanded shed capacity enabled, hover over a shed to see stock for devices, staff, and outstanding withdrawals. Settings and withdrawals are saved.
-
-Gang categories, staff, and performance fixes
-• Enable Prisoner gang categories in the manager. After unlocking Deployment, select a gang icon or All Gangs to assign sectors. Housing and canteen allocation use the usual rules and access checks. Emergency commands, scheduled searches and program filters can also target gangs.
-• Staff overview adds an available/total count for other staff beside guards and prisoners. Hover for the breakdown by role, including staff needing rest, resting and available.
-• Fix sustained FPS loss after bulk cloning is on by default. Save writing and reform instructor lookup are separate opt-in performance options. The source repository includes the tested workloads and measurements.
-
-Use the console, automatic dispatch and balanced pickup
-1. When moving from the standalone legacy mods, use Save Prison to make a backup. For a console from the old mod, turn off Auto and Balanced Pickup, stop manual requests, wait for extra trucks to leave, then dismantle old consoles and save the copy you will migrate. In Extras > Mods, disable the legacy 12-slot, 16-slot and Outbound Logistics - Dispatch items, then exit completely. After applying this patch, launch through Steam and retire Start Balanced Logistics.cmd. If a missing-mod warning appears, check that it names the old mods you disabled. Once the migrated save works, you can unsubscribe from the legacy items.
-2. Check 出货调度 (Outbound Dispatch) and 出货调度台 (console), plus 均衡取货 (Balanced Pickup) if desired. Apply and launch through Steam.
-3. Find Outbound Dispatch Console in Objects or in Deliveries, Garbage and Exports recommendations. It costs 200 and fits on one buildable tile indoors or outdoors, inside or outside the zones. Select it when built.
-4. Click Request 1 truck or Request 2 trucks. Up to five requests can wait, with at least five in-game minutes between extra trucks. Set Limit from one to five trucks. Existing supply trucks count toward the limit. Dispatch waits if the road entrance is occupied.
-5. Click Auto to cycle Off, 15, 30 or 60 game minutes. Use Backlog to set 4, 8 or 16 stacks (default 8). Each check can send one extra truck when the threshold is met. Keep the road stops and the Garbage and Exports zones accessible.
-6. Waste and Exports show counts for zones linked to road stops. Let game time advance while they read “counting.” Last shows the latest attempt or request.
-7. Turn on Balanced Pickup in the console. Extra trucks alternate garbage-only and exports-only pickups when both have a backlog. With one category backed up, usual rules apply.
-8. Consoles in the same prison share settings. Use Save Prison to store Auto, Balanced Pickup, Limit, Backlog and the Preferred truck length. Reopening the save restores them. Pending manual requests clear on reload. Request more trucks when needed.
-9. Keep the built-in console when updating an older prison. An older save without stored settings starts with the original defaults. Set the options and save once to keep them in that prison file.
-
-Choose 8, 12 or 16 slots
-• Preferred (首选方案) adds the in-game Truck length control. Choose 8, 12 or 16 slots for newly dispatched trucks. The saved choice applies to new dispatches after reload. Ordinary supply deliveries keep the stock 8 slots.
-• Fallback (备选方案) sets a fixed capacity of 8, 12 or 16 in the manager for normal supply trucks and extra dispatches. Trucks keep the stock body. The first eight slots are drawn, and the truck tooltip shows its complete load.
-• To change modes, turn off Auto, stop requesting trucks and wait for queued or active trucks to finish and leave. Save and exit before changing modes. Before disabling the console patch for an existing prison, dismantle its consoles and save.
-
-Logic bridge signal propagation optimization
-• Off by default. Useful for regular play with large circuits that broadcast frequently. Preserves the original signal values and propagation order. Gains at low load are unmeasured, so leave it off in light circuits.
-• In two stock 10× runs on the same large-circuit save, simulation advanced 27.45%–34.81% faster and FPS rose 38.32%–46.93%. p95 frame time fell by 7.52–9.15 ms and p99 by 8.74–9.53 ms.
-
-Construction, programs and restore
-• No new stumps keeps ordinary tree removal and log production. Workers leave no new stump after felling a tree.
-• Replace installed doors supports one- and two-tile doors. Select a different door and click a tile occupied by the old door, or click or drag with the wall tool. The old door is boxed after its replacement is built. Drag a wall across both tiles to close a two-tile doorway. Other tiles occupied by the new door must still be buildable.
-• Clear trees before building lets clear wall tiles start first and queues blocked tiles as workers remove their trees or stumps. Doors wait for their entire footprint to be clear. Redrawing a wall with the same material only submits new tiles. Finish or cancel affected jobs before disabling construction patches.
-• Retain reform program progress uses the normal roster capacity for Three Strikes Program (Second Chances) and Flower Therapy (Going Green). Schedule classes as usual. Students can build on progress still in the save. If you manually installed a loose data/reform_programs_dlc.txt override, back up and move that override out of the game folder to return to stock equipment requirements.
-• Fading staff death morale penalty removes one point per 1,440 game minutes and preserves stock death statistics and incident-free rewards. To switch from Tyr's equivalent, close the game, restore the previous Tyr executable, turn off Staff death morale penalty fades in Tyr, then apply this option here.
-• To remove all patches, close the game and click 恢复原文件 (Restore original file) before unsubscribing. Recheck the manager after Steam validates or updates the game files.
-
-Steam 创意工坊 / Steam Workshop
-https://steamcommunity.com/sharedfiles/filedetails/?id=3843268843
-
-项目源码 / Project source
-https://github.com/Zack176CN/prison-quality-of-life
-
-兼容性签名来源 / Compatibility signature source
-Tyr, Prison Architect Community Patch v1.5.0.
-https://github.com/Tyr077/tyrs-prison-architect-community-patch/tree/v1.5.0
-
-MIT License
-
-Copyright (c) 2026 Tyr
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-拼音数据 / Pinyin data
-Unicode 17.0.0 Unihan
-https://www.unicode.org/Public/17.0.0/ucd/Unihan.zip
-
-UNICODE LICENSE V3
-
-COPYRIGHT AND PERMISSION NOTICE
-
-Copyright © 1991-2026 Unicode, Inc.
-
-NOTICE TO USER: Carefully read the following legal agreement. BY
-DOWNLOADING, INSTALLING, COPYING OR OTHERWISE USING DATA FILES, AND/OR
-SOFTWARE, YOU UNEQUIVOCALLY ACCEPT, AND AGREE TO BE BOUND BY, ALL OF THE
-TERMS AND CONDITIONS OF THIS AGREEMENT. IF YOU DO NOT AGREE, DO NOT
-DOWNLOAD, INSTALL, COPY, DISTRIBUTE OR USE THE DATA FILES OR SOFTWARE.
-
-Permission is hereby granted, free of charge, to any person obtaining a
-copy of data files and any associated documentation (the "Data Files") or
-software and any associated documentation (the "Software") to deal in the
-Data Files or Software without restriction, including without limitation
-the rights to use, copy, modify, merge, publish, distribute, and/or sell
-copies of the Data Files or Software, and to permit persons to whom the
-Data Files or Software are furnished to do so, provided that either (a)
-this copyright and permission notice appear with all copies of the Data
-Files or Software, or (b) this copyright and permission notice appear in
-associated Documentation.
-
-THE DATA FILES AND SOFTWARE ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
-KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF
-THIRD PARTY RIGHTS.
-
-IN NO EVENT SHALL THE COPYRIGHT HOLDER OR HOLDERS INCLUDED IN THIS NOTICE
-BE LIABLE FOR ANY CLAIM, OR ANY SPECIAL INDIRECT OR CONSEQUENTIAL DAMAGES,
-OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,
-WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
-ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THE DATA
-FILES OR SOFTWARE.
-
-Except as contained in this notice, the name of a copyright holder shall
-not be used in advertising or otherwise to promote the sale, use or other
-dealings in these Data Files or Software without prior written
-authorization of the copyright holder.
-
-
-## 1.6.17：自动保存已启用的作弊功能
-
-沿用游戏的手动保存和自动保存时机，本版自动把已经应用的持续作弊规则写入当前 `.prison`：资金模式与原数额、独立倍率、逐类开关、人物与电力对象目标、限时需求及农业区域均随这所监狱恢复。正常保存后退出，再加载即可继续；不必先打开作弊面板。切换监狱或新建监狱会清除上一所的规则。人物、门禁、电池、变压器与无线连接按对象身份恢复；已拆除、缺失或类型不符的电力目标在加载就绪后剔除，不占用规则名额。
-
-限时满足按存档中的游戏时间计算到期，不因重载重新计时。取消已应用／取消所选只移除所选字段、范围或需求，其他规则保留；保存后取消结果也会保存。选数值、勾选、全选、清空和地图预览只是草稿，仍需点「应用」。草稿及编辑选区不作为已启用规则恢复；要修改某对象规则时重新选择对象。
-
-加款、扣款、一次设置余额／电池电量、补仓、收获和人物编辑只执行一次，重载不重放；已经发生的结果仍按正常游戏存档保存。没有新规则记录的旧档从关闭／原版倍率开始，已有研发前置豁免记录继续兼容。更新需退出游戏、保留 `Prison QoL Backup`，在新版管理器复核选项并点击「应用」；这是可恢复的游戏补丁版。
-
-
-## 管理器全部选项与子选项索引
-
-下面按当前管理器可见页面列出全部开关和下级设置。退出游戏后更改并点击「应用」；「详情」提供条件说明。管理器选择控制这份游戏安装，作弊持续规则则属于每所监狱。农业政策、调度台和小屋自己的设置仍在游戏内调整并随监狱保存。
-
-| 管理器位置与项目 | 作用、子选项及游戏内入口 |
-| --- | --- |
-| 常用功能 → 砍树后不留树桩 | 正常拆树产木，不生成新树桩。 |
-| 常用功能 → 自动替换已安装的旧门 | 选新单/双格门点旧门，或用墙点/拖；完工后打包旧门。 |
-| 常用功能 → 建门和墙前自动清理树木 | 墙逐格清理派工，门等全占地；停用前完成或取消相关施工。 |
-| 常用功能 → 地图物件取样 | 地图指向目标按中键；可选I/J/K/L/M/N/U/V/Y，打开对应建造栏并定位。 |
-| 常用功能 → 拼音搜索 | 原版建造栏搜索支持中文、无声调全拼和首字母。 |
-| 常用功能 → 右键取消选中物品 | 单击地图先处理原版工单取消，再清建造预览，保留菜单筛选。 |
-| 常用功能 → 员工信息栏 | 默认关闭；顶部其他员工待命/总数，悬停分岗位状态。 |
-| 常用功能 → 帮派囚犯分类 | 默认关闭；部署、自定义区域、紧急命令、定时搜查与课程调度使用帮派分类。 |
-| 出货调度 → 出货调度总开关 | 控制本组，保留子项选择；游戏退出后应用。 |
-| 出货调度 → 出货调度台 | 物件栏200建造；手动1/2辆、队列5辆、间隔5分钟、上限1–5；自动关闭/15/30/60分钟，门槛4/8/16堆。 |
-| 出货调度 → 均衡取货 | 调度台内开启；两类积压时额外车辆交替取垃圾与出口货物。 |
-| 出货调度 → 供给货车容量：首选／备选 | 首选在调度台选8/12/16格，新加派车使用；备选在管理器选原版8或固定12/16，含正常送货车。切换前清空派车队列并等车离场。 |
-| 作物管理 → 作物管理总开关 | 统一开关九项农务功能，保留子项及容量草稿。 |
-| 作物管理 → 损坏后自动补种 | 农业政策开启不间断种植；保存原品种记录，材料/地块条件满足后补种。 |
-| 作物管理 → 搜查不破坏植物 | 农田、菜园、花卉、果树四子类独立勾选；仍搜查和没收违禁品。 |
-| 作物管理 → 喷洒装置自动施肥 | 农业政策选堆肥/优质肥料；每成功格耗同区小屋一袋，缺料仍喷水。 |
-| 作物管理 → 调整小屋肥料和种子容量 | 肥料/果树种子/农作物种子三独立值1–5000，默认2000/200/500；六共享箱位。 |
-| 作物管理 → 肥料自动补货 | 农业政策设每次量及频率；按容量/箱位/资金成功入库才扣款；含人工肥料备用量。 |
-| 作物管理 → 自动装置频率 | 农业政策选择原版、30游戏分钟或1–24游戏小时，随监狱保存。 |
-| 作物管理 → 喷洒播种与自动购种 | 需要自动补种；政策1–100粒/种/屋或关闭、频率30分钟/1–24小时；同区种子每格一粒，含收割后补喷与每种种子人工备用量。 |
-| 作物管理 → 农业自动化优先 | 设备能按时完成则优先；缺水、缺料或无法覆盖时员工补位，不抢已接手工单。 |
-| 作物管理 → 扩充自动收集器箱位 | 初级/高级共用倍数，当前发行目录2×/3×/4×即10/15/20箱位，每箱容量不变。 |
-| 性能优化 → 逻辑桥信号传播优化 | 默认关闭；大片电路传播减少重复查找，保留原版信号写入顺序。 |
-| 性能优化 → 自动保存文本写入优化 | 默认关闭；合并存档格式化空格写入，游戏自动保存间隔不变。 |
-| 性能优化 → 改造课程讲师查找优化 | 默认关闭；排课提前排除不匹配物件，保留原版选择顺序。 |
-| 补丁修复 → 修复批量复制建造后持续掉帧 | 默认开启；施工标记绘制结束释放临时OpenGL缓冲。 |
-| 补丁修复 → 修复改造计划进度保存 | 保留三振出局计划和鲜花疗法进度；照常安排课程使用。 |
-| 补丁修复 → 员工死亡士气惩罚逐渐消退 | 每1440游戏分钟减轻1点；Tyr同项开启时禁用此重复选项。 |
-| 作弊 → 启用游戏内作弊工具 | 默认关闭；应用后从地图作弊入口使用下列全部目录与子选项。 |
-
-## 游戏内106条可搜索目录逐项说明
-
-以下是15分类下的106条可搜索目录记录，不代表106套互不相关的系统；普通列表把关联字段合并为89个入口，搜索仍能直达细项。通常用「应用」提交该行的数额、范围和勾选；财政加减款预设按钮点击即提交一次交易。倍率为整数1–10，电池用0–100%，电力配额用kW。子选项与入口按实际面板列出。
-
-| # | 分类 → 可搜索目录名称 | 作用与使用方式 |
-| --- | --- | --- |
-| 1 | 建造 → 选区施工立即完工 | 点选、框选或全图预览后应用，一次完成符合条件的施工。 |
-| 2 | 建造 → 免费建造 | 启用后免除新建造工单费用；取消后新工单恢复收费。 |
-| 3 | 建造 → 建造速度倍数 | 编辑该项独立1–10倍数并应用，调整工人的对应施工进度。 |
-| 4 | 建造 → 拆除速度倍数 | 编辑该项独立1–10倍数并应用，调整工人的对应施工进度。 |
-| 5 | 建造 → 安装速度倍数 | 编辑该项独立1–10倍数并应用，调整工人的对应施工进度。 |
-| 6 | 建造 → 一键修复设施 | 选择范围后应用，一次修复可维修设施。 |
-| 7 | 建造 → 墙壁免伤 | 勾选该类后应用，阻止对应设施伤害；可按类取消。 |
-| 8 | 建造 → 门免伤 | 勾选该类后应用，阻止对应设施伤害；可按类取消。 |
-| 9 | 建造 → 家具免伤 | 勾选该类后应用，阻止对应设施伤害；可按类取消。 |
-| 10 | 建造 → 设备免伤 | 勾选该类后应用，阻止对应设施伤害；可按类取消。 |
-| 11 | 建造 → 无房间面积限制 | 启用后免除房间最小面积要求，其余房间条件照常。 |
-| 12 | 地图 → 地图拓展 | 选择上、下、左或右方向后应用，一次拓展一块原版地皮。 |
-| 13 | 地图 → 全图可见 | 启用全图视野；取消后恢复正常视野判定。 |
-| 14 | 财政 → 增加余额 | 输入金额，或点1万/2万/5万/10万预设，一次加款并正常入账。 |
-| 15 | 财政 → 减少余额 | 输入金额或点预设，一次扣款；余额锁定时须先解除锁定。 |
-| 16 | 财政 → 设定余额 | 输入目标余额并应用一次；不会在重载时重复设置。 |
-| 17 | 财政 → 锁定当前余额 | 锁定当时的精确余额，包括零、小数或欠款；取消恢复自由变化。 |
-| 18 | 财政 → 余额保底 | 输入并应用余额下限；低于下限时补至下限，不能同时使用余额锁定。 |
-| 19 | 财政 → 每日补助倍数 | 编辑该项独立1–10倍数并应用，只影响对应收入来源。 |
-| 20 | 财政 → 接收囚犯收入倍数 | 编辑该项独立1–10倍数并应用，只影响对应收入来源。 |
-| 21 | 财政 → 货物出口收入倍数 | 编辑该项独立1–10倍数并应用，只影响对应收入来源。 |
-| 22 | 电力 → 变压器传输上限 | 选择变压器范围；可用原版5000、自定义或解除上限；应用后持续生效。 |
-| 23 | 电力 → 变压器输出倍数 | 选择变压器范围并应用1–10倍输出增幅。 |
-| 24 | 电力 → 变压器保底供电 | 选择变压器范围并应用；保底功率与零输入维持是独立设置。 |
-| 25 | 电力 → 零输入时维持输出 | 选择变压器范围并应用；保底功率与零输入维持是独立设置。 |
-| 26 | 电力 → 无线输电 | 依次点选发送、接收变压器并填写kW配额；应用建立有向连接，不能形成循环。 |
-| 27 | 电力 → 普通发电机发电倍数 | 编辑该类发电设备的独立1–10倍数并应用。 |
-| 28 | 电力 → 太阳能发电倍数 | 编辑该类发电设备的独立1–10倍数并应用。 |
-| 29 | 电力 → 风力发电倍数 | 编辑该类发电设备的独立1–10倍数并应用。 |
-| 30 | 电力 → 风光混合发电倍数 | 编辑该类发电设备的独立1–10倍数并应用。 |
-| 31 | 电力 → 备用发电机发电倍数 | 编辑该类发电设备的独立1–10倍数并应用。 |
-| 32 | 电力 → 太阳能恒满功率 | 独立启用该类可再生能源的恒满功率条件。 |
-| 33 | 电力 → 风力恒满功率 | 独立启用该类可再生能源的恒满功率条件。 |
-| 34 | 电力 → 电容器倍数 | 应用1–10倍数，改变普通和大型电容器的供电贡献。 |
-| 35 | 电力 → 电池容量倍数 | 应用1–10倍数，改变满电容量，并保持充放电与售电的容量换算一致。 |
-| 36 | 电力 → 一次设置电池电量 | 选择电池范围，填0–100%并应用一次；重载不会再次充电。 |
-| 37 | 电力 → 锁定电池电量 | 选择电池范围，填0–100%并应用持续锁定。 |
-| 38 | 电力 → 电池最低电量 | 选择电池范围，填0–100%并应用最低电量。 |
-| 39 | 电力 → 用电需求倍数 | 点选、框选或全图选择用电设备，应用1–10倍需求；保留各区域规则。 |
-| 40 | 电力 → 忽略电网过载 | 启用后忽略适用电站的电网过载停机条件。 |
-| 41 | 电力 → 连通供电网络 | 启用后让实际连接在一起的普通电站共同供电；不是远程无线连接。 |
-| 42 | 财政 → 售电价格倍数 | 应用独立1–10倍数，只改变实际售出电量的价格。 |
-| 43 | 电力 → 无限供电 | 独立启用本项，无需对应水源或电源即可运行适用设备。 |
-| 44 | 供水 → 无限供水 | 独立启用本项，无需对应水源或电源即可运行适用设备。 |
-| 45 | 农业 → 补充小屋种子 | 选择种子品种或对应肥料、每屋数量与小屋范围；只补可容纳的数量。 |
-| 46 | 农业 → 补充小屋堆肥 | 选择种子品种或对应肥料、每屋数量与小屋范围；只补可容纳的数量。 |
-| 47 | 农业 → 补充小屋优质肥料 | 选择种子品种或对应肥料、每屋数量与小屋范围；只补可容纳的数量。 |
-| 48 | 农业 → 立即运行喷洒装置 | 选择该类已建成设备后应用；仍检查电力、供水、空间或路线条件。 |
-| 49 | 农业 → 立即运行自动镰刀 | 选择该类已建成设备后应用；仍检查电力、供水、空间或路线条件。 |
-| 50 | 农业 → 立即运行自动收割装置 | 选择该类已建成设备后应用；仍检查电力、供水、空间或路线条件。 |
-| 51 | 农业 → 立即运行自动收集器 | 选择该类已建成设备后应用；仍检查电力、供水、空间或路线条件。 |
-| 52 | 农业 → 作物立即成熟 | 选择作物范围并预览、应用，一次推进到可成熟阶段。 |
-| 53 | 农业 → 关闭植物枯萎 | 框选保护区域并应用；只阻止缺水枯萎，保留正常生长与收获。 |
-| 54 | 农业 → 农作物生长倍数 | 分别设置该类植物1–10倍自然生长速度，原版季节等生长条件保留。 |
-| 55 | 农业 → 果树生长倍数 | 分别设置该类植物1–10倍自然生长速度，原版季节等生长条件保留。 |
-| 56 | 农业 → 普通树木生长倍数 | 分别设置该类植物1–10倍自然生长速度，原版季节等生长条件保留。 |
-| 57 | 农业 → 农田产量倍数 | 分别设置该类种植区1–10倍产量，不与其他种植区共用倍率。 |
-| 58 | 农业 → 菜园产量倍数 | 分别设置该类种植区1–10倍产量，不与其他种植区共用倍率。 |
-| 59 | 农业 → 果园产量倍数 | 分别设置该类种植区1–10倍产量，不与其他种植区共用倍率。 |
-| 60 | 农业 → 保持肥料效果 | 选择堆肥或优质肥料效果及点/区/全图范围；应用生长加成，重叠区域以后应用者优先。 |
-| 61 | 物流 → 获取指定物品 | 搜索物品、填写数量并应用一次，将物品放入运载区。 |
-| 62 | 物流 → 清运垃圾区 | 选择区域并预览；只清理对应垃圾/出货区中符合条件、未被领取的货物，出口收入按正常规则入账。 |
-| 63 | 物流 → 清运出货区 | 选择区域并预览；只清理对应垃圾/出货区中符合条件、未被领取的货物，出口收入按正常规则入账。 |
-| 64 | 物资 → 种子无限使用 | 先准备对应物资，勾选并应用后重复使用现有库存；不会自动生成该物资。 |
-| 65 | 物资 → 堆肥无限使用 | 先准备对应物资，勾选并应用后重复使用现有库存；不会自动生成该物资。 |
-| 66 | 物资 → 优质肥料无限使用 | 先准备对应物资，勾选并应用后重复使用现有库存；不会自动生成该物资。 |
-| 67 | 物资 → 食材无限使用 | 先准备对应物资，勾选并应用后重复使用现有库存；不会自动生成该物资。 |
-| 68 | 物资 → 建材无限使用 | 先准备对应物资，勾选并应用后重复使用现有库存；不会自动生成该物资。 |
-| 69 | 人员 → 生成员工 | 搜索岗位、填写数量、选择生成位置后应用，免费生成对应员工。 |
-| 70 | 人员 → 立即接收囚犯 | 选择囚犯类别和人数后应用，按正常入监流程登记到达。 |
-| 71 | 人员 → 满足员工需求 | 选择员工和需求。持续满足默认关闭，只处理一次；开启后填写1–720游戏小时。取消所选只移除所选需求规则。 |
-| 72 | 人员 → 满足囚犯需求 | 选择囚犯和需求。持续满足默认关闭，只处理一次；开启后填写1–720游戏小时。取消所选不影响员工或其他需求。 |
-| 73 | 人员 → 冻结员工需求 | 选择该组人员与需求并应用，无时长输入；取消所选只解除相应需求的冻结。 |
-| 74 | 人员 → 冻结囚犯需求 | 选择该组人员与需求并应用，无时长输入；取消所选只解除相应需求的冻结。 |
-| 75 | 人员 → 员工免伤与无敌 | 选免伤、不死或组合模式并应用；不死仍可受伤。指定人员需重新点选目标后操作。 |
-| 76 | 人员 → 囚犯免伤与无敌 | 选免伤、不死或组合模式并应用；不死仍可受伤。指定人员需重新点选目标后操作。 |
-| 77 | 人员 → 指定人员免伤与无敌 | 选免伤、不死或组合模式并应用；不死仍可受伤。指定人员需重新点选目标后操作。 |
-| 78 | 人员 → 工人移动速度 | 分别设置该组人员1–10倍移动速度。 |
-| 79 | 人员 → 农民移动速度 | 分别设置该组人员1–10倍移动速度。 |
-| 80 | 人员 → 警卫移动速度 | 分别设置该组人员1–10倍移动速度。 |
-| 81 | 人员 → 囚犯移动速度 | 分别设置该组人员1–10倍移动速度。 |
-| 82 | 人员 → 总刑期 | 先选择囚犯；编辑总刑期或已服刑期，可与其他已编辑人员字段一起提交。 |
-| 83 | 人员 → 已服刑期 | 先选择囚犯；编辑总刑期或已服刑期，可与其他已编辑人员字段一起提交。 |
-| 84 | 人员 → 安保等级 | 选择囚犯，设置安保等级并应用；可与其他已编辑人员字段联合提交。 |
-| 85 | 人员 → 编辑囚犯特质 | 先选择囚犯，再勾选要编辑的特质和添加/移除方式，应用修改。 |
-| 86 | 人员 → 编辑帮派与职级 | 先选择囚犯，再选择帮派与职级并应用。 |
-| 87 | 人员 → 正常释放囚犯 | 选择囚犯并走正常释放流程，不直接删除人物。 |
-| 88 | 研发 → 立即完成研发 | 一次完成当前已排队研发。 |
-| 89 | 研发 → 解锁所有研发 | 启用持续研发前置豁免；可取消，不代替一次完成全部研发。 |
-| 90 | 研发 → 解锁并完成所有研发 | 一次解锁并完成全部研发。 |
-| 91 | 改造 → 按正常规则立即结算 | 选择当前在办课程并应用一次，不建立持续必过规则。 |
-| 92 | 改造 → 让在场学员立即通过 | 选择当前课程，一次让符合条件的在场学员通过。 |
-| 93 | 改造 → 指定课程必通过 | 搜索并选择课程类型后应用；该类型符合条件的在场学员到正常结业时通过。 |
-| 94 | 安保 → 高亮违禁品 | 启用后在地图标出违禁品位置；不会自动搜查或没收。 |
-| 95 | 安保 → 批量控制门禁 | 点选、框选或全图预览，选择锁开、锁闭或恢复；取消只恢复所选覆盖中仍符合条件的门。 |
-| 96 | 安保 → 封锁违禁品房间取得 | 勾选该来源并应用，仅阻止对应途径产生或带入违禁品。 |
-| 97 | 安保 → 封锁违禁品探访带入 | 勾选该来源并应用，仅阻止对应途径产生或带入违禁品。 |
-| 98 | 安保 → 封锁违禁品外部投掷 | 勾选该来源并应用，仅阻止对应途径产生或带入违禁品。 |
-| 99 | 安保 → 搜查必发现违禁品 | 启用后在警卫实际搜查目标时保证发现藏匿违禁品。 |
-| 100 | 安保 → 锁定监狱危险度 | 选择最低、最高或自定义0–100并应用锁定；取消后恢复启用前的危险度。 |
-| 101 | 安保 → 禁止挖掘及延伸地道 | 启用后阻止地道新挖与延伸，保留已存在地道。 |
-| 102 | 时间 → 跳到指定时刻 | 输入一天中的目标时间，或选择下一作息活动后应用；一次向前跳转。 |
-| 103 | 天气 → 指定天气 | 指定天气并应用一次。 |
-| 104 | 天气 → 锁定当前天气 | 启用后阻止天气自动更替；取消后恢复正常天气变化。 |
-| 105 | 事件 → 暂停随机事件 | 启用后暂停随机事件自动开始，已经运行的事件继续处理。 |
-| 106 | 事件 → 手动触发事件 | 搜索事件并应用触发一次，仍须符合事件条件。 |
-
-
-## 1.6.17: Automatically save enabled cheats
-
-The game’s normal manual saves and autosaves now automatically include applied ongoing cheats in the current `.prison`: balance mode and exact target, independent multipliers, category switches, actor and electrical-object targets, timed needs and agricultural regions. Save normally, quit and reload to continue; opening the cheat panel first is unnecessary. Switching or creating prisons clears the previous prison’s rules. Actor, door, battery, transformer and wireless rules use object identity. Removed, missing or wrong-type power targets are discarded after loading is ready and no longer occupy rule slots.
-
-Timed satisfaction expires against saved in-game time instead of restarting its duration on reload. Cancel applied / Cancel selected removes only the indicated fields, scope or needs; unrelated rules remain. Save again to retain a cancellation. Numeric edits, checkboxes, Select all, Clear and map previews are drafts until Apply. Drafts and editor selections are not restored as enabled rules; pick an object again to edit its rule.
-
-Deposits, withdrawals, one-time balance or battery settings, refills, harvests and prisoner edits execute once and are not replayed on reload. Their completed results are saved through normal game data. Older prisons without rule records begin with cheats off and stock multipliers; existing research-waiver records remain compatible. To upgrade, quit the game, keep `Prison QoL Backup`, review the options in the new manager and click Apply. This remains a reversible game-executable patch.
-
-
-## Complete manager option and sub-option index
-
-This lists the current visible manager pages, toggles and subordinate settings. Close the game before changing them and click Apply; Details explains requirements. Manager choices control the game installation, while ongoing cheat rules belong to each prison. Farming Policy, console and shed settings remain in-game controls saved with the prison.
-
-| Manager location and option | Effect, subordinate controls and in-game entry |
-| --- | --- |
-| General → Remove tree stumps | Use normal tree dismantling; wood remains, new stumps do not. |
-| General → Replace installed doors | Click an old door with a new one/two-tile door, or click/drag a wall; box the old door after completion. |
-| General → Clear trees before building | Clear wall cells incrementally and entire door footprints; finish or cancel related construction before disabling. |
-| General → Pick map object | Point at a map target and press Middle Mouse, or I/J/K/L/M/N/U/V/Y; opens and locates the matching build entry. |
-| General → Pinyin search | Use Chinese, toneless Pinyin or initials in native build-menu search. |
-| General → Right-click deselect | A map right-click processes native cancellation, then clears the build preview while retaining menus and filters. |
-| General → Staff overview | Off initially; top HUD shows other staff standby/total, with role status on hover. |
-| General → Gang deployment categories | Off initially; gang scopes appear in Deployment, Custom Sector, emergency commands, scheduled searches and Program Scheduler. |
-| Dispatch → Outbound Dispatch group | Controls this group and retains subordinate choices; Apply with the game closed. |
-| Dispatch → Outbound Dispatch Console | Build for 200 in Objects; queue 1/2 trucks, five queued, five-minute separation, limit 1–5; automatic off/15/30/60 minutes, backlog 4/8/16 stacks. |
-| Dispatch → Balanced pickups | Enable on the console; extra trucks alternate waste and exports while both are backed up. |
-| Dispatch → Supply truck capacity: Preferred / Fallback | Preferred selects 8/12/16 slots on the console for new dispatched trucks. Fallback selects stock 8 or fixed 12/16 in the manager for all supply trucks. Drain requests and let trucks leave before switching. |
-| Crops → Crop Management group | Controls nine farming options while retaining their choices and capacities. |
-| Crops → Automatic replanting | Enable Continuous Planting in Farming Policy; records species and replants when plot and stock conditions permit. |
-| Crops → Plant search protection | Four independent subcategories: field crops, allotment crops, flowers and fruit trees; searches and confiscation continue. |
-| Crops → Sprinkler automatic fertilizing | Choose compost/premium fertilizer in Farming Policy; one matching bag per successful tile from its area’s shed, with watering retained when stock is absent. |
-| Crops → Custom shed capacities | Three independent 1–5000 limits, default fertilizer/fruit seeds/crop seeds 2000/200/500; six shared box slots. |
-| Crops → Automatic fertilizer purchases | Set quantity/frequency in Farming Policy; successful shed intake charges cash subject to capacity, box slots and funds; includes manual fertilizer reserve. |
-| Crops → Farm equipment interval | In Farming Policy choose native, 30 game minutes or 1–24 game hours; saved with the prison. |
-| Crops → Sprinkler sowing and seed purchases | Requires replanting; policy sets off or 1–100 seeds per type/shed and 30-minute/1–24-hour frequency; uses one matching-area seed per tile, with post-harvest watering and manual per-type seed reserve. |
-| Crops → Prioritize farm automation | Eligible machines act first when they can finish on time; staff cover unavailable water, stock or coverage without taking over claimed work. |
-| Crops → Expand collector box slots | Basic/advanced collectors share the multiplier; current release offers 2×/3×/4×, or 10/15/20 box slots, without changing each box’s capacity. |
-| Performance → Logic bridge propagation | Off initially; reduces repeated lookups during broad circuit propagation, preserving native signal-write order. |
-| Performance → Autosave text writing | Off initially; batches save-format padding writes and retains the native autosave interval. |
-| Performance → Reform instructor lookup | Off initially; filters unrelated objects early while retaining native instructor selection order. |
-| Bug fixes → Fix FPS loss after bulk cloning | On initially; releases temporary OpenGL buffers after construction-marker drawing. |
-| Bug fixes → Retain reform program progress | Retains Second Chances and Going Green course progress; schedule courses normally. |
-| Bug fixes → Gradual staff-death morale recovery | Reduces the penalty by one per 1440 game minutes; unavailable when Tyr already enables its counterpart. |
-| Cheats → Enable in-game cheat tools | Off initially; Apply, then open the map Cheats launcher for the directory and subordinate controls below. |
-
-## All 106 searchable in-game catalog records
-
-These are 106 searchable records across 15 categories, not 106 unrelated systems. The normal list groups related fields into 89 entries; search still reaches each named detail. Normally use Apply to commit values, scope and checkboxes; a Finance deposit/withdraw preset button immediately submits one transaction. Multipliers are whole numbers 1–10, batteries use 0–100%, and power allocations use kW. Sub-options and entry points follow the actual panel.
-
-| # | Category → searchable catalog name | Effect and controls |
-| --- | --- | --- |
-| 1 | Construction → Finish selected construction | Select a point, area or whole map, review the preview and Apply to finish eligible construction once. |
-| 2 | Construction → Free construction | Enable to waive costs for new construction orders; cancel to restore charges for later orders. |
-| 3 | Construction → Construction speed | Apply this independent 1–10 multiplier to workers’ corresponding construction progress. |
-| 4 | Construction → Dismantling speed | Apply this independent 1–10 multiplier to workers’ corresponding construction progress. |
-| 5 | Construction → Installation speed | Apply this independent 1–10 multiplier to workers’ corresponding construction progress. |
-| 6 | Construction → Repair facilities | Select the scope and Apply to repair eligible facilities once. |
-| 7 | Construction → Protect Walls | Check and Apply this category to prevent matching damage; cancel categories independently. |
-| 8 | Construction → Protect Doors | Check and Apply this category to prevent matching damage; cancel categories independently. |
-| 9 | Construction → Protect Furniture | Check and Apply this category to prevent matching damage; cancel categories independently. |
-| 10 | Construction → Protect Equipment | Check and Apply this category to prevent matching damage; cancel categories independently. |
-| 11 | Construction → Remove room size limits | Enable to waive minimum room size; other room requirements still apply. |
-| 12 | Map → Expand map | Choose Up, Down, Left or Right and Apply to expand by one native land parcel. |
-| 13 | Map → Reveal whole map | Enable whole-map visibility; cancel to restore normal visibility checks. |
-| 14 | Finance → Deposit funds | Enter an amount or click a 10k/20k/50k/100k preset for one native-ledger deposit. |
-| 15 | Finance → Withdraw funds | Enter an amount or click a preset for one withdrawal; release a balance lock first. |
-| 16 | Finance → Set balance | Enter a target balance and Apply once; loading does not repeat the operation. |
-| 17 | Finance → Lock balance | Lock the exact current balance, including zero, fractions or debt; cancel to allow normal changes. |
-| 18 | Finance → Minimum balance | Apply a balance floor; raise a lower balance to it. This is mutually exclusive with balance lock. |
-| 19 | Finance → Daily grant multiplier | Apply this independent 1–10 multiplier to its corresponding income source. |
-| 20 | Finance → Intake income multiplier | Apply this independent 1–10 multiplier to its corresponding income source. |
-| 21 | Finance → Export income multiplier | Apply this independent 1–10 multiplier to its corresponding income source. |
-| 22 | Power → Transformer limit | Choose transformer scope and select stock 5000, a custom ceiling or unlimited throughput, then Apply. |
-| 23 | Power → Transformer output multiplier | Select transformer scope and Apply a 1–10 output multiplier. |
-| 24 | Power → Transformer minimum output | Select transformer scope and Apply; minimum power and zero-input sustain are independent settings. |
-| 25 | Power → Sustain zero-input output | Select transformer scope and Apply; minimum power and zero-input sustain are independent settings. |
-| 26 | Power → Wireless transfer | Pick sending and receiving transformers, enter a kW allocation and Apply a directed link; cycles are rejected. |
-| 27 | Power → Generator output multiplier | Apply an independent 1–10 generation multiplier for this source type. |
-| 28 | Power → Solar output multiplier | Apply an independent 1–10 generation multiplier for this source type. |
-| 29 | Power → Wind output multiplier | Apply an independent 1–10 generation multiplier for this source type. |
-| 30 | Power → Hybrid output multiplier | Apply an independent 1–10 generation multiplier for this source type. |
-| 31 | Power → Backup output multiplier | Apply an independent 1–10 generation multiplier for this source type. |
-| 32 | Power → Maximum solar output | Enable the always-maximum condition override independently for this renewable source. |
-| 33 | Power → Maximum wind output | Enable the always-maximum condition override independently for this renewable source. |
-| 34 | Power → Capacitor multiplier | Apply a 1–10 multiplier to regular and large capacitor contributions. |
-| 35 | Power → Battery capacity multiplier | Apply a 1–10 capacity multiplier with matching charge, discharge and sale-unit conversion. |
-| 36 | Power → Set battery charge once | Select battery scope and Apply 0–100% charge once; loading does not charge again. |
-| 37 | Power → Lock battery charge | Select battery scope and Apply a continuing 0–100% charge lock. |
-| 38 | Power → Minimum battery charge | Select battery scope and Apply a continuing 0–100% minimum charge. |
-| 39 | Power → Power demand multiplier | Choose a device, area or whole map and Apply a 1–10 demand multiplier; scoped rules remain independent. |
-| 40 | Power → Ignore power overload | Enable to bypass eligible stations’ overload shutdown condition. |
-| 41 | Power → Link power networks | Enable combined supply from physically connected standard stations; use Wireless transfer for remote links. |
-| 42 | Finance → Electricity sale multiplier | Apply an independent 1–10 multiplier to the price of electricity actually sold. |
-| 43 | Power → Unlimited power | Enable this independent utility override to run eligible equipment without its normal supply. |
-| 44 | Water → Unlimited water | Enable this independent utility override to run eligible equipment without its normal supply. |
-| 45 | Farming → Refill shed seeds | Choose the seed or fertilizer, units per shed and shed scope; refill only the quantity that fits. |
-| 46 | Farming → Refill shed compost | Choose the seed or fertilizer, units per shed and shed scope; refill only the quantity that fits. |
-| 47 | Farming → Refill shed fertilizer | Choose the seed or fertilizer, units per shed and shed scope; refill only the quantity that fits. |
-| 48 | Farming → Run sprinkler | Select built equipment of this type and Apply; power, water, room, capacity and route checks still apply. |
-| 49 | Farming → Run scythe | Select built equipment of this type and Apply; power, water, room, capacity and route checks still apply. |
-| 50 | Farming → Run harvester | Select built equipment of this type and Apply; power, water, room, capacity and route checks still apply. |
-| 51 | Farming → Run collector | Select built equipment of this type and Apply; power, water, room, capacity and route checks still apply. |
-| 52 | Farming → Mature crops | Choose a crop scope, review the preview and Apply a one-time advance to maturity. |
-| 53 | Farming → Prevent plant wilting | Select an area and Apply protection against water-deprivation wilting; normal growth and harvest continue. |
-| 54 | Farming → Crops growth multiplier | Apply this plant group’s independent 1–10 natural-growth multiplier; native seasonal growth conditions remain. |
-| 55 | Farming → Fruit trees growth multiplier | Apply this plant group’s independent 1–10 natural-growth multiplier; native seasonal growth conditions remain. |
-| 56 | Farming → Other trees growth multiplier | Apply this plant group’s independent 1–10 natural-growth multiplier; native seasonal growth conditions remain. |
-| 57 | Farming → Fields yield multiplier | Apply this planting-area type’s independent 1–10 yield multiplier. |
-| 58 | Farming → Allotments yield multiplier | Apply this planting-area type’s independent 1–10 yield multiplier. |
-| 59 | Farming → Orchards yield multiplier | Apply this planting-area type’s independent 1–10 yield multiplier. |
-| 60 | Farming → Keep fertilizer effect | Select compost or premium fertilizer effect and a point, area or whole map; later overlapping rules take precedence. |
-| 61 | Logistics → Obtain item | Search for an item, enter its quantity and Apply once to place the items in a Deliveries zone. |
-| 62 | Logistics → Clear garbage zone | Preview a scope to remove eligible unclaimed cargo in the matching zone; exported goods use native proceeds. |
-| 63 | Logistics → Clear exports zone | Preview a scope to remove eligible unclaimed cargo in the matching zone; exported goods use native proceeds. |
-| 64 | Supplies → Unlimited Seeds | Provide matching stock first; Apply to reuse existing supplies without generating stock automatically. |
-| 65 | Supplies → Unlimited Compost | Provide matching stock first; Apply to reuse existing supplies without generating stock automatically. |
-| 66 | Supplies → Unlimited Fertilizer | Provide matching stock first; Apply to reuse existing supplies without generating stock automatically. |
-| 67 | Supplies → Unlimited Food | Provide matching stock first; Apply to reuse existing supplies without generating stock automatically. |
-| 68 | Supplies → Unlimited Building materials | Provide matching stock first; Apply to reuse existing supplies without generating stock automatically. |
-| 69 | People → Spawn staff | Search for a staff role, enter the count, choose placement and Apply to spawn staff at no cost. |
-| 70 | People → Receive prisoners | Select intake category and count, then Apply through the native arrival-registration path. |
-| 71 | People → Satisfy staff needs | Select staff and needs. Keep satisfied is off by default for one-time satisfaction; enable it for 1–720 game hours. Cancel selected removes only checked need rules. |
-| 72 | People → Satisfy prisoner needs | Select prisoners and needs. Keep satisfied is off by default; enable it for 1–720 game hours. Cancel selected preserves staff and other needs. |
-| 73 | People → Freeze staff needs | Select this group and checked needs, then Apply without a duration; Cancel selected unfreezes only those needs. |
-| 74 | People → Freeze prisoner needs | Select this group and checked needs, then Apply without a duration; Cancel selected unfreezes only those needs. |
-| 75 | People → Protect Staff | Apply immunity, survival or their combination; survival still allows injury. Pick the target again when editing a selected person. |
-| 76 | People → Protect Prisoners | Apply immunity, survival or their combination; survival still allows injury. Pick the target again when editing a selected person. |
-| 77 | People → Protect Selected person | Apply immunity, survival or their combination; survival still allows injury. Pick the target again when editing a selected person. |
-| 78 | People → Workers movement speed | Apply an independent 1–10 movement-speed multiplier for this actor group. |
-| 79 | People → Farmers movement speed | Apply an independent 1–10 movement-speed multiplier for this actor group. |
-| 80 | People → Guards movement speed | Apply an independent 1–10 movement-speed multiplier for this actor group. |
-| 81 | People → Prisoners movement speed | Apply an independent 1–10 movement-speed multiplier for this actor group. |
-| 82 | People → Total sentence | Select a prisoner and edit total or served sentence; submit together with other edited prisoner fields. |
-| 83 | People → Time served | Select a prisoner and edit total or served sentence; submit together with other edited prisoner fields. |
-| 84 | People → Security category | Select a prisoner, choose security category and Apply, optionally with other edited prisoner fields. |
-| 85 | People → Edit prisoner traits | Select a prisoner, choose traits and add/remove operations, then Apply the edits. |
-| 86 | People → Edit gang and rank | Select a prisoner, choose gang membership and rank, then Apply. |
-| 87 | People → Release prisoner | Select a prisoner and use the normal release process rather than deleting the actor. |
-| 88 | Research → Complete queued research | Complete currently queued research once. |
-| 89 | Research → Unlock all research | Enable the ongoing research-prerequisite waiver; cancel separately. This is distinct from completing all research. |
-| 90 | Research → Unlock and complete all research | Unlock and complete all research once. |
-| 91 | Reform → Settle course normally | Select a running course and Apply once; this does not establish an ongoing guaranteed-pass rule. |
-| 92 | Reform → Pass course attendees | Select the current course and pass eligible attendees once. |
-| 93 | Reform → Always pass selected course | Search and select a course type, then Apply; eligible attendees pass at normal graduation. |
-| 94 | Security → Highlight contraband | Enable map highlights for contraband locations; this does not search or confiscate items. |
-| 95 | Security → Control doors | Choose point, area or whole map and preview lock-open, lock-closed or restore; cancel restores eligible doors in the selected scope. |
-| 96 | Security → Block contraband from rooms | Check and Apply this source to block its corresponding contraband creation or entry route. |
-| 97 | Security → Block contraband from visits | Check and Apply this source to block its corresponding contraband creation or entry route. |
-| 98 | Security → Block contraband from throws | Check and Apply this source to block its corresponding contraband creation or entry route. |
-| 99 | Security → Guaranteed search discovery | Enable guaranteed discovery when a guard actually searches a target. |
-| 100 | Security → Lock prison danger | Choose minimum, maximum or a custom 0–100 danger value and Apply the lock; cancel restores the prior danger value. |
-| 101 | Security → Prevent escape tunnels | Enable to block new tunnelling and extension while retaining existing tunnels. |
-| 102 | Time → Jump to time | Enter a time of day or choose the next regime activity, then Apply a one-time forward jump. |
-| 103 | Weather → Set weather | Choose weather and Apply once. |
-| 104 | Weather → Hold current weather | Enable to stop automatic weather changes; cancel to resume native changes. |
-| 105 | Events → Pause random events | Enable to pause random event starts; events already running continue. |
-| 106 | Events → Trigger selected event | Search for an event and Apply one trigger, subject to its event conditions. |
-
-## 面板操作与细项选择补充
-
-- **入口与布局**：地图下方「作弊」单击开关，按住拖动保存位置，面板底部可重置位置；默认双栏，大窗口图标切三栏、小窗口图标返回，窄窗口自动回双栏。分类箭头、列表翻页和顶栏中英/拼音搜索访问同一目录；「已启用的作弊」独立展开和分页。
-- **数值与提交**：各倍率各自保存草稿，整倍数1–10；电池0–100%，功率kW。输入框外显示单位。全选/清空只改草稿，勾选只决定本次要应用或取消的字段。地图点选/框选先回到面板预览；全图直接预览，Esc返回原范围；目标或容量改变时先复核新预览。
-- **资金**：底部+10,000/−10,000每点一次进行一笔原生交易；加款/扣款页各有10,000、20,000、50,000、100,000预设与自定义金额。点击预设即执行一次。余额锁定时先取消锁定再加减款；保底下的操作仍须满足保底约束。
-- **人员需求清单**：员工为排尿、排便、食物、安全、娱乐、舒适、环境、休息、保暖；囚犯为排尿、排便、睡眠、食物、安全、卫生、锻炼、家庭、娱乐、舒适、环境、保暖、隐私、自由、衣物、毒品、酒精、精神寄托、识字、奢侈品。满足页每页一个持续开关和统一1–720游戏小时，默认一次；冻结页没有时长。三列横向翻页，全选/清空修改当前组，取消所选移除目标人员中勾选需求的规则。
-- **人员保护与编辑**：员工/囚犯/指定人物可选免伤、不死或两者组合。不死允许受伤。安保类别为轻刑、普通、重刑、超重刑、死刑、精神病犯、保护性拘禁。选人后可联合提交总刑期、已服刑期、安保、特质添加/移除、帮派及职级。人员、课程、事件与物品搜索列出当前游戏实际可用项，中文支持拼音和首字母。
-- **门禁**：持续常开、持续常闭、仅打开一次、仅关闭一次；恢复/取消持续覆盖时还原符合条件的原门状态。仅开/关一次不建立持续规则。
-- **天气与时间**：天气细项为保持当前天气、晴朗、下雨、下雪、阴天、热浪、暴雨、严寒、雷暴、极端热浪；时间细项为指定时刻、下一次用餐、下一次睡觉、下一次自由活动，指定时刻采用24小时制HHMM。指定天气可一次执行，保持天气阻止后续自动更替。
-- **电力与农业**：变压器传输上限选择原版5000、自定义或解除；保底功率与零输入维持分别应用。无线按发送端→接收端及配额建立有向关系。电池一次设置、锁定、最低电量分别选择。肥效选堆肥/优质肥料并保留区域优先顺序；无限物资先要有对应库存。
-- **外观**：齿轮设置字号以及背景、文字、选中颜色的六位RGB十六进制值；预览后应用，默认值再应用可还原。外观和入口位置属于玩家配置，持续规则属于监狱存档。
-
-
-## Panel controls and subordinate choices
-
-- **Launcher and layout**: click Cheats at the bottom of the map to open/close; drag to save its position, or reset it at the bottom of the list. Compact mode has two columns; large/small window icons switch to/from three columns, with automatic compact fallback on narrow windows. Category arrows, pages and English/Chinese/Pinyin search reach the same catalog. Enabled cheats has its own expandable pages.
-- **Values and submission**: independent multiplier drafts accept whole numbers 1–10; batteries use 0–100%, power uses kW, with units outside inputs. Select all/Clear edit drafts; checked fields select what this submission applies or cancels. Point/Area returns to panel preview, Whole map previews immediately, and Esc retains the previous scope. Review again if targets or capacity change.
-- **Funds**: each bottom +10,000/−10,000 click makes one native transaction. Deposit and withdraw pages each offer 10,000/20,000/50,000/100,000 presets plus custom amounts; a preset click submits immediately. Cancel a balance lock before deposits/withdrawals; changes under a minimum must still respect its floor.
-- **Need checklists**: staff choices are Bladder, Bowels, Food, Safety, Recreation, Comfort, Environment, Rest, Warmth; prisoner choices are Bladder, Bowels, Sleep, Food, Safety, Hygiene, Exercise, Family, Recreation, Comfort, Environment, Warmth, Privacy, Freedom, Clothing, Drugs, Alcohol, Spirituality, Literacy, Luxuries. Satisfaction pages each have one Keep satisfied switch and shared 1–720 game-hour input, defaulting to one-time action. Freeze has no duration. Three-column paging, Select all/Clear and Cancel selected operate on the current group and checked needs in the selected people.
-- **Protection and prisoner edits**: staff, prisoners or a selected person can use immunity, survival or both. Survival permits injury. Security categories are Minimum Security, Medium Security, Maximum Security, Supermax, Death Row, Criminally Insane, Protective Custody. After selecting a prisoner, submit edited total/served sentence, security, trait add/remove, gang and rank fields together. People, courses, events and items list the current game’s available choices, with Chinese Pinyin/initial search.
-- **Doors**: Hold open, Hold closed, Open once, Close once. Restore/cancel ongoing overrides restores eligible prior door modes. One-time open/close creates no continuing rule.
-- **Weather and time**: weather choices are Hold current weather, Clear, Rain, Snow, Overcast, Heatwave, Torrential Rain, Deep Freeze, Lightning Storm, Extreme Heatwave; time choices are Specific time, Next meal, Next sleep, Next free time, using 24-hour HHMM for a specific time. Set weather can act once; Hold stops subsequent automatic changes.
-- **Power and farming**: transformer ceilings offer stock 5000, custom or unlimited. Minimum power and zero-input sustain are applied separately. Wireless uses sender → receiver and allocation. Battery set-once, lock and minimum modes are distinct. Fertilizer effect offers compost/premium with ordered area precedence; unlimited supplies require matching stock first.
-- **Appearance**: the gear sets font size and six-digit RGB hex background, text and selection colors. Preview then Apply; Defaults then Apply restores them. Appearance and launcher position belong to the player profile; ongoing rules belong to the prison save.
+﻿生活与质量更新 1.6.21   |   Prison Quality of Life 1.6.21
+《监狱建筑师》Windows Steam x64 · 10630057
+简体中文在前。按 Ctrl+F 搜索 “ENGLISH GUIDE” 可到英文部分。
+For English, search for “ENGLISH GUIDE” and go to the next match.
+
+下载与反馈 / Downloads and support
+Steam Workshop    https://steamcommunity.com/sharedfiles/filedetails/?id=3843268843
+GitHub 源码与说明 / Source and guides    https://github.com/Zack176CN/prison-quality-of-life
+Issues            https://github.com/Zack176CN/prison-quality-of-life/issues
+
+
+简体中文使用指南
+=====================================================
+1.6.21 的重点是重做游戏内作弊面板。现在可以从地图对象找相关操作，或按 F3 直接查找。23 个系统下有 60 个分区。312 个可搜索的功能名称归入 228 个入口，相关设置会在同一页打开。本文可用 Ctrl+F 按名称查找。
+想马上试用时，先保存并退出游戏，打开 Prison QoL.exe，进入「作弊」并勾选「启用游戏内作弊工具」。点击「应用」，成功后从 Steam 启动并载入一份另存的监狱。点击地图下方的「作弊」，按 F3 查找「免费建造」，开启后再提交新的建造工单。
+
+一、获取和安装
+=====================================================
+适用于 Windows 上的 Steam 64 位构建 10630057。支持原版、Tyr 1.5.0 默认修复，以及默认修复加 Tyr 员工死亡士气衰减。启动器或其他游戏版本不能代替受支持的 Prison Architect64.exe。
+已有本指南和同目录的 Prison QoL.exe 时，直接从步骤 1 开始。
+• Steam 创意工坊　打开文首的 Steam Workshop 页面，点击「订阅」。启动游戏一次，等待下载完成，保存并退出。按 Win+E，在文件资源管理器的地址栏粘贴下一行，按 Enter。
+  %LOCALAPPDATA%\Introversion\Prison Architect\mods\-451698453\data\prisonqol
+  若没有这个目录，可在上级 mods 文件夹搜索 Prison QoL.exe，并检查订阅及下载状态。只订阅或勾选模组不会把补丁写入游戏。
+1. 请先另存一份监狱并完全退出游戏。双击 Prison QoL.exe。右上角可切换简体中文和 English。「安装说明」提供步骤，单项的「详情」说明使用条件。
+2. 核对自动识别的目录与版本。有多个 Steam 库时，可在 Steam 库右键《监狱建筑师》→ 管理 → 浏览本地文件，再用管理器的「选择目录」指定含 Prison Architect64.exe 的文件夹。也可将文件夹或该文件拖入窗口。「自动检测」会重新寻找安装位置，「复查当前目录」只重读当前选择。
+3. 勾选需要的功能。首次使用时，出货调度、调度台和均衡取货预选，容量采用首选方案。性能优化和作弊工具默认关闭。「全选」也会勾选兼容的性能选项和作弊入口，保留容量方案。仍需在游戏内选择具体作弊。
+4. 点击「应用」。管理器校验版本并保留首次应用前的游戏程序。等到提示成功后关闭管理器，从 Steam 正常启动。以后只在升级、换选项或恢复原文件时重新运行管理器。
+
+二、升级、兼容与恢复
+=====================================================
+• 保留游戏安装目录内的 Prison QoL Backup。升级时关闭游戏，打开新版程序，核对沿用的选项并重新应用。Steam 验证文件或更新后也应复查。遇到未识别版本或其他程序改动时先暂停，检查路径、构建号和其他补丁。
+• 要停用持续作弊，请在原监狱内解除相关规则并保存。要完全还原，先退出游戏，点击「恢复原文件」，再按需退订。此操作恢复首次应用前的原版或 Tyr 程序。已结算的交易、清除的物件、扩建的地图等需用之前另存的监狱回退。
+• 切换 Tyr 士气功能时，若已经应用本补丁，请先恢复原文件。再用 Tyr 1.5.0 取消 Staff death morale penalty fades 并应用。重开 Prison QoL.exe，选择本补丁的士气衰减与其他需要的功能，重新应用。两个版本的士气衰减不能叠加。
+• 安全软件出现告警时，暂停运行，保留检测名称、文件路径和日志。请勿关闭防护或恢复隔离文件。反馈问题时请提供补丁版本、游戏版本、所选功能和复现步骤，隐去私人路径及个人信息。
+
+三、作弊面板操作
+=====================================================
+• 导航　双栏模式用顶部选择器切换系统。窗口足够宽时，大窗口图标切到系统、功能、设置三栏，小窗口图标切回。按住地图上的「作弊」入口拖动可以换位置。齿轮内可以重置位置，调整推荐、快捷金额、字号、背景色、文字色和选中色。颜色可输入六位 RGB 十六进制值，预览后应用。
+• 查找　按 F3 搜索中文、英文、全拼或首字母，例如输入 shoudianjiage 或 sdjg 找「售电价格」。滚轮、上下方向键、Page Up、Page Down、Home、End 可移动列表。编辑框获得焦点时优先编辑。点地图对象后查看「推荐」，仍需自己选择目标。收藏仅保存入口，最近使用记录属于本次会话。
+• 范围　点选、框选或选择全图，然后看选区和匹配数。Esc 可退出编辑、搜索或本次拾取，并保留上次选区。人员名单最多同时高亮前 32 人，以面板中的适用人数为准。目标变化时刷新，核对后再提交。
+• 数值　只输入数字，单位显示在输入框外，按 Enter 结束编辑。普通倍数通常为 1–10 的整数。分栏金额或倍数各自独立。建造、拆除、安装先分别填数值，再勾选要提交的行。「全选」「清空」只改勾选。多项提交后查看每行结果，修正失败项再重试。
+• 开关和保存　展开「已启用的作弊」查看正在运行的规则。「取消应用」解除所选范围或字段的持续效果。使用「保存监狱」后，支持保存的规则及其适用对象随该监狱恢复。个人外观和收藏跟随本机玩家。未提交的输入、临时选区和确认步骤不会随存档恢复。
+• 一次性操作　扩地、清运、释放等先核对目标，再按面板提示确认。看回执确认实际处理量。解除规则或关闭面板无法撤回已发生的操作。面板底部的加减款快捷键直接记账，财政编辑页的金额预设只填入草稿。
+• 需求　员工与囚犯分开选择。三列清单用左右箭头横移。满足默认执行一次，勾选「持续满足」后所有勾选项共用 1–720 游戏小时。冻结持续到解除。「取消所选」只解除所选人员中勾选的需求规则。
+• 员工需求包括排尿、排便、食物、安全、娱乐、舒适、环境、休息和保暖。囚犯需求包括排尿、排便、睡眠、食物、安全、卫生、锻炼、家庭、娱乐、舒适、环境、保暖、隐私、自由、衣物、毒品、酒精、精神寄托、识字和奢侈品。
+
+四、管理器选项和游戏内操作
+=====================================================
+
+【常用功能】
+• 砍树后不留树桩　拆树照常产木，工人无需再清一次新树桩。
+• 自动替换已安装的旧门　用新单格门、双格门点击旧门，或用墙点击、拖过旧门。施工完成后旧门打包回收。
+• 建门和墙前自动清理树木　拖墙经过树木或树桩，畅通墙格先施工，受阻格清理后继续。门等整个占地清空。同类墙格重复规划不会重复收费。停用前先完成或取消这些工单。
+• 地图物件取样　指向现有物件、门、墙、围栏或地板，按鼠标中键打开相应建造栏并定位。可改用 I、J、K、L、M、N、U、V、Y。重叠时优先选物件，保留研究及内容限制。
+• 拼音搜索　在物品、房间、墙壁和门、地板或快速建造的搜索框输入汉字、无声调全拼或首字母。例如 guidian 或 gd 可找「跪垫」，ü 可写 v。
+• 右键取消选中物品　地图上单击右键先处理原版工单取消，再清除建造预览和高亮。保留建造栏与筛选。右键拖动、物件移动和设施连线照常。
+• 员工信息栏　顶部显示警卫以外员工的待命数和总数，悬停可按岗位查看需要休息、休息中和待命的人数。
+• 帮派囚犯分类　解锁「部署」后选单个帮派或「所有帮派」，左键设置区块，右键清除帮派限制。自定义区块可同时要求安保等级和帮派身份。部分紧急命令、定时搜查和课程调度也可筛选帮派。牢房及供餐仍受原有分配条件限制。
+
+【出货调度】
+• 出货调度总开关　控制本组。旧版独立 12 格、16 格或 Outbound Logistics - Dispatch 的用户先另存监狱，关闭旧台自动调度及均衡取货，等队列清空、加派车离场，再拆除旧台并保存。停用旧模组，退出后应用新版，不再使用旧调度脚本。
+• 出货调度台　在「物件」搜索出货调度台。费用 200，占一格，室内外和区域外均可建。点已建台召唤一辆或两辆，最多排队 5 辆。最少间隔 5 游戏分钟。「货车上限」设 1–5，已进场的供给车也计入。
+• 自动调度　可关闭或每 15、30、60 游戏分钟检查一次。门槛可选 4、8、16 堆，默认 8。满足条件时尝试加派一辆。看设备下方积压和最近调度，排查入口堵塞、上限、间隔或停靠点服务范围。
+• 均衡取货　在管理器和台内都打开。垃圾和出口货物同时积压时，加派车轮流专收一类。同一监狱各台共用设置。偏好随监狱保存，重载后未发出的手动请求需重下。
+• 供给货车容量（首选／备选）　首选方案在台内切换 8、12、16 格，只影响新加派车辆。备选方案在管理器固定所有供给车为 8、12、16 格，车身仍为原长，画面只展示前 8 格，悬停可查总量。切换前停派，等队列清空、车辆离场并保存。停用调度台前还要拆除台并保存。
+
+【作物管理】
+• 作物管理总开关　开启后选择子项。关闭总开关会停用九个子项并保留选择。农业设置在「报告 → 政策 → 农业政策」。先划种植区，在区内建小屋，给喷洒装置接通供水。
+• 损坏后自动补种　开启「不间断种植」。农田、菜园、花园、果园的待补种记录随存档保存。地块没有旧品种记录时先手动种一次。主动清除、改划或改种可结束原记录。
+• 搜查不破坏植物　分别选择农田作物、菜园作物、花卉和果树。搜查和没收仍照常进行。
+• 喷洒装置自动施肥　在「不间断施肥」选堆肥或优质肥料。每成功一格消耗所属区域小屋一袋对应肥料。设备跨区时逐区取料。缺料的区域仍可浇水。
+• 调整小屋肥料和种子容量　每项可填 1–5,000。默认每种肥料 2,000 袋、每种果树种子 200 粒、每种农作物或花卉种子 500 粒。六个箱位共用，各品种容量分别计算。降低上限后已有物资仍可用。
+• 肥料自动补货　标尺最左侧关闭。每单每屋 100–2,000 袋，步长 10。检查间隔可选 30 游戏分钟、1、2、4、8、12 游戏小时或 1、2、3、5、7 游戏日，默认 2 小时。采购「不间断施肥」指定的品种。
+• 自动装置频率　保留原版周期，或改为 30 游戏分钟、1–24 游戏小时。采购检查有自己的频率。
+• 喷洒播种与自动购种　同时启用自动补种和不间断种植。每种每屋每单 1–100 粒，最左侧关闭，间隔 30 游戏分钟或 1–24 游戏小时。品种由同区植株、补种记录和工单决定。自动镰刀或收割机清场后补喷，每格取同区一粒种子。启用自动施肥且有料时也会施肥。
+• 农业自动化优先　可按时完成的设备优先。缺水、无库存或覆盖不到时员工补位。已派人、已执行和手动提高优先级的工单继续原流程。
+• 扩充自动收集器箱位　初级和高级统一设为 2×、3× 或 4×，对应 10、15 或 20 个箱位，每箱容量不变。降低倍数前先清空。
+自动采购直接入库，按实际入库量扣款。采购数量取决于剩余容量、箱位和资金。例如每单 2,000，已有 300，上限 2,000，本次最多补 1,700。人工备用量可设 0–100，默认每种肥料 100 袋、每种种子 10 粒。单间小屋可选跟随政策或 0、10、25、50、100。每个人工工单只领一份，已领和待退回物资仍计入库存。
+
+【性能优化与补丁修复】
+以下三项性能优化默认关闭。建议根据实际卡顿场景逐项试用。
+• 逻辑桥信号传播优化　减少大型电路传播时的重复查找。
+• 自动保存文本写入优化　合并格式空格的写入，保留原自动保存间隔。
+• 改造课程讲师查找优化　排课时提早排除不相干物件。
+• 修复批量复制建造后持续掉帧　默认开启，及时释放施工标记的临时绘图缓冲。
+• 修复改造计划进度保存　保留三振出局计划和鲜花疗法的进度，课程照常安排。
+• 员工死亡士气惩罚逐渐消退　每 1,440 游戏分钟减轻 1 点，并保留原版事故统计。Tyr 同类功能已启用时本项不可选。
+
+【作弊 → 启用游戏内作弊工具】
+开启后从地图下方的「作弊」访问以下目录。只想调整某一项时直接搜索该项名称。
+
+五、作弊面板完整功能索引
+=====================================================
+下面按面板顺序列出系统、分区和功能原名。搜索同组名称可打开共享的设置页。
+
+01  建造
+-----------------------------------------------------
+
+【施工与修复】
+  选区施工立即完工  •  建造速度倍数  •  拆除速度倍数  •  安装速度倍数  •  一键修复设施
+  远程建墙和铺地  •  远程拆墙和拆卸  •  远程安装设备
+选中已有的合法工单使其完工，或修复范围内的损坏设施。三项速度各自填写。远程施工省去到场步骤，安装仍需可用设备。
+
+【造价和耗材】
+  免费建造  •  地面与墙体免材料  •  拆墙与铲除地板返款
+免费建造免除新工单的建造费。墙体和地板可单独免耗材。返款按可计价的墙和地板设置 0–100%，不含管线或回收物件。清空室内后自动铺混凝土的工单无法单独计价。
+
+【房间条件】
+  无房间面积限制  •  免除房间物品要求  •  解除仅限室内  •  解除仅限室外  •  指定牢房品质
+可放宽最小面积、指定房间类型的必需物品或室内外要求。选取牢房后指定品质，仍受评分上限约束。
+
+【设施保护】
+  墙壁免伤  •  门免伤  •  家具免伤  •  设备免伤
+勾选获得保护的类别。已损坏的设施请另用「一键修复设施」。
+
+02  地图
+-----------------------------------------------------
+
+【地图边界】
+  地图拓展  •  全图可见  •  原版购买土地免费
+选上、下、左或右，确认后向该方向增购一块地。也可单独免除原版购地费用或解除视野遮挡。
+
+【改变地表】
+  地形改为泥地  •  地形改为草地  •  地形改为沙地  •  地形改为浅水
+先框选，后选目标地表并核对可转换数量。浅水可能改变通行路线。
+
+【植被清理】
+  清除普通树木和灌木  •  分类清除树木、灌木、树桩和倒木  •  禁止普通树自然扩散
+清除普通树木与灌木，或分选树木、灌木、树桩、倒木。禁止扩散只限制普通树的自然繁殖，仍可手动种植。
+
+03  财政
+-----------------------------------------------------
+
+【监狱余额】
+  增加余额  •  减少余额  •  设定余额  •  锁定当前余额  •  余额保底
+加减款可填金额或选 1 万、2 万、5 万、10 万。直接设定只执行一次。锁定当前值与余额保底二选一，保底仍允许收入增长。
+
+【收入】
+  每日补助倍数  •  接收囚犯收入倍数  •  货物出口收入倍数  •  售电价格倍数
+四栏独立调整后续收入。售电价格作用于单价，售电数量在电力系统设置。
+
+【支出】
+  免除全部员工工资  •  工人工资  •  警卫工资  •  行政人员工资  •  其他员工工资
+  免除食材和员工餐费用  •  免除维修费用  •  免除基础建材采购费  •  免除种苗与肥料采购费
+  免除企业税
+按全部或工资账目类别免薪，不修改个人薪资。食材与员工餐、维修、基础建材、种苗与肥料、企业税可单独免支出。退款照常。
+
+04  经营
+-----------------------------------------------------
+
+【银行贷款】
+  设置未偿还本金  •  贷款额度上限  •  贷款日利率  •  清除贷款本金
+改写或清零当前欠款。借款上限与每日利率分别作用于贷款额度和后续计息。
+
+【事故与估值】
+  锁定无事故天数  •  设置无事故天数并解除锁定  •  监狱估值与出售倍数
+锁定无事故天数，或改写一次后恢复计时。估值倍数影响监狱估值和出售所得。
+
+【政府补助】
+  同时接取不限补助  •  结算已接补助  •  批量结算补助
+放宽同时接取数量。单选或多选已接取补助，核对待结算项再确认。入账以回执为准。
+
+05  电力
+-----------------------------------------------------
+
+【供电范围】
+  用电需求倍数  •  忽略电网过载  •  连通供电网络  •  无限供电  •  电力消耗减免
+  选区设备独立供电
+可免除全图供电连接要求或仅让选区设备独立供电。过载保护和电网连通分别设置。需求倍数与消耗减免分别调整负载和减免比例。
+
+【变压器】
+  变压器传输上限  •  变压器输出倍数  •  变压器保底供电  •  零输入时维持输出  •  无线输电
+选中设备核对输入、输出及上限。原上限 5,000 kW，可自定或不限。输出倍数、最低供电和零输入维持分开设置。无线输电指定发送端、接收端和输送量，避免回路。
+
+【发电和电容】
+  普通发电机发电倍数  •  太阳能发电倍数  •  风力发电倍数  •  风光混合发电倍数
+  备用发电机发电倍数  •  太阳能恒满功率  •  风力恒满功率  •  电容器倍数
+五种电源分别调发电量。太阳能、风力可维持满功率。电容器倍数用于普通和大型电容器。
+
+【电池】
+  电池容量倍数  •  一次设置电池电量  •  锁定电池电量  •  电池最低电量  •  电池充电速度倍数
+  电池放电速度倍数
+分别调整容量和充放电速度。电量可按百分比设置一次、持续锁定或只保底。
+
+【售电和维护】
+  售电数量倍数  •  免除发储电设备维护费
+调整实际售出电量。仅豁免实际产生的发电、储电设备维护费。常见原版设备没有这笔日费，使用需付维护费的自定义设备时才看得到节省。
+
+06  供水
+-----------------------------------------------------
+
+【管网】
+  无限供水  •  水泵水压倍数  •  冷水管无限距离  •  热水管无限距离
+无限供水免连接要求。也可单调水压或放开冷热管线的距离限制。正常管网仍要处理冻结、损坏或关闭的阀门。
+
+07  供暖
+-----------------------------------------------------
+
+【热水网络】
+  无限热水  •  锅炉出水倍数  •  管道防冻  •  阀门防冻
+热水供应和锅炉出水量分开调整。可只防管道结冰或只保护阀门。
+
+【区域温度】
+  锁定区域温度
+点选或框选并设 0–50°C，重叠处以后应用的规则为准。读数取点位或范围中心并标注采样时间，不代表整个区域平均值。
+
+08  农业
+-----------------------------------------------------
+
+【小屋库存】
+  补充小屋种子  •  补充小屋堆肥  •  补充小屋优质肥料
+选一种种子或肥料，输入每间小屋要补的数量。翻页查看各屋位置、现存量、余量和本次能补多少。申请作用于全部选中小屋，实际补量受该品种上限和箱位限制。
+
+【运行农机】
+  立即运行喷洒装置  •  立即运行自动镰刀  •  立即运行自动收割装置  •  立即运行自动收集器
+选择装置或范围，启动一轮作业。启动数量只表示已开始。解除暂停后检查供能、供水、原料、收集空间和路径。
+
+【农机规则】
+  初级收集器作业范围  •  高级收集器作业范围  •  喷洒装置作业范围  •  自动镰刀作业范围
+  轨道收割机作业宽度  •  初级收集器无冷却  •  高级收集器无冷却  •  自动镰刀无冷却
+  轨道收割机无冷却  •  喷洒装置无冷却  •  初级收集器独立供电  •  喷洒装置独立供水
+  高级收集器独立供电  •  自动镰刀独立供电  •  轨道收割机独立供电
+按设备调整范围、冷却和独立供能或供水。轨道收割机加宽作业带，仍沿原轨道行驶。取消冷却后设备仍要有可执行的工作。
+
+【生长与收获】
+  作物立即成熟  •  关闭植物枯萎  •  农作物生长倍数  •  果树生长倍数  •  普通树木生长倍数
+  农田产量倍数  •  菜园产量倍数  •  果园产量倍数  •  保持肥料效果  •  菜园收获后再生
+  农田收获后再生  •  果树无限结果  •  农产品收获直接入库  •  菜园缺水仍可生长
+  农田缺水仍可生长
+可立即催熟、持续防枯萎或保持指定肥效。生长与产量各分三栏。农田和菜园可收后再生或缺水生长，季节和枯萎规则仍适用。四种多年生果树收获后可提前进入下一轮结果。直接入库会优先查找附近可用库位。
+
+09  餐饮
+-----------------------------------------------------
+
+【厨房备餐】
+  厨房烹饪速度倍数  •  厨房熟食产量倍数  •  厨房熟食不过期  •  供餐桌熟食不过期
+  无限干净餐盘  •  囚犯成品餐  •  员工成品餐
+分别提高烹饪速度和熟食产量。厨房和供餐桌可分别保鲜。可反复使用干净餐盘及已有的囚犯餐或员工餐。空桌请先备餐。
+
+【供餐与进食】
+  按政策补满供餐桌  •  厨房直送供餐桌  •  进食恢复倍数
+按当前膳食政策补餐，或从已分配的厨房直送。进食恢复倍数改变每口缓解的饥饿量。
+
+10  物流
+-----------------------------------------------------
+
+【投放物品】
+  获取指定物品
+搜索物品，选种类、数量和运载区，核对箱数后投放。一次最多 512 箱。
+
+【区域清运】
+  清运垃圾区  •  清运出货区
+选垃圾区或出货区，清运尚未被领走的货物。出货按规则结算，余额锁定可能影响实际到账。
+
+11  物资
+-----------------------------------------------------
+
+【无限使用】
+  种子无限使用  •  堆肥无限使用  •  优质肥料无限使用  •  食材无限使用  •  建材无限使用
+分别勾选可重复使用的物资。先备好相应物资，空库存不会凭空补齐。
+
+12  生产
+-----------------------------------------------------
+
+【岗位和劳动】
+  清洁劳动  •  洗衣劳动  •  厨房劳动  •  农业劳动  •  工坊劳动  •  劳动房间岗位上限
+按五种劳动类型调整囚犯工作效率。劳动房间岗位上限可填 1–100，调低不会立即撤走已上岗人员。
+
+【工坊】
+  锯床加工速度  •  冲压机加工速度  •  木工台加工速度  •  工坊产量倍数  •  车牌产量
+  木板产量  •  高级床产量  •  车牌坯产量  •  锯床免金属制车牌坯  •  锯床免原木制木板
+  冲压机免车牌坯  •  木工台免木板制高级床  •  车牌自动出口  •  木板自动出口
+  高级床自动出口  •  车牌坯自动出口
+三种机器分别调速。可用统一产量倍数或按四种产品单设。按工序免原料。两种锯床配方同时免料时轮流生产。自动出口仅处理新产出。
+
+13  卫生
+-----------------------------------------------------
+
+【环境清洁】
+  清除地面污垢与散落垃圾  •  保持地面清洁
+一次清除污垢、散落的闲置垃圾和鼠粪，或持续保持地面清洁。垃圾区内货物请到物流清运。
+
+【洗衣与配送】
+  洗衣机速度  •  熨衣板速度  •  无限干净囚服  •  囚服远程配送  •  囚服不变脏
+分别调洗衣与熨烫速度。无限囚服需已有干净库存。远程配送将干净囚服送到合适的床位。保持干净影响衣物需求。
+
+14  医疗
+-----------------------------------------------------
+
+【救治与保护】
+  指定人员免伤与无敌  •  立即恢复生命值  •  员工每5分钟回血  •  囚犯每5分钟回血
+  医生治疗速度倍数
+选择在世人员恢复生命，或按员工和囚犯每 5 游戏分钟回复。医生可加快治疗。指定个人可免伤或保命。后者仍会受伤倒地。解除个人设置后跟随群体规则。
+
+【疾病】
+  治愈常见疾病  •  免疫常见疾病  •  普通病毒  •  致命病毒  •  食物中毒  •  感冒
+  流感
+按病种勾选。治愈清除已有疾病，免疫阻止新感染。伤势须另行治疗。
+
+【成瘾】
+  戒除药物成瘾  •  治疗酒精成瘾  •  批量戒除成瘾  •  禁止新增药物成瘾  •  禁止新增酒精成瘾
+  指定囚犯防止药物成瘾  •  指定囚犯防止酒精成瘾
+选人清除现有药物或酒精成瘾。新增成瘾可按全体或指定囚犯禁止。解除个人设置后仍受全体规则约束。
+
+15  员工
+-----------------------------------------------------
+
+【招聘与需求】
+  生成员工  •  满足员工需求  •  冻结员工需求  •  员工免伤与无敌
+按岗位和人数免费生成员工。满足会清除所选需求，冻结会停在当前值。群体保护适用于员工。
+
+【移动和派工】
+  工人移动速度  •  农民移动速度  •  警卫移动速度  •  厨师  •  清洁工  •  园丁与农民
+  医生与护理员  •  工人与维修  •  工人快速到岗  •  厨师快速到岗  •  清洁工快速到岗
+  园丁快速到岗  •  农民快速到岗  •  同类物资入库搬运倍数
+分别调整走路和执行工作所用的时间。快速到岗要求已有有效且可到达的工单。搬运倍数只合并同格、同种且未被预留的物资。
+
+【士气与罢工】
+  锁定员工士气  •  阻止员工发起新罢工  •  罢工后不辞职
+先看当前士气，再设锁定百分比。阻止新罢工不会结束现有罢工。可阻止工资罢工失败引起的辞职，仍可主动解雇。
+
+16  囚犯
+-----------------------------------------------------
+
+【接收与生活】
+  立即接收囚犯  •  满足囚犯需求  •  冻结囚犯需求  •  囚犯免伤与无敌  •  囚犯移动速度
+按安保类别和人数接收。需求可立即满足、持续满足或冻结。保护及移动速度可对囚犯单独设置。
+
+【身份与刑期】
+  总刑期  •  已服刑期  •  安保等级  •  编辑囚犯特质  •  正常释放囚犯  •  设置囚犯年龄
+选人后可同时改总刑期、已服刑期和安保。核对剩余刑期，多人值不同时只改需要的字段。可增删特质、改年龄至 18–120 岁。释放需确认并走原版流程。
+
+【个人资金】
+  设定囚犯个人资金  •  增加囚犯个人资金  •  减少囚犯个人资金  •  锁定囚犯个人资金
+此处修改囚犯自己的钱。设定、增加、减少或锁定。提交前看预计净变化，完成后核对实际差额，锁定或无效目标可能跳过。
+
+【纪律与压制】
+  囚禁剩余时间  •  禁闭剩余时间  •  调整囚犯压制度  •  锁定囚犯压制度
+囚禁、禁闭可改剩余 0–1,440 小时，填 0 结束。压制度可单次设定或锁定，不能保证所有行为都顺从。
+
+【评分与风险】
+  指定再犯罪率  •  惩罚评分  •  改造评分  •  健康评分  •  安保评分  •  劳动经验评分
+  教育加分
+再犯罪率和假释结果分开控制。五项评分可分设。教育加分计入改造分，上限 100，直接指定改造评分时优先采用指定值。
+
+【行为限制】
+  禁止主动攻击员工  •  禁止主动攻击囚犯  •  禁止囚犯破坏设施  •  阻止地面越狱
+  阻止地道越狱
+分别阻止主动攻击、破坏设施、地面越狱或地道越狱。阻止主动攻击不终止已发生的打斗，也不关闭自卫。
+
+17  帮派
+-----------------------------------------------------
+
+【成员与招募】
+  编辑帮派与职级  •  禁止红帮招募  •  禁止蓝帮招募  •  禁止绿帮招募
+  红帮领地与招募影响力  •  蓝帮领地与招募影响力  •  绿帮领地与招募影响力
+修改成员归属和职级。分帮派停止招募或把影响力调整至 0–200%。明确禁令优先。
+
+【领地】
+  禁止新增帮派占领  •  清除现有帮派占领  •  禁止红帮占领  •  禁止蓝帮占领  •  禁止绿帮占领
+  清除红帮现有占领  •  清除蓝帮现有占领  •  清除绿帮现有占领
+禁止新占领和清除现有占领分开操作。选择帮派并翻页核对已占房间和数量，清除前再次确认。
+
+【解散帮派】
+  解散红帮  •  解散蓝帮  •  解散绿帮
+选择帮派并确认，使其在世成员退出。先另存监狱，操作后不能用取消应用还原。
+
+18  研发
+-----------------------------------------------------
+
+【研发队列】
+  立即完成研发  •  解锁所有研发  •  解锁并完成所有研发
+完成队列只处理符合条件的排队项目。解锁解除前置限制。解锁并完成会直接完成全部研发。翻页核对待办和阻塞数量，确认前另存。
+
+19  改造
+-----------------------------------------------------
+
+【课程与学习】
+  按正常规则立即结算  •  让在场学员立即通过  •  指定课程必通过  •  默认课程理解速度
+  指定课程理解速度
+搜索并勾选课程，核对到场人数。按原规则结算或让到场者一次通过。课程必过持续作用于后续结算。理解速度可设默认值和单课值，仍需正常上课。结业所需场次还受出勤、课程周期和考核影响，未证实会按倍数缩短。
+
+【假释】
+  全体假释听证必通过  •  轻刑犯假释必通过  •  普通犯假释必通过  •  重刑犯假释必通过
+  保护性拘禁假释必通过  •  超重刑犯假释必通过  •  死刑犯符合假释时必通过
+  精神病犯符合假释时必通过
+勾选全体或指定安保类别。只有实际进入假释听证的合资格囚犯才受影响，不会自动安排听证。
+
+【授予资格】
+  授予工坊资格  •  授予厨房资格  •  授予木工资格  •  授予通识教育资格  •  授予农业资格
+  批量授予工作资格
+选择囚犯与资格，核对已有和待授予人数。只补缺少的资格，不新增虚构的上课记录。
+
+20  安保
+-----------------------------------------------------
+
+【违禁品】
+  高亮违禁品  •  封锁违禁品房间取得  •  封锁违禁品探访带入  •  封锁违禁品外部投掷
+  搜查必发现违禁品
+高亮仅用于定位。可分别禁用房间、探访和投掷来源。必发现只改变警卫实际搜查时的结果。
+
+【门禁与秩序】
+  批量控制门禁  •  锁定监狱危险度  •  禁止挖掘及延伸地道
+门锁打开或关闭会持续生效，打开或关闭只执行一次。危险度可锁定 0–100。禁止挖掘阻止新建和延长，已有地道保留。
+
+21  时间
+-----------------------------------------------------
+
+【时钟与快进】
+  跳到指定时刻  •  快进至经营日（20倍）
+输入时分或选下次用餐、睡眠、自由活动。快进至经营日按 20 倍模拟到未来日期，不能倒退，期间照常产生开销和事件。
+
+【速率】
+  每游戏日现实分钟数  •  自定义模拟速度
+一项修改 1 倍速下每天对应的现实分钟数，另一项改变模拟倍率，可选 0.25 倍或 0.5 倍等。暂停仍然有效。
+
+22  天气
+-----------------------------------------------------
+
+【天气与温度】
+  指定天气  •  锁定当前天气  •  锁定室外温度  •  天气剩余时间
+可切换天气或保持当前天气，室外温度单独锁定。剩余时间可填 0–1,440 分钟。0 表示下次模拟更新时处理转换，后续预报会相应变化。
+
+【光照】
+  永久白天光照  •  永久夜晚光照
+持续使用白天或夜晚光照，游戏时钟和作息照常推进。
+
+23  事件
+-----------------------------------------------------
+
+【发生与收尾】
+  暂停随机事件  •  手动触发事件  •  结束全部可收尾事件  •  结束指定事件
+暂停只阻止新的随机事件。可手动触发符合条件的事件，或结束指定和全部可收尾事件。剧情事件可能不适用。多事件共享的效果会持续至最后一个结束。
+
+
+ENGLISH GUIDE
+=====================================================
+Version 1.6.21 rebuilds the in-game Cheats panel. Click a map object to find related commands, or press F3 to search. There are 23 systems and 60 sections. The 312 searchable names lead to 228 entries because related settings share a page. Use Ctrl+F to find any of them in this guide.
+To try it now, save and quit the game. Open Prison QoL.exe, go to Cheats, select Enable in-game cheat tools and click Apply. Once confirmed, start the game through Steam and load a copy of a prison. Click Cheats at the bottom of the map, press F3, search for Free construction and enable it before placing a new order.
+
+1. Download and install
+=====================================================
+Use the 64-bit Steam build 10630057 on Windows. Supported installations include the stock game, Tyr 1.5.0 with its default fixes, and those fixes with Tyr’s staff-death morale tweak. Select the supported Prison Architect64.exe installation, not the launcher.
+If you already see Prison QoL.exe beside this guide, start at step 1.
+• Steam Workshop    Subscribe using the Workshop link above. Launch the game once, let the download finish, then save and quit. Press Win+E, paste the next line in the File Explorer address bar and press Enter.
+  %LOCALAPPDATA%\Introversion\Prison Architect\mods\-451698453\data\prisonqol
+  If the folder is missing, search the parent mods folder for Prison QoL.exe and check your subscription and download status. Subscribing or selecting an entry in Mods alone does not apply the patch.
+1. Save a separate copy of your prison and exit the game completely. Double-click Prison QoL.exe. Switch between English and Simplified Chinese at the top right. Open Setup guide for the steps or Details for an option’s requirements.
+2. Check the detected path and version. With multiple Steam libraries, right-click Prison Architect in the Steam Library → Manage → Browse local files. Use Choose folder to select the folder containing Prison Architect64.exe, or drag that folder or file into the manager. Auto-detect searches again. Recheck reads the current folder only.
+3. Choose your features. On first use, Dispatch, its console and Balanced pickups are selected with Preferred capacity. Performance options and Cheats start off. Select all includes compatible performance options and the Cheats panel while keeping the capacity mode. You still choose individual cheats in the game.
+4. Click Apply. The manager checks the version and keeps the executable from before the first application. Wait for confirmation, close the manager and launch through Steam. Reopen the manager when updating, changing options or restoring the original file.
+
+2. Updates, compatibility and recovery
+=====================================================
+• Keep Prison QoL Backup in the game folder. To upgrade, close the game, open the new manager, review inherited choices and apply again. Recheck after a Steam update or file verification. If the build or an external change is unrecognized, stop and check the path, build number and other patches.
+• To stop ongoing cheats, clear the relevant rules in that prison and save. For a full uninstall, quit the game, click Restore original file and then unsubscribe if desired. This restores the original stock or Tyr executable. To undo transactions, removals or land changes that already happened, load your earlier prison copy.
+• To switch morale fixes, first restore the original file if QoL is installed. In Tyr 1.5.0 uncheck Staff death morale penalty fades and apply. Reopen Prison QoL.exe, select the QoL morale option and your other features, then apply again. Only one morale fix can be active.
+• If security software raises an alert, stop and keep the detection name, path and log. Leave protection on and quarantined files in quarantine. For support, include the patch version, game build, enabled features and steps to reproduce. Redact private paths and personal information.
+
+3. Using the Cheats panel
+=====================================================
+• Navigation    The top selector changes systems in compact mode. On a wide enough screen, use the large window icon for System, Command and Settings columns and the small icon to return. Drag the map launcher to move it. In Settings, reset its position and adjust suggestions, instant amounts, font size, background, text and selection colors. Enter six hexadecimal RGB digits per color, preview and apply.
+• Find a command    Press F3 and enter a name in English, Chinese, Pinyin or initials. Try shoudianjiage or sdjg for the electricity sale price. Navigate with the wheel, arrows, Page Up, Page Down, Home and End. Text fields take priority while editing. Click an object, then check For you. Select the actual target separately. Favorites store shortcuts. Recent commands cover this session.
+• Scope    Pick a target, drag an area or choose the whole map, then check the selection and match count. Esc exits editing or search, or abandons a new pick while keeping the previous selection. The map highlights up to 32 people at once. Use the eligible count in the panel for the full selection. If targets change, refresh and review before submitting.
+• Values    Enter numbers only. Units appear outside the box. Press Enter to finish editing. Most multipliers take whole numbers from 1 to 10. Amounts and rates have separate fields. For building, removal and installation, set each rate and check the rows to submit. Select all and Clear change checks only. Review the results and retry any failed changes.
+• Rules and saves    Expand Enabled cheats to see active rules. Cancel application clears a continuing rule for the chosen scope or fields. Use Save Prison to retain supported rules and their targets in that prison. Appearance and favorites belong to your local profile. Unsubmitted edits, temporary selections and pending confirmations do not reload.
+• One-time actions    Check targets before extending land, clearing goods or releasing a prisoner. Confirm when prompted and read the result. Closing the panel or clearing a rule cannot undo a completed action. The panel’s quick cash buttons post immediately. Amount presets in the Finance editor fill the draft only.
+• Needs    Choose staff or prisoners and move through three columns with the left and right arrows. Satisfaction is one-time by default. Keep satisfied uses a single duration of 1–720 game hours for all checked needs. Freezing lasts until cleared. Cancel selected removes only the checked needs for the selected people.
+• Staff needs include bladder, bowels, food, safety, recreation, comfort, environment, rest and warmth. Prisoner needs include bladder, bowels, sleep, food, safety, hygiene, exercise, family, recreation, comfort, environment, warmth, privacy, freedom, clothing, drugs, alcohol, spirituality, literacy and luxuries.
+
+4. Manager options and in-game controls
+=====================================================
+
+【General】
+• No new stumps    Removing a tree yields wood without a second stump-removal job.
+• Replace installed doors    Click an old door with a new single or double door, or click or drag a wall across it. The old door is packed for reuse when work finishes.
+• Clear trees before construction    Drag walls across trees or stumps. Clear tiles can start immediately. Blocked tiles wait for removal. Doors wait for the entire footprint. Duplicate plans for the same wall tile avoid repeat charges. Finish or cancel affected jobs before disabling.
+• Pick map object    Point at an object, door, wall, fence or floor and press Middle Mouse to open the matching build menu and locate it. Other bindings are I, J, K, L, M, N, U, V and Y. Objects take priority over floors. Research and content requirements still apply.
+• Pinyin search    In Objects, Rooms, Walls and Doors, Floors or Quick Build, try Chinese names, toneless Pinyin or initials. For 跪垫, try guidian or gd. Type v for ü.
+• Right-click to deselect    A map right-click processes normal job cancellation first, then clears the build preview and highlight. Menus and filters stay open. Dragging, moving objects and utility connections retain normal controls.
+• Staff overview    The top bar shows standby and total staff excluding guards. Hover for each role’s tired, resting and standby counts.
+• Gang deployment categories    Unlock Deployment, choose a gang or All gangs, then left-click a sector. Right-click to clear its gang restriction. Custom sectors can require both security level and gang. Gang filters also appear in relevant emergencies, scheduled searches and program scheduling. Cell and meal assignments retain normal requirements.
+
+【Dispatch】
+• Turn on the Dispatch group. If migrating from the old 12-slot, 16-slot or Outbound Logistics - Dispatch mods, save a copy first. Disable automatic dispatch and balanced pickups at the old console. Wait for the queue and extra trucks to clear. Remove the old console, save and disable the old mods. Quit, apply QoL and retire the old launch script.
+• Outbound Dispatch Console    Find it in Objects. It costs 200 and occupies one tile indoors or outdoors, including outside zones. Queue one or two trucks per click, up to five waiting. Departures are at least five game minutes apart. Set a limit of 1–5. Supply trucks already on the map count.
+• Automatic dispatch    Turn off or check every 15, 30 or 60 game minutes. Choose 4, 8 or 16 stacks, initially 8. Each eligible check requests one truck. Review backlog and the last dispatch for blocked entrances, limits, timing and areas served by stops.
+• Balanced pickups    Enable it in both the manager and console. When waste and exports both back up, extra trucks alternate between them. Consoles in a prison share saved preferences. Requeue any unissued manual requests after loading.
+• Supply truck capacity    Preferred lets you cycle 8, 12 and 16 slots on the console for future extra trucks. Fallback sets all supply trucks to 8, 12 or 16 in the manager. The standard body displays eight slots. Hover to see the total. Before switching, stop dispatch, let requests and trucks clear and save. Before disabling the console, also remove it and save.
+
+【Crop Management】
+• Crop Management switch    Enable the group and choose the options below. Turning the group off pauses all nine and keeps your choices. Open Reports → Policy → Farming Policy. Zone a growing area, build a shed inside and connect the crop sprinkler to water.
+• Replant damaged plants    Enable Continuous Planting. Fields, allotments, gardens and orchards retain pending species in the save. Plant once manually if the species is unknown. Deliberate removal, rezoning or changing species can end the old record.
+• Plant search protection    Choose field crops, allotment crops, flowers and fruit trees independently. Searches and confiscation continue.
+• Sprinkler fertilization    Select compost or premium fertilizer under Continuous Fertilizer. Each successful tile consumes one matching bag from its own area. A sprinkler spanning several areas uses each area’s shed. It can still water where fertilizer is missing.
+• Custom shed capacity    Enter 1–5,000. Defaults per type are 2,000 bags for each fertilizer, 200 seeds for each fruit and 500 for each crop or flower. Types have independent limits but share six slots. Lowering a limit preserves existing stock.
+• Automatic fertilizer orders    Move the ruler fully left to turn off. Request 100–2,000 bags per shed in steps of 10. Check every 30 game minutes, 1, 2, 4, 8 or 12 game hours, or 1, 2, 3, 5 or 7 game days. The default is two hours. Orders follow Continuous Fertilizer.
+• Equipment interval    Keep the original cycle, or choose 30 game minutes or 1–24 game hours. Purchase checks have their own intervals.
+• Sprinkler sowing and seed orders    Enable replanting and Continuous Planting as well. Order 1–100 seeds per variety per shed, or move fully left to disable. Check every 30 game minutes or 1–24 game hours. Local plants, replant records and planting jobs determine varieties. After automatic scythes or harvesters clear a tile, an extra sprinkler pass uses one local seed per tile and fertilizes if enabled and stocked.
+• Prioritize automation    Machines take eligible work first. Staff cover gaps in water, stock or coverage. Assigned jobs, work in progress and manually prioritized jobs retain normal handling.
+• Extra collector slots    Basic and advanced collectors share a 2×, 3× or 4× choice, giving 10, 15 or 20 slots. Each box holds its usual quantity. Empty the collectors before reducing the multiplier.
+Automatic purchases go straight into the shed and charge only for successful intake. Capacity, slots and funds limit quantity. An order of 2,000 with 300 already held and a limit of 2,000 can add at most 1,700. Set staff reserves to 0–100, initially 100 per fertilizer and 10 per seed type. Each shed can follow policy or choose 0, 10, 25, 50 or 100. Each staff job takes one unit. Issued and returning supplies still count toward restocking.
+
+【Performance and bug fixes】
+The three performance options start off. Try one at a time for the relevant workload.
+• Logic bridge propagation    Reduce repeated lookups in large circuits.
+• Autosave text writing    Batch formatting spaces without changing the autosave interval.
+• Reform instructor lookup    Skip unrelated objects when scheduling.
+• Fix sustained FPS loss after bulk cloning    On by default. Releases temporary construction-marker drawing buffers after use.
+• Retain reform program progress    Keeps progress for the three-strikes program and flower therapy. Schedule classes as usual.
+• Gradual staff-death morale recovery    Removes one penalty point every 1,440 game minutes while retaining incident tracking. This option is unavailable while Tyr’s equivalent is active.
+
+【Cheats → Enable in-game cheat tools】
+Open Cheats at the bottom of the map to access the following directory. To change one setting, search for its name directly.
+
+5. Complete Cheats directory
+=====================================================
+Systems, sections and search names follow the panel order. Related names can open the same settings page.
+
+01  Construction
+-----------------------------------------------------
+
+[Build and repair]
+  Finish selected construction  •  Construction speed  •  Dismantling speed  •  Installation speed
+  Repair facilities  •  Build walls and floors remotely  •  Remote demolition and removal
+  Remote installation
+Finish valid orders or repair damaged facilities in the selection. Set each work rate separately. Remote work skips travel. Installation still needs an available object.
+
+[Building costs]
+  Free construction  •  Build without ground supplies  •  Wall and floor refund
+Waive costs on new orders or waive materials for walls and floors. Refund 0–100% on eligible removed walls and floors. Pipes and recovered items are excluded. Automatic indoor concrete jobs cannot be priced separately.
+
+[Room rules]
+  Remove room size limits  •  Room object requirements  •  Allow indoor items outdoors
+  Allow outdoor items indoors  •  Cell quality grade
+Relax minimum size, required objects by room type, or indoor and outdoor rules. Set selected cells’ quality within the rating cap.
+
+[Protection]
+  Protect Walls  •  Protect Doors  •  Protect Furniture  •  Protect Equipment
+Check the types to protect from future damage. Repair existing damage in the first section.
+
+02  Map
+-----------------------------------------------------
+
+[Map limits]
+  Expand map  •  Reveal whole map  •  Free land purchase
+Choose a direction and confirm to add one adjacent plot. Waive normal land purchase costs or reveal the map independently.
+
+[Ground type]
+  Mud terrain  •  Grass terrain  •  Sand terrain  •  Shallow water
+Select an area, pick a replacement terrain and review eligible tiles. Shallow water can change travel routes.
+
+[Vegetation]
+  Clear trees and shrubs  •  Clear selected vegetation  •  Block natural tree spread
+Remove trees and bushes together or select categories including stumps and fallen trunks. Stopping natural tree spread still allows manual planting.
+
+03  Finance
+-----------------------------------------------------
+
+[Balance]
+  Deposit funds  •  Withdraw funds  •  Set balance  •  Lock balance  •  Minimum balance
+Enter a change or choose 10,000, 20,000, 50,000 or 100,000. Setting a balance acts once. Choose a fixed balance or a minimum that allows earnings above it.
+
+[Income]
+  Daily grant multiplier  •  Intake income multiplier  •  Export income multiplier
+  Electricity sale multiplier
+Set each of the four income rates separately. This changes the electricity price per unit. Adjust units sold under Power.
+
+[Expenses]
+  Waive all wages  •  Worker wages  •  Guard wages  •  Administration wages  •  Other staff wages
+  Waive food and staff meal costs  •  Waive repair costs  •  Waive building supplies costs
+  Waive seed and fertiliser costs  •  Waive corporation tax
+Waive all payroll or specific categories without editing personal salaries. Separately waive food and staff meals, repairs, basic materials, farm inputs or corporate tax. Refunds still post.
+
+04  Business
+-----------------------------------------------------
+
+[Loans]
+  Set outstanding principal  •  Loan limit  •  Daily loan interest  •  Clear outstanding loan
+Set or clear current debt. Set the borrowing limit and daily interest rate separately for future borrowing and charges.
+
+[Value and incidents]
+  Lock incident-free days  •  Set days and release lock  •  Prison valuation
+Lock the incident-free counter or set it once and resume counting. The valuation multiplier affects the prison’s value and sale proceeds.
+
+[Grants]
+  No grant limit  •  Complete accepted grant  •  Settle selected grants
+Remove the concurrent grant limit. Select one or several accepted grants, review pending items and confirm. Check the receipt for the amount credited.
+
+05  Power
+-----------------------------------------------------
+
+[Power supply]
+  Power demand multiplier  •  Ignore power overload  •  Link power networks  •  Unlimited power
+  Reduce power use  •  Off-grid power
+Bypass connections everywhere or supply selected equipment independently. Set overload and network rules separately. Scale demand or reduce consumption by a percentage.
+
+[Transformers]
+  Transformer limit  •  Transformer output multiplier  •  Transformer minimum output
+  Sustain zero-input output  •  Wireless transfer
+Select a transformer to check input, output and cap. Keep 5,000 kW, set a limit or remove it. Set output rate, floor and zero-input supply independently. For wireless transfer choose sender, receiver and kW. Avoid loops.
+
+[Generation]
+  Generator output multiplier  •  Solar output multiplier  •  Wind output multiplier
+  Hybrid output multiplier  •  Backup output multiplier  •  Maximum solar output  •  Maximum wind output
+  Capacitor multiplier
+Adjust five generator types separately. Keep solar or wind generation at full output. The capacitor multiplier applies to standard and large capacitors.
+
+[Batteries]
+  Battery capacity multiplier  •  Set battery charge once  •  Lock battery charge  •  Minimum battery charge
+  Battery charge speed  •  Battery discharge speed
+Set capacity and both transfer rates independently. Set charge once, lock it, or enforce a minimum percentage.
+
+[Sales and upkeep]
+  Energy export volume  •  Waive generator upkeep
+Change units sold. The waiver covers actual generator and storage maintenance fees. Common standard devices carry no daily fee. Savings appear for custom devices that charge one.
+
+06  Water
+-----------------------------------------------------
+
+[Pipe network]
+  Unlimited water  •  Pump pressure  •  Unlimited cold water distance  •  Unlimited hot water distance
+Bypass water connections, boost pressure or remove cold and hot pipe distance limits separately. On a normal network check for frozen or damaged pipes and closed valves.
+
+07  Heating
+-----------------------------------------------------
+
+[Hot water]
+  Hot water supply  •  Boiler output  •  Protect pipes from frost  •  Protect valves from frost
+Supply unlimited hot water or increase boiler output. Protect pipes and valves separately against freezing.
+
+[Local heat]
+  Fix area temperature
+Pick a tile or area and set 0–50°C. The latest overlapping rule wins. The timed reading samples the point or area center. It is not an area average.
+
+08  Farming
+-----------------------------------------------------
+
+[Shed stock]
+  Refill shed seeds  •  Refill shed compost  •  Refill shed fertilizer
+Choose one seed or fertilizer and an amount per shed. Page through locations, stock, space and accepted quantities. All selected sheds receive up to their individual variety and slot limits.
+
+[Run equipment]
+  Run sprinkler  •  Run scythe  •  Run harvester  •  Run collector
+Select machines or an area and start one cycle. A start count records launches only. Resume simulation and check utilities, materials, free slots and access.
+
+[Machine settings]
+  Basic collector range  •  Advanced collector range  •  Sprinkler range  •  Auto scythe range
+  Rail harvester width  •  Basic collector no cooldown  •  Advanced collector no cooldown
+  Auto scythe no cooldown  •  Rail harvester no cooldown  •  Sprinkler no cooldown  •  Power basic collectors
+  Water for sprinklers  •  Power advanced collectors  •  Power auto scythes  •  Power rail harvesters
+Set reach, cooldown and independent power or water by device. Rail harvesters widen their swath but keep their route. Removing cooldown still requires eligible work.
+
+[Growth and harvest]
+  Mature crops  •  Prevent plant wilting  •  Crops growth multiplier  •  Fruit trees growth multiplier
+  Other trees growth multiplier  •  Fields yield multiplier  •  Allotments yield multiplier
+  Orchards yield multiplier  •  Keep fertilizer effect  •  Garden crops regrow  •  Field crops regrow
+  Repeat fruit harvest  •  Store harvested produce  •  Garden crops without water
+  Field crops without water
+Ripen now, prevent wilting or maintain a fertilizer effect. Growth and yield each have three controls. Fields and allotments can regrow or grow dry while retaining seasonal and wilt rules. The four perennial fruit trees can start the next cycle sooner after harvest. Direct storage looks for an eligible nearby stock space.
+
+09  Catering
+-----------------------------------------------------
+
+[Meal prep]
+  Cooking speed  •  Kitchen batch size  •  Preserve cooked food in kitchens
+  Preserve food on serving tables  •  Unlimited clean trays  •  Prisoner meals  •  Staff meals
+Set cooking speed and portions per batch. Protect cooked food in kitchens or on serving tables separately. Reuse clean trays and existing prisoner or staff meals. Stock empty tables first.
+
+[Serving and eating]
+  Restock serving tables  •  Direct meal delivery  •  Hunger relief per meal
+Fill tables using meal policy or transfer food from the assigned kitchen. Adjust hunger relief per bite.
+
+10  Logistics
+-----------------------------------------------------
+
+[Item delivery]
+  Obtain item
+Search for an item, select quantity and delivery area, then check the crate count. Up to 512 crates per action.
+
+[Collection zones]
+  Clear garbage zone  •  Clear exports zone
+Choose Garbage or Exports to clear unclaimed goods. Export proceeds follow game rules. A balance lock can affect the cash received.
+
+11  Supplies
+-----------------------------------------------------
+
+[Unlimited use]
+  Unlimited Seeds  •  Unlimited Compost  •  Unlimited Fertilizer  •  Unlimited Food
+  Unlimited Building materials
+Check the resources to reuse. Have stock on hand first. Empty stores stay empty.
+
+12  Production
+-----------------------------------------------------
+
+[Prison jobs]
+  Prisoner cleaning speed  •  Prisoner laundry speed  •  Prisoner kitchen speed  •  Prisoner farming speed
+  Prisoner workshop speed  •  Room job limit
+Set inmate productivity for five work areas. Choose a room job limit from 1 to 100. Lowering it keeps current assignments.
+
+[Workshop]
+  Saw speed  •  Press speed  •  Carpentry speed  •  Workshop output  •  Licence plate yield  •  Board yield
+  Superior bed yield  •  Plate blank yield  •  Saw blanks without metal  •  Saw boards without logs
+  Press plates without blanks  •  Make beds without boards  •  Export licence plates  •  Export boards
+  Export superior beds  •  Export plate blanks
+Set each machine speed. Use a default yield or override four products individually. Waive inputs by recipe. Both free saw recipes alternate batches. Auto-export handles new output only.
+
+13  Sanitation
+-----------------------------------------------------
+
+[Cleaning]
+  Clean floors and loose waste  •  Keep floors clean
+Clear dirt, loose unclaimed litter and rat droppings once or keep floors clean. Use Logistics for goods in Garbage zones.
+
+[Laundry]
+  Washing speed  •  Ironing speed  •  Unlimited clean uniforms  •  Remote uniform delivery
+  Keep uniforms clean
+Set washing and ironing rates. Unlimited uniforms require clean stock. Remote delivery supplies eligible beds. Keeping clothing clean affects the Clothing need.
+
+14  Medical
+-----------------------------------------------------
+
+[Care and protection]
+  Protect Selected person  •  Restore health  •  Staff health per 5 game minutes
+  Inmate health per 5 game minutes  •  Doctor treatment speed
+Restore health to living people or heal staff and prisoners every five game minutes. Speed up doctors. For individuals, prevent damage or prevent death while allowing injury and collapse. Clearing personal protection restores group rules.
+
+[Illness]
+  Clear common illnesses  •  Resist common illnesses  •  Virus  •  Deadly virus  •  Food poisoning  •  Cold
+  Flu
+Select diseases. Cure existing illness or prevent new infections. Treat injuries separately.
+
+[Addictions]
+  Treat drug addiction  •  Treat alcohol addiction  •  Treat selected addictions  •  Prevent drug addiction
+  Prevent alcohol addiction  •  Block drug addiction by inmate  •  Block alcoholism by inmate
+Treat current drug or alcohol addiction in selected people. Prevent new addictions globally or for individual prisoners. Global prevention still applies after a personal rule is cleared.
+
+15  Staff
+-----------------------------------------------------
+
+[Hiring and needs]
+  Spawn staff  •  Satisfy staff needs  •  Freeze staff needs  •  Protect Staff
+Add staff by role and count at no charge. Satisfy clears checked needs. Freeze holds the current levels. Group protection covers staff.
+
+[Movement and jobs]
+  Workers movement speed  •  Farmers movement speed  •  Guards movement speed  •  Cook work speed
+  Janitor work speed  •  Gardener and farmer speed  •  Doctor and orderly speed  •  Worker job speed
+  Worker travel  •  Cook travel  •  Janitor travel  •  Gardener travel  •  Farmer travel
+  Combine store deliveries
+Change walking and job speed separately. Fast arrival requires a valid assigned and reachable job. Extra hauling combines matching unreserved items on the same tile only.
+
+[Morale and strikes]
+  Lock staff morale  •  Prevent new staff strikes  •  No resignations after strikes
+Review morale and lock a percentage. Preventing new strikes does not end one in progress. Prevent resignations after a failed pay strike. Dismissal still works.
+
+16  Prisoners
+-----------------------------------------------------
+
+[Intake and needs]
+  Receive prisoners  •  Satisfy prisoner needs  •  Freeze prisoner needs  •  Protect Prisoners
+  Prisoners movement speed
+Admit prisoners by security level and count. Satisfy needs once, maintain them or freeze them. Set prisoner protection and movement separately.
+
+[Identity and term]
+  Total sentence  •  Time served  •  Security category  •  Edit prisoner traits  •  Release prisoner
+  Set prisoner age
+Select prisoners to edit sentence, time served and security together. Check remaining time. For mixed lists change only intended fields. Add or remove traits, set age from 18 to 120, or confirm normal release.
+
+[Personal money]
+  Set prisoner cash  •  Give prisoners cash  •  Deduct prisoner cash  •  Lock prisoner cash
+Set, add, subtract or lock personal funds separately from prison cash. Compare the estimated net change with the actual result. Locked or ineligible targets may be skipped.
+
+[Discipline]
+  Lockdown time left  •  Solitary time left  •  Set suppression once  •  Lock prisoner suppression
+Set remaining lockdown or solitary to 0–1,440 hours. Zero ends it. Set or lock suppression. This does not guarantee compliance.
+
+[Grades and risk]
+  Reoffending chance  •  Punishment grade  •  Reform grade  •  Health grade  •  Security grade
+  Work experience grade  •  Education bonus
+Reoffending risk is independent of parole decisions. Edit five grades. Education bonuses raise reform up to 100. A direct reform grade overrides the bonus.
+
+[Restrictions]
+  No attacks on staff  •  No attacks on inmates  •  Prevent vandalism  •  Block surface escapes
+  Block tunnel escapes
+Block new attacks, damage to facilities, surface escapes or tunnel escapes separately. Blocking aggression still allows self-defense and leaves current fights in progress.
+
+17  Gangs
+-----------------------------------------------------
+
+[Recruitment]
+  Edit gang and rank  •  Block Red recruitment  •  Block Blue recruitment  •  Block Green recruitment
+  Red territory and recruitment  •  Blue territory and recruitment  •  Green territory and recruitment
+Edit affiliation and rank. Disable recruitment by gang or set influence from 0 to 200%. Explicit bans take priority.
+
+[Territory]
+  Prevent new gang takeovers  •  Clear existing gang control  •  Block red gang takeovers
+  Block blue gang takeovers  •  Block green gang takeovers  •  Clear red gang control
+  Clear blue gang control  •  Clear green gang control
+Prevent future claims separately from clearing existing ones. Choose a gang, page through occupied rooms and counts, then confirm removals.
+
+[Disband]
+  Disband Red gang  •  Disband Blue gang  •  Disband Green gang
+Choose a gang and confirm to remove its living members. Save a copy first. Clearing rules cannot undo dissolution.
+
+18  Research
+-----------------------------------------------------
+
+[Research queue]
+  Complete queued research  •  Unlock all research  •  Unlock and complete all research
+Finish only eligible queued projects, waive prerequisites, or unlock and finish all research immediately. Review pending and blocked totals across pages. Save a copy before confirming.
+
+19  Reform
+-----------------------------------------------------
+
+[Classes]
+  Settle course normally  •  Pass course attendees  •  Always pass selected course
+  Learning speed (default)  •  Learning speed by course
+Search and select classes and review attendance. Grade normally or pass attendees once. Guaranteed passes apply to future assessments. Set a default learning rate or per-course overrides. Classes still run. Attendance, scheduling and grading matter. A proportional reduction in sessions has not been verified.
+
+[Parole]
+  Pass parole (all inmates)  •  Minimum security  •  Medium security  •  Maximum security
+  Protective custody  •  Supermax  •  Death row (if eligible)  •  Insane (if eligible)
+Choose everyone or specific security levels. Only eligible prisoners at a hearing are affected. No hearing is scheduled by this rule.
+
+[Qualifications]
+  Workshop induction  •  Kitchen safety  •  Carpentry  •  General education  •  Farm training
+  Grant multiple qualifications
+Select prisoners and qualifications. Review existing and missing counts. Only missing qualifications are added. No attendance record is created.
+
+20  Security
+-----------------------------------------------------
+
+[Contraband]
+  Highlight contraband  •  Block contraband from rooms  •  Block contraband from visits
+  Block contraband from throws  •  Guaranteed search discovery
+Highlight items for location only. Block room, visitation and throw-in sources separately. Guaranteed discovery applies during an actual guard search.
+
+[Doors and safety]
+  Control doors  •  Lock prison danger  •  Prevent escape tunnels
+Lock doors open or shut continuously, or open or close them once. Lock danger from 0 to 100. Prevent new digging and extensions while leaving existing tunnels intact.
+
+21  Time
+-----------------------------------------------------
+
+[Clock and skip]
+  Jump to time  •  Fast-forward to day (20x)
+Enter hours and minutes or choose the next meal, sleep or free time. Advance to a future operating day at 20× with normal costs and events. Rewinding is unavailable.
+
+[Speed]
+  Real minutes per day at 1x  •  Simulation speed
+Set real minutes per day at normal speed separately from the simulation multiplier. Slower choices include 0.25× and 0.5×. Pause still works.
+
+22  Weather
+-----------------------------------------------------
+
+[Weather and heat]
+  Set weather  •  Hold current weather  •  Outdoor temperature  •  Remaining weather time
+Change or hold weather. Lock outdoor temperature separately. Set 0–1,440 minutes remaining. Zero requests a transition on the next simulation update and forecasts may shift.
+
+[Lighting]
+  Daylight lighting  •  Night lighting
+Keep daylight or nighttime lighting while the clock and regime continue normally.
+
+23  Events
+-----------------------------------------------------
+
+[Event controls]
+  Pause random events  •  Trigger selected event  •  End supported active events  •  End one active event
+Pause new random events, trigger an eligible event, or end one or all eligible events. Scripted events can be excluded. Shared effects can last until the final associated event ends.

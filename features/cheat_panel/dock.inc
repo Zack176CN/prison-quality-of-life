@@ -162,7 +162,10 @@ static Rect draggable_cheat_entry(void) {
 }
 
 static int32_t cheat_dock_panel_height(Rect entry, int32_t wanted) {
-    if (!CheatDock.custom && !CheatDock.dragged) return dock_min(wanted, entry.y - 17);
+    /* On short screens the dock button can sit too high for the list and
+       footer. Let place_cheat_dock_panel use the available viewport instead. */
+    if (!CheatDock.custom && !CheatDock.dragged && entry.y - 17 >= 292)
+        return dock_min(wanted, entry.y - 17);
     return dock_min(wanted, dock_viewport().height - 2 * DockMargin);
 }
 

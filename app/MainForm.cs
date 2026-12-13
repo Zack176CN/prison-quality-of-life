@@ -94,10 +94,12 @@ namespace PrisonQoL
             heading.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 53F));
             heading.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             heading.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 128F));
+            var workshopImage = new Bitmap(typeof(MainForm), "Workshop.png");
+            managedImages.Add(workshopImage);
             heading.Controls.Add(new PictureBox {
-                BackColor = Accent, Margin = new Padding(0, 2, 11, 0), Size = new Size(42, 42),
-                Anchor = AnchorStyles.Top | AnchorStyles.Left, SizeMode = PictureBoxSizeMode.CenterImage,
-                Image = FeatureIcon("brand", 26, Color.White)
+                BackColor = BackColor, Margin = new Padding(0, 2, 11, 0), Size = new Size(42, 42),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left, SizeMode = PictureBoxSizeMode.Zoom,
+                Image = workshopImage
             }, 0, 0);
             var headingText = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
             headingText.Controls.Add(new Label {
@@ -365,7 +367,7 @@ namespace PrisonQoL
             {
                 case PatchCatalog.CheatsPanel:
                     title = "启用游戏内作弊工具";
-                    description = "默认关闭。载入地图后打开「作弊」，按分类查看资金、电网、农业、人员与安保规则。用列表下方的翻页按钮查看更多。";
+                    description = "默认关闭。进入地图后打开「作弊」，按 23 个系统分类浏览，或输入中文、英文和拼音搜索。持续规则随监狱存档保存。";
                     fitDescription = true;
                     break;
                 case "removeTreeStumps":

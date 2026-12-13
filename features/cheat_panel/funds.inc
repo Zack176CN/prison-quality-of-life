@@ -18,6 +18,12 @@ enum FundsRow { FundsCurrentRow, FundsAmountRow, FundsActionsRow, FundsLockRow,
 static Rect funds_row(SuiteLayout layout, enum FundsRow index) {
     static const uint8_t offsets[] = {24, 53, 80, 111, 143, 169, 197};
     Rect row = layout.detail;
+    if(catalog_current_action()==CheatFunds) {
+        /* Four body rows, then two independent lines for preview and receipt. */
+        const int32_t step=dock_min(29,(button_row(layout).y-row.y-24)/6);
+        const int32_t slot=index==FundsFeedbackRow?5:(int32_t)index;
+        return (Rect){row.x,row.y+24+slot*step,row.width,step-2};
+    }
     const int32_t available = dock_min(224, row.height);
     row.y += offsets[index] * available / 224;
     row.height = dock_min(24, available / 8);
@@ -28,7 +34,7 @@ enum { FundsPresetFirst = 2080, FundsPresetCount = 4 };
 static const uint32_t funds_presets[] = {10000, 20000, 50000, 100000};
 static Rect funds_preset_rect(SuiteLayout layout, uint32_t i) {
     Rect row = funds_row(layout, FundsActionsRow);
-    row.y += (int32_t)(i / 2) * 28;
+    row.y += (int32_t)(i / 2) * (row.height+2);
     return equal_button(row, 2, i % 2);
 }
 static bool funds_enabled(const CheatBalance *balance, uint32_t kind) {
@@ -57,11 +63,11 @@ static uint32_t funds_hit(SuiteLayout layout, int32_t x, int32_t y) {
                 minimum ? ExtendedFundsFloor : ExtendedFundsAmount);
             if (hit) return hit;
         }
-        if (kind == FundsDeposit || kind == FundsWithdraw)
+        if (balance.mode != BalanceLocked && (kind == FundsDeposit || kind == FundsWithdraw))
             for (uint32_t i = 0; i < FundsPresetCount; ++i)
                 if (contains(funds_preset_rect(layout, i), x, y)) return FundsPresetFirst + i;
         const Rect footer = button_row(layout);
-        if (contains(equal_button(footer, 2, 0), x, y))
+        if (contains(kind==FundsLock||minimum?equal_button(footer,2,0):footer,x,y))
             return funds_enabled(&balance, kind) ? ExtendedFundsHit + kind : Blocked;
         const bool active = kind == FundsLock ? balance.mode == BalanceLocked : minimum && balance.mode == BalanceMinimum;
         if (active && contains(equal_button(footer, 2, 1), x, y))
@@ -98,20 +104,11 @@ static bool activate_funds(uint32_t hit) {
     if (hit >= FundsPresetFirst && hit < FundsPresetFirst + FundsPresetCount) {
         const uint32_t kind = catalog_selected_kind();
         if (kind != FundsDeposit && kind != FundsWithdraw) return true;
-        const FundsDraft original = state->funds[0];
-        state->funds[0] = (FundsDraft){funds_presets[hit - FundsPresetFirst], false, true};
-        const bool allowed = funds_enabled(&balance, kind);
-        state->funds[0] = original;
-        state->result = -1;
-        if (allowed) {
-            const CheatRequest request = {.id = CheatFunds, .mode = CheatApply,
-                .kind = kind, .amount = funds_presets[hit - FundsPresetFirst]};
-            state->result = RunExtendedCheat(&request);
-        }
-        state->wrote = true;
+        if(balance.mode!=BalanceLocked)state->funds[0]=(FundsDraft){funds_presets[hit-FundsPresetFirst],false,true};
         return true;
     }
     if (hit == ExtendedFundsAmount || hit == ExtendedFundsFloor) {
+        state->funds_backup=state->funds[hit==ExtendedFundsFloor];
         if (balance.mode != BalanceLocked)
             state->edit = hit == ExtendedFundsAmount ? EditFundsAmount : EditFundsMinimum;
         return true;
@@ -125,7 +122,21 @@ static bool activate_funds(uint32_t hit) {
         .id = CheatFunds, .mode = disable ? CheatDisable : CheatApply, .kind = kind,
         .amount = kind == FundsLock ? 0 : (uint32_t)funds_draft_value(&state->funds[kind == FundsMinimum]),
     };
-    state->result = RunExtendedCheat(&request);
+    state->balance_before=balance.current;
+    state->result=RunExtendedCheat(&request);
+    CheatBalance after;
+    state->balance_readback=read_cheat_balance(&after);
+    if(state->balance_readback) {
+        state->balance_after=after.current;
+        const float amount=(float)(int32_t)request.amount;
+        const float expected=disable?balance.current:kind==FundsDeposit?balance.current+amount:
+            kind==FundsWithdraw?balance.current-amount:kind==FundsSet?amount:
+            kind==FundsMinimum && balance.current<amount?amount:balance.current;
+        const uint32_t mode=disable?BalanceFree:kind==FundsLock?BalanceLocked:kind==FundsMinimum?BalanceMinimum:balance.mode;
+        if(after.current!=expected || after.mode!=mode ||
+           (mode==BalanceLocked && after.target!=balance.current) ||
+           (!disable && kind==FundsMinimum && after.target!=amount))state->result=-1;
+    } else state->result=-1;
     state->wrote = true;
     return true;
 }
@@ -136,6 +147,7 @@ static bool funds_keys(void) {
     const uint32_t digit = extended_digit();
     if (KeysPressed[0x2e]) *draft = (FundsDraft){0};
     else if (KeysPressed[0xbd] || KeysPressed[0x6d]) {
+        if(catalog_current_action()==CheatFunds && (catalog_selected_kind()==FundsDeposit || catalog_selected_kind()==FundsWithdraw))return true;
         if (!(state->edit & EditTyped)) *draft = (FundsDraft){0};
         draft->negative = !draft->negative;
     } else if (KeysPressed[0x08]) {
@@ -222,14 +234,14 @@ static void draw_funds_detail(SuiteLayout layout) {
     const Rect amount_row = funds_row(layout, FundsCurrentRow);
     const Rect amount = field_value(amount_row);
     fit_label((Rect){amount_row.x, amount_row.y, amount.x - amount_row.x, amount_row.height},
-              chinese() ? U"当前余额" : U"Balance", MutedInk, 13, true);
+              chinese() ? U"余额" : U"Funds", MutedInk, 13, true);
     fit_label(amount, value, AccentInk, 15, true);
 
     if (catalog_current_action() == CheatFunds) {
         const uint32_t kind = catalog_selected_kind();
         if (kind != FundsLock)
             draw_funds_input(funds_row(layout, FundsAmountRow), kind == FundsMinimum ?
-                (chinese() ? U"最低余额" : U"Minimum balance") : (chinese() ? U"自定义金额" : U"Custom amount"),
+                (chinese() ? U"保底" : U"Floor") : (chinese() ? U"金额" : U"Amount"),
                 &state->funds[kind == FundsMinimum],
                 (state->edit & 3u) == (kind == FundsMinimum ? EditFundsMinimum : EditFundsAmount), !locked);
         if (kind == FundsDeposit || kind == FundsWithdraw) {
@@ -240,24 +252,61 @@ static void draw_funds_detail(SuiteLayout layout) {
                 copy_count(&out, amount / 1000);
                 copy_text(&out, U",000");
                 *out = 0;
-                surface_button(funds_preset_rect(layout, i), text, false, !locked, false, 13);
+                surface_button(funds_preset_rect(layout,i),text,state->funds[0].entered&&state->funds[0].magnitude==amount,!locked,false,13);
             }
         }
         const Rect footer = button_row(layout);
         const bool active = kind == FundsLock ? locked : kind == FundsMinimum && minimum;
-        surface_button(equal_button(footer, 2, 0), caption(&apply_label), false, funds_enabled(&balance, kind), false, 14);
-        if (kind == FundsLock || kind == FundsMinimum)
-            surface_button(equal_button(footer, 2, 1), chinese() ? U"取消应用" : U"Cancel applied", false, active, false, 14);
-        const uint32_t *message = NULL;
-        if (state->wrote) message = state->result < 0 ? caption(&failed_hint) :
-            (chinese() ? U"已更新余额设置" : U"Balance settings updated");
-        else if (locked || minimum) {
-            out = value;
-            copy_text(&out, locked ? (chinese() ? U"锁定余额 " : U"Locked at ") : (chinese() ? U"当前保底 " : U"Minimum "));
-            write_funds_money(&out, balance.target); *out = 0; message = value;
+        const bool valid=funds_enabled(&balance,kind);
+        const uint32_t *action=kind==FundsDeposit?(chinese()?U"增加余额":U"Add funds"):
+            kind==FundsWithdraw?(chinese()?U"减少余额":U"Withdraw"):
+            kind==FundsSet?(chinese()?U"设定余额":U"Set balance"):
+            kind==FundsLock?(chinese()?U"锁定余额":U"Lock"):
+            (chinese()?U"设置保底":U"Set min");
+        const bool rule=kind==FundsLock || kind==FundsMinimum;
+        surface_button(rule?equal_button(footer,2,0):footer,action,false,valid,false,14);
+        if(rule)surface_button(equal_button(footer,2,1),kind==FundsLock?(chinese()?U"解除锁定":U"Unlock"):
+            (chinese()?U"取消保底":U"Remove min"),false,active,false,14);
+        uint32_t line[136],*cursor=line;
+        const FundsDraft *d=&state->funds[kind==FundsMinimum];
+        if(locked || (minimum && kind==FundsLock)) {
+            copy_text(&cursor,locked?(chinese()?U"余额锁定中 ":U"Locked at "):(chinese()?U"先解除保底 ":U"Remove min first "));
+            write_funds_money(&cursor,balance.target);
+        } else if(valid) {
+            const float amount=(float)funds_draft_value(d);
+            const float next=kind==FundsDeposit?balance.current+amount:kind==FundsWithdraw?balance.current-amount:
+                kind==FundsSet?amount:kind==FundsMinimum && balance.current<amount?amount:balance.current;
+            copy_text(&cursor,kind==FundsLock?(chinese()?U"将锁定 ":U"Will lock "):(chinese()?U"预览 ":U"Preview "));
+            write_funds_money(&cursor,balance.current);
+            if(kind!=FundsLock){copy_text(&cursor,U" → ");write_funds_money(&cursor,next);}
+        } else if(!d->entered)copy_text(&cursor,kind==FundsDeposit||kind==FundsWithdraw?
+            (chinese()?U"预设只填入，确认后入账":U"Pick amount, then post"):
+            (chinese()?U"请输入整数金额":U"Enter a whole amount"));
+        else if(minimum && (kind==FundsSet || kind==FundsWithdraw) && d->magnitude<=FundsAmountLimit) {
+            copy_text(&cursor,chinese()?U"余额不得低于 ":U"Minimum balance ");
+            write_funds_money(&cursor,balance.target);
+        } else {
+            copy_text(&cursor,chinese()?U"请输入有效金额，最高 ":U"Check amount. Limit ");
+            copy_count(&cursor,FundsAmountLimit);
         }
-        if (message) fit_label(funds_row(layout, FundsActionsRow), message,
-            state->wrote && state->result < 0 ? WarningInk : MutedInk, 12, true);
+        *cursor=0;
+        fit_label(funds_row(layout,FundsFloorRow),line,valid?AccentInk:d->entered&&!active?WarningInk:MutedInk,12,true);
+        cursor=line;
+        if(state->wrote) {
+            copy_text(&cursor,state->result<0?(chinese()?U"未能核实 ":U"Not verified "):
+                rule?(active?(chinese()?U"已启用 ":U"Enabled "):(chinese()?U"已解除 ":U"Disabled ")):
+                (chinese()?U"已入账 ":U"Posted "));
+            if(state->balance_readback){
+                write_funds_money(&cursor,state->balance_before);
+                copy_text(&cursor,U" → ");
+                write_funds_money(&cursor,state->balance_after);
+            }
+        } else if(minimum && kind!=FundsLock) {
+            copy_text(&cursor,chinese()?U"当前保底 ":U"Current minimum ");
+            write_funds_money(&cursor,balance.target);
+        } else if(kind==FundsLock && !locked)copy_text(&cursor,chinese()?U"保持当前余额，直至解除锁定":U"Keep this balance until unlocked");
+        *cursor=0;
+        if(cursor!=line)fit_label(funds_row(layout,FundsFeedbackRow),line,state->wrote?(state->result<0?WarningInk:GoodInk):MutedInk,12,true);
         return;
     }
     draw_funds_input(funds_row(layout, FundsAmountRow), chinese() ? U"金额" : U"Amount", &state->funds[0],

@@ -21,10 +21,19 @@ typedef struct {
     uint64_t protected_actor;
     float danger, danger_before;
     bool danger_locked, find_contraband;
-    uint8_t blocked_sources;
+    uint8_t blocked_sources, recruitment, morale, recovery[2];
+    bool parole;
+    bool prevent_strikes, avoid_illness;
+    uint8_t no_addiction[2];
+    uint16_t learning;
+    double next_heal;
+    float treatment;
+    uint16_t treatment_rate;
+    uint8_t parole_mask, illness_mask;
+    uint8_t course_rates[64];
 } PeopleRules;
 
-_Static_assert(sizeof(PeopleRules) == 72 && offsetof(PeopleRules, health) == 41 &&
+_Static_assert(sizeof(PeopleRules) == 160 && offsetof(PeopleRules,treatment)==88 && offsetof(PeopleRules,no_addiction)==74 && offsetof(PeopleRules, health) == 41 &&
                 offsetof(PeopleRules, protected_actor) == 48 && offsetof(PeopleRules, danger) == 56 &&
                 offsetof(PeopleRules, danger_locked) == 64 && offsetof(PeopleRules, find_contraband) == 65,
                 "writable people-rule state layout");
@@ -68,6 +77,7 @@ static Byte *current_world(void) {
     return Game && !Game[0xe4f] ? READ(Byte *, Game, 0x198) : 0;
 }
 
+static void forget_terms(void);
 static void bind_world(Byte *world) {
     if (CheatRules.world == world) return;
     CheatRules.passing_courses = 0;
@@ -76,6 +86,16 @@ static void bind_world(Byte *world) {
     CheatRules.protected_actor = UINT64_MAX;
     CheatRules.danger_locked = CheatRules.find_contraband = false;
     CheatRules.blocked_sources = 0;
+    CheatRules.recruitment=CheatRules.morale=CheatRules.recovery[0]=CheatRules.recovery[1]=0;
+    CheatRules.next_heal=0;
+    CheatRules.parole=CheatRules.prevent_strikes=CheatRules.avoid_illness=false;
+    CheatRules.no_addiction[0]=CheatRules.no_addiction[1]=0;
+    CheatRules.parole_mask=CheatRules.illness_mask=0;
+    for(uint32_t c=0;c<64;c++) CheatRules.course_rates[c]=0;
+    CheatRules.learning=100;
+    CheatRules.treatment_rate=100;
+    CheatRules.treatment=1.0f;
+    forget_terms();
     for (uint32_t i = 0; i < 4; ++i) {
         CheatRules.percentages[i] = 100;
         CheatRules.movement[i] = 1.0f;
@@ -142,7 +162,20 @@ int32_t CheatPersonalHealth(const uint64_t *handles, uint32_t count, uint32_t mo
     if (object_count <= 0 || object_count > 1048576 || count > (uint32_t)object_count) return -1;
     if (mode == CheatRead) {
         Byte *actor = count == 1 ? find_actor(world, handles[0]) : 0;
-        return actor && READ(uint64_t, actor, 0x38) == handles[0] ? health_mode(actor) : -1;
+        if (!actor || READ(uint64_t, actor, 0x38) != handles[0]) return -1;
+        /* The standard read is the effective mode. A source read distinguishes
+           an explicit personal override from a matching inherited group mode. */
+        if (value == 1) {
+            if (CheatRules.world != world || actor[0x6c] || actor[0x70]) return 0;
+            const uint32_t slot = (uint32_t)(handles[0] >> 32);
+            const PersonalProtectionState *s = CheatPersonalRules;
+            if (s && s->epoch == CheatPeopleEpoch && s->world == world &&
+                s->tiles == READ(const Byte *, world, 0x48e8) && READ(double, world, 0x80) >= s->clock &&
+                slot < s->capacity && s->entries[slot].reserved && s->entries[slot].handle == handles[0])
+                return (int32_t)s->entries[slot].mode;
+            return CheatRules.protected_actor == handles[0] ? CheatRules.health[2] : 0;
+        }
+        return health_mode(actor);
     }
     if (!CheatPersonalRules) {
         CheatPersonalRules = RulesAllocate(sizeof(*CheatPersonalRules));
@@ -243,11 +276,12 @@ static uint32_t gang_number(uint32_t color, uint32_t first) {
     return color == 2 ? first + 2 : first + 1;
 }
 
-static int32_t gang_membership(Byte *world, const CheatRequest *request) {
+static int32_t gang_membership(Byte *world, const CheatRequest *request, Byte *verified_leave) {
     const uint32_t mode = READ(uint32_t, world, 0x4644);
     if (!mode || mode > 4 || request->kind > 3 || request->flags > 2) return -1;
-    Byte *actor = find_prisoner(world, request->target);
-    if (!actor) return -1;
+    Byte *actor = verified_leave ? verified_leave : find_prisoner(world, request->target);
+    if (!actor || (verified_leave && (request->kind || request->flags ||
+        READ(uint64_t,actor,0x38)!=request->target || READ(uint32_t,actor,0x40)!=Prisoner))) return -1;
     const uint32_t first = mode == 1 ? 2 : 5;
     const uint32_t current = READ(uint32_t, actor, 0xef8), rank = READ(uint32_t, actor, 0xefc);
     if (current && (current < first || current > first + 2 || rank < 1 || rank > 3)) return -1;
@@ -450,8 +484,21 @@ static int32_t danger(Byte *world, const CheatRequest *request) {
     return 1;
 }
 
+#include "people_systems.inc"
+
 int32_t CheatPeopleRule(const CheatRequest *request) {
     if (!request) return -1;
+    if (request->id > CoursePass) {
+        const uint32_t id=request->id;
+        const bool option=id==PreventRecruitment || id==MoraleLock || id==Regenerate || id==PassParole || id==StrikeBlock || id==Resist || (id==AddictionBlock && request->kind<2) || id==Learning || id==TreatmentRate;
+        if (!option && id!=RepairHealth && id!=InmateFunds && id!=InmateAge && id!=Penalty && id!=Risk && id!=DissolveGang && id!=Cure && id!=Suppress && id!=Treat && id!=Qualify && id!=Grade && id!=AddictionBlock) return -1;
+        const uint32_t fields=id==Resist?6:id==AddictionBlock?4:id==PassParole?8:id==Learning?2:id==Qualify?6:id==Grade?6:id==Suppress?2:id==Treat?3:id==InmateFunds?4:id==PreventRecruitment || id==DissolveGang ? 3 : id==Regenerate || id==Penalty ? 2 : 1;
+        if (request->kind>=fields) return -1;
+        if (request->mode==Capability) return 1;
+        Byte *world=current_world();
+        if (!world) return -1;
+        return option?people_options(world,request):change_people(world,request,NULL);
+    }
     if (request->mode == Capability) {
         if (request->id == Health) return request->kind < 3 ? 1 : -1;
         if (request->id == Movement) return request->kind < 4 ? 1 : -1;
@@ -471,6 +518,14 @@ int32_t CheatPeopleRule(const CheatRequest *request) {
     if (request->id == Tunnels) return toggle(world, request, &CheatRules.tunnels);
     if (request->id == FindContraband) return toggle(world, request, &CheatRules.find_contraband);
     if (request->id == ContrabandSources) return contraband_sources(world, request);
+    /* CheatApplyPeople sends one resolved handle per selected actor. Keep the
+       original single-target Health modes and their legacy save field intact. */
+    if(request->id==Health && request->kind==2 && request->mode==CheatUpdate) {
+        if(!((request->amount==CheatRead && request->flags==1) ||
+             (request->amount==CheatDisable && !request->flags) ||
+             ((request->amount==CheatApply || request->amount==CheatPreview) && request->flags>=1 && request->flags<=3))) return -1;
+        return CheatPersonalHealth(&request->target,1,request->amount,request->flags);
+    }
     if (request->id != Sentence && request->id != Reputation && request->id != Gang && request->id != Health && request->id != Danger) return -1;
     if (Game[0x3b80]) WaitForPrisonUpdate(Game);
     if (current_world() != world) return -1;
@@ -478,7 +533,7 @@ int32_t CheatPeopleRule(const CheatRequest *request) {
     if (request->id == Reputation) return reputation(world, request);
     if (request->id == Health) return health(world, request);
     if (request->id == Danger) return danger(world, request);
-    return gang_membership(world, request);
+    return gang_membership(world, request, NULL);
 }
 
 #include "../cheat_personnel/persist_fields.h"
@@ -517,6 +572,35 @@ void SavePeopleSettings(Byte *world,void *root){
     union{float f;uint32_t u;} d={.f=CheatRules.danger},b={.f=CheatRules.danger_before};
     pf_save(root,'P',0,11,valid?d.u:0);pf_save(root,'P',0,12,valid?b.u:0);
     pf_save(root,'P',0,13,valid&&CheatRules.find_contraband);pf_save(root,'P',0,14,valid?CheatRules.blocked_sources:0);
+    pf_save(root,'P',0,16,valid?CheatRules.recruitment:0);
+    pf_save(root,'P',0,20,valid && CheatRules.parole);
+    pf_save(root,'P',0,28,valid?CheatRules.parole_mask:0);
+    pf_save(root,'P',0,29,valid?CheatRules.illness_mask:0);
+    for (uint32_t c=1;c<64;c++) {
+        uint32_t rate=valid?CheatRules.course_rates[c]:0;
+        if(rate || pf_load(root,'P',0,32+c,0))pf_save(root,'P',0,32+c,rate);
+    }
+    pf_save(root,'P',0,22,valid && CheatRules.prevent_strikes);
+    pf_save(root,'P',0,23,valid && CheatRules.avoid_illness);
+    pf_save(root,'P',0,24,valid && CheatRules.no_addiction[0]);
+    pf_save(root,'P',0,25,valid && CheatRules.no_addiction[1]);
+    pf_save(root,'P',0,26,valid?CheatRules.learning:100);
+    pf_save(root,'P',0,27,valid?CheatRules.treatment_rate:100);
+    uint32_t nt=0;
+    if (valid && InmateTerms) for (uint32_t k=0;k<InmateTerms->count;k++) {
+        const Terms t=InmateTerms->rows[k];
+        if(!terms_active(&t)) continue;
+        pf_save64(root,'I',++nt,0,t.id);
+        pf_save(root,'I',nt,2,t.cash);
+        pf_save(root,'I',nt,3,t.risk);
+        for(uint32_t j=0;j<5;j++) if(t.grades[j])pf_save(root,'I',nt,4+j,t.grades[j]);
+        if(t.suppression)pf_save(root,'I',nt,9,t.suppression);
+        if(t.education)pf_save(root,'I',nt,11,t.education);
+        if(t.addictions)pf_save(root,'I',nt,10,t.addictions);
+    }
+    pf_save(root,'P',0,21,nt);
+    pf_save(root,'P',0,17,valid?CheatRules.morale:0);
+    for(uint32_t k=0;k<2;k++)pf_save(root,'P',0,18+k,valid?CheatRules.recovery[k]:0);
     uint32_t n=0;
     if(valid&&CheatRules.health[2]&&(pending||find_actor(world,CheatRules.protected_actor))){
         pf_save64(root,'P',++n,0,CheatRules.protected_actor);pf_save(root,'P',n,2,CheatRules.health[2]);pf_save(root,'P',n,3,1);
@@ -541,6 +625,44 @@ void LoadPeopleSettings(Byte *world,void *root){
     CheatRules.danger_locked=pf_load(root,'P',0,10,0)==1&&d.f>=0&&d.f<=100&&b.f>=0&&b.f<=100;
     CheatRules.danger=d.f;CheatRules.danger_before=b.f;
     CheatRules.find_contraband=pf_load(root,'P',0,13,0)==1;CheatRules.blocked_sources=pf_load(root,'P',0,14,0)&7;
+    CheatRules.recruitment=pf_load(root,'P',0,16,0)&7;
+    CheatRules.parole=pf_load(root,'P',0,20,0)==1;
+    CheatRules.parole_mask=pf_load(root,'P',0,28,0)&254u;
+    CheatRules.illness_mask=pf_load(root,'P',0,29,0)&31u;
+    for (uint32_t c=1;c<64;c++) {
+        const uint32_t rate=pf_load(root,'P',0,32+c,0);
+        CheatRules.course_rates[c]=(uint8_t)(rate<=10?rate:0);
+    }
+    CheatRules.prevent_strikes=pf_load(root,'P',0,22,0)==1;
+    CheatRules.avoid_illness=pf_load(root,'P',0,23,0)==1;
+    for (int n=0;n<2;n++) CheatRules.no_addiction[n]=pf_load(root,'P',0,24+n,0)==1;
+    uint32_t study=pf_load(root,'P',0,26,100);
+    CheatRules.learning=cheat_valid_rate(study)?(uint16_t)study:100;
+    const uint32_t doctor=pf_load(root,'P',0,27,100);
+    CheatRules.treatment_rate=cheat_valid_rate(doctor)?(uint16_t)doctor:100;
+    CheatRules.treatment=(float)CheatRules.treatment_rate/100.0f;
+    uint32_t nt=pf_load(root,'P',0,21,0);
+    if(nt && nt<=65536 && reserve_terms(nt)) for (uint32_t k=1;k<=nt;k++) {
+        Terms t={pf_load64(root,'I',k,0,UINT64_MAX),pf_load(root,'I',k,2,0),pf_load(root,'I',k,3,0)};
+        for(uint32_t j=0;j<5;j++) {
+            uint32_t v=pf_load(root,'I',k,4+j,0);
+            if(v<=101)t.grades[j]=(uint8_t)v;
+        }
+        const uint32_t value=pf_load(root,'I',k,9,0);
+        if(value<=101)t.suppression=(uint8_t)value;
+        t.addictions=pf_load(root,'I',k,10,0)&3u;
+        const uint32_t bonus=pf_load(root,'I',k,11,0);
+        if(bonus<=101)t.education=(uint8_t)bonus;
+        if((uint32_t)t.id!=UINT32_MAX && (t.id>>32)<0x400000 && terms_active(&t) &&
+           t.cash<=FundsAmountLimit+1 && t.risk<=101) InmateTerms->rows[InmateTerms->count++]=t;
+    }
+    const uint32_t morale=pf_load(root,'P',0,17,0);
+    CheatRules.morale=morale<=101?(uint8_t)morale:0;
+    for(uint32_t k=0;k<2;k++){
+        const uint32_t recovery=pf_load(root,'P',0,18+k,0);
+        CheatRules.recovery[k]=recovery<=100?(uint8_t)recovery:0;
+    }
+    CheatRules.next_heal=READ(double,world,0x80)+5;
     const uint32_t n=pf_load(root,'P',0,15,0);if(n>1048576)return;
     if(!CheatPersonalRules){CheatPersonalRules=RulesAllocate(sizeof(*CheatPersonalRules));if(!CheatPersonalRules)return;*CheatPersonalRules=(PersonalProtectionState){0};}
     PersonalProtectionState *state=CheatPersonalRules;

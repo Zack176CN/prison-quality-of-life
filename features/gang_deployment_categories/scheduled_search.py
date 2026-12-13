@@ -1,10 +1,8 @@
 """Add gang area choices and keep their search schedules compatible with the stock loader."""
 
-import argparse
 import json
 from pathlib import Path
 import struct
-import subprocess
 
 from patch_image import near_jump
 
@@ -94,21 +92,10 @@ def apply(image, toolbar, crisis):
 
 
 def main():
-    from features.multicore_circuits.build_thunks import export
+    from features.multicore_circuits.build_thunks import compile_object_cli
 
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--zig", required=True)
-    parser.add_argument("--object", required=True, type=Path)
-    args = parser.parse_args()
-    subprocess.run([
-        args.zig, "cc", "-target", "x86_64-windows-msvc", "-O2", "-ffreestanding",
-        "-fno-builtin", "-fno-stack-protector", "-fno-function-sections", "-fno-data-sections",
-        "-funwind-tables", "-g0", "-Wall", "-Wextra", "-Werror", "-c", str(HERE / "scheduled_search.c"),
-        "-o", str(args.object.resolve()),
-    ], check=True)
     names = (*[name for _, _, name in CALLS], "ClampScheduledSearchArea")
-    payload = export(args.object.read_bytes(), names)
-    (HERE / "scheduled_search_thunks.json").write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    compile_object_cli(__doc__, HERE / "scheduled_search.c", HERE / "scheduled_search_thunks.json", names)
 
 
 if __name__ == "__main__":

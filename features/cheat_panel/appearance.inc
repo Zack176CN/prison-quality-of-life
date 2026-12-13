@@ -101,5 +101,8 @@ static uint32_t appearance_paint(uint32_t color) {
 
 static int32_t appearance_size(int32_t size, int32_t height) {
     if (CheatAppearance.loaded) size += (int32_t)current_appearance()->font - FontDefault;
-    return dock_clamp(size, 8, height > 11 ? height - 3 : 8);
+    // Miniature captions still need to fit their line at the smallest user setting.
+    // Keep measurement, painting and button hit regions on the same scale.
+    const int32_t limit = height > 11 ? height - 3 : 8;
+    return dock_clamp(size, limit < 11 ? limit : 11, limit);
 }

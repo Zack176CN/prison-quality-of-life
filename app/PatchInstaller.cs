@@ -159,9 +159,9 @@ namespace PrisonQoL
 
                 if (!selectionUnchanged)
                 {
-                    var replacement = catalog.CreateImageWithOptions(current.Build, current.BaseImage, requested, pickerKey, shedCapacities);
-                    var replacementHash = PatchCatalog.Hash(replacement);
-                    EnsureBackup(current.Status.BackupPath, current.BaseImage);
+                    var replacement = catalog.CreateImageFromVerifiedSource(current.Build, current.BaseImage, requested, pickerKey, shedCapacities);
+                    var replacementHash = ReferenceEquals(replacement, current.BaseImage) ? current.Build.SourceHash : PatchCatalog.Hash(replacement);
+                    EnsureBackup(current.Status.BackupPath, current.BaseImage, current.Build.SourceHash);
                     if (!DigestComparer.Equals(current.InstalledHash, replacementHash))
                         ReplaceGameFile(current, replacement, replacementHash);
                 }
@@ -266,7 +266,7 @@ namespace PrisonQoL
             var installed = File.ReadAllBytes(gamePath);
             var installedHash = PatchCatalog.Hash(installed);
             var folder = Path.Combine(installation, BackupDirectory);
-            var build = catalog.FindBase(installed);
+            var build = catalog.FindBaseByDigest(installed.Length, installedHash);
             if (build != null)
             {
                 var backup = GetBackupPath(folder, installedHash);
@@ -284,7 +284,7 @@ namespace PrisonQoL
                     var baseHash = PatchCatalog.Hash(baseImage);
                     if (!DigestComparer.Equals(backup, GetBackupPath(folder, baseHash)))
                         continue;
-                    build = catalog.FindBase(baseImage);
+                    build = catalog.FindBaseByDigest(baseImage.Length, baseHash);
                     if (build == null)
                         continue;
 
@@ -293,8 +293,8 @@ namespace PrisonQoL
                     {
                         int pickerKey = PatchCatalog.ReadMapObjectPickerKey(build, installed, enabled);
                         var shedCapacities = PatchCatalog.ReadShedCapacities(build, installed, enabled);
-                        var expected = catalog.CreateImageWithOptions(build, baseImage, enabled, pickerKey, shedCapacities);
-                        if (DigestComparer.Equals(PatchCatalog.Hash(expected), installedHash))
+                        var expected = catalog.CreateImageFromVerifiedSource(build, baseImage, enabled, pickerKey, shedCapacities);
+                        if (SameImage(expected, installed))
                         {
                             var status = new InstallStatus(gamePath, build.Name, backup, true, enabled, build.HasTyrStaffMorale,
                                 mapObjectPickerKey: pickerKey);
@@ -323,9 +323,16 @@ namespace PrisonQoL
         }
 
 
-        private static void EnsureBackup(string path, byte[] data)
+        private static bool SameImage(byte[] expected, byte[] actual)
         {
-            var expectedHash = PatchCatalog.Hash(data);
+            if (expected.Length != actual.Length) return false;
+            for (int i = 0; i < expected.Length; i++)
+                if (expected[i] != actual[i]) return false;
+            return true;
+        }
+
+        private static void EnsureBackup(string path, byte[] data, string expectedHash)
+        {
             if (!File.Exists(path))
             {
                 var temp = NewTempPath(path, ".part");

@@ -10,22 +10,12 @@ namespace PrisonQoL
         // The caller owns the bitmap. Size is the requested physical pixel size.
         internal static Bitmap Create(string key, int size, Color color)
         {
-            return Render(Resolve(key), size, color, false);
-        }
-
-        internal static Bitmap CreateAppIcon(int size)
-        {
-            return Render("brand", size, Color.White, true);
-        }
-
-        private static Bitmap Render(string key, int size, Color color, bool appIcon)
-        {
             if (size < 1)
                 throw new ArgumentOutOfRangeException("size");
 
             var bitmap = new Bitmap(size, size, PixelFormat.Format32bppPArgb);
             using (var graphics = Graphics.FromImage(bitmap))
-            using (var pen = new Pen(color, appIcon ? 2F : 1.7F))
+            using (var pen = new Pen(color, 1.7F))
             {
                 graphics.SmoothingMode = SmoothingMode.AntiAlias;
                 graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
@@ -33,9 +23,7 @@ namespace PrisonQoL
                 pen.StartCap = LineCap.Round;
                 pen.EndCap = LineCap.Round;
                 pen.LineJoin = LineJoin.Round;
-                if (appIcon)
-                    DrawAppBackground(graphics);
-                Draw(graphics, pen, key);
+                Draw(graphics, pen, Resolve(key));
             }
             return bitmap;
         }
@@ -99,13 +87,6 @@ namespace PrisonQoL
         {
             switch (key)
             {
-                case "brand":
-                    Path(g, p, 6, 7, 13.5F, 7, 13.5F, 11, 18, 11, 18, 18.5F, 6, 18.5F, 6, 7);
-                    g.DrawLine(p, 10, 10, 10, 18.5F);
-                    g.DrawLine(p, 14, 13.5F, 14, 18.5F);
-                    g.DrawLine(p, 18.5F, 4, 18.5F, 8);
-                    g.DrawLine(p, 16.5F, 6, 20.5F, 6);
-                    break;
                 case "folder":
                     Path(g, p, 3, 7, 3, 19, 21, 19, 21, 8, 12, 8, 10, 5, 3, 5, 3, 7);
                     g.DrawLine(p, 3, 10, 21, 10);
@@ -339,20 +320,6 @@ namespace PrisonQoL
                     g.DrawLine(p, 15.5F, 9.5F, 15.5F, 14.5F);
                     g.DrawLine(p, 10.5F, 14.5F, 10.5F, 19.5F);
                     break;
-            }
-        }
-
-        private static void DrawAppBackground(Graphics graphics)
-        {
-            using (var outline = new GraphicsPath())
-            using (var brush = new SolidBrush(Color.FromArgb(15, 118, 110)))
-            {
-                outline.AddArc(1, 1, 8, 8, 180, 90);
-                outline.AddArc(15, 1, 8, 8, 270, 90);
-                outline.AddArc(15, 15, 8, 8, 0, 90);
-                outline.AddArc(1, 15, 8, 8, 90, 90);
-                outline.CloseFigure();
-                graphics.FillPath(brush, outline);
             }
         }
 

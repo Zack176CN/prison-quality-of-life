@@ -4,6 +4,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
+using System.Web.Script.Serialization;
 
 namespace PrisonQoL
 {
@@ -33,20 +34,54 @@ namespace PrisonQoL
 
         public static PatchCatalog LoadEmbedded(Stream resource)
         {
-            using (var json = Decode(resource))
+            Node[] nodes;
+            byte[][] blocks;
+            int root;
+            ReadGraph(resource, out nodes, out blocks, out root);
+            // Read the same JSON structure with short references for long binary strings.
+            // The Framework parser still enforces its configured member and recursion limits.
+            if (CanUseBinaryReferences(nodes))
+            {
+                var references = new BinaryReferences();
+                try
+                {
+                    using (var json = new JsonStream(Expand(root, nodes, blocks, references).GetEnumerator(), -1))
+                    using (var reader = new StreamReader(json, Encoding.UTF8))
+                    {
+                        var serializer = new JavaScriptSerializer { MaxJsonLength = MaximumExpandedBytes };
+                        var model = references.Restore(serializer.DeserializeObject(reader.ReadToEnd()));
+                        var record = serializer.ConvertToType<PatchCatalog.CatalogRecord>(model);
+                        return PatchCatalog.FromRecord(record, references.ReadAppend);
+                    }
+                }
+                // Framework diagnostics can quote the JSON and its character positions.
+                // Repeat a rejected conversion on the original text to preserve those diagnostics.
+                catch (ArgumentException) { }
+                catch (InvalidOperationException) { }
+            }
+            using (var json = OpenJson(root, nodes, blocks))
                 return PatchCatalog.Load(json);
         }
 
-        // The returned stream owns the decoded node table, not a second full JSON buffer.
-        // Parsing and graph validation complete before any JSON is exposed to the loader.
         public static Stream Decode(Stream resource)
+        {
+            Node[] nodes;
+            byte[][] blocks;
+            int root;
+            ReadGraph(resource, out nodes, out blocks, out root);
+            return OpenJson(root, nodes, blocks);
+        }
+
+        private static Stream OpenJson(int root, Node[] nodes, byte[][] blocks)
+        {
+            return new JsonStream(Expand(root, nodes, blocks).GetEnumerator(), nodes[root].Length);
+        }
+
+        private static void ReadGraph(Stream resource, out Node[] nodes, out byte[][] blocks, out int root)
         {
             if (resource == null) throw Invalid("Missing embedded catalog.");
             try
             {
-                Node[] nodes;
-                byte[][] blocks;
-                int root;
                 int payloadLength;
                 byte[] payloadHash;
                 using (var frame = new BinaryReader(resource, Encoding.UTF8, true))
@@ -114,7 +149,6 @@ namespace PrisonQoL
                 }
                 ValidateGraph(nodes, blocks);
                 if (nodes[root].Tag != 'o') throw Invalid("Catalog root must be an object.");
-                return new JsonStream(Expand(root, nodes, blocks).GetEnumerator(), nodes[root].Length);
             }
             catch (EndOfStreamException error) { throw Invalid("Truncated catalog.", error); }
             catch (DecoderFallbackException error) { throw Invalid("Invalid catalog text.", error); }
@@ -124,6 +158,69 @@ namespace PrisonQoL
                 throw Invalid("Cannot read embedded catalog.", error);
             }
             finally { resource.Dispose(); }
+        }
+
+        private static bool CanUseBinaryReferences(Node[] nodes)
+        {
+            foreach (var node in nodes)
+            {
+                if (node.Tag != 's') continue;
+                // An input string must never be mistaken for a generated reference. Escapes
+                // may spell the prefix or the Framework's special type and date syntax.
+                if (node.Literal[1] == '~' || Array.IndexOf(node.Literal, (byte)'\\') >= 0 ||
+                    (node.Literal.Length == 8 && StrictUtf8.GetString(node.Literal) == "\"__type\""))
+                    return false;
+            }
+            return true;
+        }
+
+        private sealed class BinaryReferences
+        {
+            private readonly Dictionary<string, string> encodedByReference = new Dictionary<string, string>(StringComparer.Ordinal);
+            private readonly Dictionary<string, byte[]> bytesByValue = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+
+            internal byte[] Reference(int index, Node node, byte[][] blocks)
+            {
+                string key = "~" + index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                if (!encodedByReference.ContainsKey(key))
+                {
+                    int length = 0;
+                    foreach (int target in node.References) length += blocks[target].Length;
+                    var bytes = new byte[length];
+                    int offset = 0;
+                    foreach (int target in node.References)
+                    {
+                        byte[] block = blocks[target];
+                        Buffer.BlockCopy(block, 0, bytes, offset, block.Length);
+                        offset += block.Length;
+                    }
+                    string encoded = Convert.ToBase64String(bytes);
+                    encodedByReference.Add(key, encoded);
+                    bytesByValue[encoded] = bytes;
+                }
+                return Encoding.ASCII.GetBytes("\"" + key + "\"");
+            }
+
+            internal object Restore(object value)
+            {
+                var text = value as string;
+                string encoded;
+                if (text != null && text.Length != 0 && text[0] == '~' && encodedByReference.TryGetValue(text, out encoded))
+                    return encoded;
+                var items = value as object[];
+                if (items != null)
+                    for (int i = 0; i < items.Length; ++i) items[i] = Restore(items[i]);
+                var members = value as Dictionary<string, object>;
+                if (members != null)
+                    foreach (string key in new List<string>(members.Keys)) members[key] = Restore(members[key]);
+                return value;
+            }
+
+            internal byte[] ReadAppend(string encoded)
+            {
+                byte[] bytes;
+                return encoded != null && bytesByValue.TryGetValue(encoded, out bytes) ? bytes : Convert.FromBase64String(encoded);
+            }
         }
 
         private static int ReadCount(BinaryReader reader, int maximum)
@@ -200,12 +297,18 @@ namespace PrisonQoL
             }
         }
 
-        private static IEnumerable<byte[]> Expand(int index, Node[] nodes, byte[][] blocks)
+        private static IEnumerable<byte[]> Expand(int index, Node[] nodes, byte[][] blocks, BinaryReferences references = null)
         {
             Node node = nodes[index];
             if (node.Literal != null) { yield return node.Literal; yield break; }
             if (node.Tag == 'b')
             {
+                // Even the longest reference is shorter than this JSON value.
+                if (references != null && node.Length >= 16)
+                {
+                    yield return references.Reference(index, node, blocks);
+                    yield break;
+                }
                 yield return Quote;
                 // Encode concatenated blocks in bounded, three-byte-aligned batches.
                 byte[] buffer = new byte[3072];
@@ -236,7 +339,7 @@ namespace PrisonQoL
             for (int item = 0; item < node.References.Length; item++)
             {
                 if (item != 0) yield return obj && item % 2 == 1 ? Colon : Comma;
-                foreach (byte[] segment in Expand(node.References[item], nodes, blocks)) yield return segment;
+                foreach (byte[] segment in Expand(node.References[item], nodes, blocks, references)) yield return segment;
             }
             yield return obj ? CloseObject : CloseArray;
         }
@@ -281,7 +384,7 @@ namespace PrisonQoL
             public override bool CanRead { get { return segments != null; } }
             public override bool CanSeek { get { return false; } }
             public override bool CanWrite { get { return false; } }
-            public override long Length { get { return length; } }
+            public override long Length { get { if (length < 0) throw new NotSupportedException(); return length; } }
             public override long Position { get { return position; } set { throw new NotSupportedException(); } }
             public override void Flush() { }
             public override long Seek(long value, SeekOrigin origin) { throw new NotSupportedException(); }

@@ -129,6 +129,15 @@ static uint32_t suite_hit(Rect entry, int32_t x, int32_t y);
 static void suite_activate(uint32_t hit);
 static void draw_suite(Rect entry);
 static bool suite_keys(void);
+static void context_refresh(void);
+static void receipt_result(void);
+static bool owns_cancel_gesture(bool down,bool selecting);
+static bool repeated_submission(uint32_t hit);
+static float cached_width(const WideText *text,float size);
+static void context_track(void *map_tool);
+static void reset_entry_transients(void);
+static void interrupt_panel_click(bool left);
+static void personnel_blur(uint32_t hit);
 static void reset_suite(void);
 static void close_selector(void);
 static void finish_map_selection(uint32_t outcome);
@@ -231,13 +240,16 @@ static uint32_t hit_target(uint32_t mode, int32_t x, int32_t y) {
 static void activate(uint32_t hit) {
     if (hit == TogglePanel || hit == ClosePanel) {
         CheatPanelState.open = hit == TogglePanel && !CheatPanelState.open;
-        if (!CheatPanelState.open) close_selector();
+        if (!CheatPanelState.open) { close_selector(); reset_entry_transients(); }
+        else context_refresh();
     } else if (hit == AddTen || hit == SubtractTen) {
         const int32_t amount = hit == AddTen ? 10000 : -10000;
         CheatPanelState.result_action = 0;
+        if (!funds_shortcut_available(hit==SubtractTen)) { CheatPanelState.outcome=Invalid;receipt_result();return; }
         CheatPanelState.result = 10000;
         CheatPanelState.outcome = CheatPanelAddFunds(amount) ? (hit == AddTen ? FundsAdded : FundsRemoved) : Invalid;
         CheatPanelState.units = CheatPanelState.skipped = 0;
+        receipt_result();
     } else if (hit == CancelArea) {
         CheatPanelState.result_action = CheatPanelState.action;
         CheatAreaCancel();
@@ -254,15 +266,13 @@ bool CheatPanelInput(void *map_tool, uint32_t map_valid) {
     CheatPanelState.map_tool = map_tool;
     if (Input && !Input[0x148]) {
         close_extended_selection();
-        if (CheatDock.held == DockIdle) return false;
-        CheatPanelState.left = Input[0x14a] != 0;
-        return cancel_dock_capture(CheatPanelState.left);
+        interrupt_panel_click(Input[0x14a]!=0);
+        return CheatDock.held!=DockIdle && cancel_dock_capture(CheatPanelState.left);
     }
     if (!can_show(world)) {
         close_selector();
         close_extended_selection();
-        CheatPanelState.left = Input && Input[0x14a];
-        CheatPanelState.pressed = NoHit;
+        interrupt_panel_click(Input && Input[0x14a]);
         return cancel_dock_capture(CheatPanelState.left);
     }
     const uint32_t mode = CheatAreaState();
@@ -281,11 +291,13 @@ bool CheatPanelInput(void *map_tool, uint32_t map_valid) {
         }
         return true;
     }
+    const bool cancel_owned=owns_cancel_gesture(other_button,other_button && (extended_selecting() || mode!=Idle));
     if (other_button) {
+        if (mode != Idle) activate(CancelArea);
         close_extended_selection();
         CheatPanelState.left = left;
         CheatPanelState.pressed = NoHit;
-        return false;
+        return cancel_owned;
     }
     if (route_extended_map(map_tool, map_valid, left, was_left)) {
         CheatPanelState.left = left;
@@ -297,18 +309,24 @@ bool CheatPanelInput(void *map_tool, uint32_t map_valid) {
         if (outcome) finish_map_selection(outcome);
     }
     if (mode != Idle && KeysPressed[0x1b]) { activate(CancelArea); return true; }
-    if (mode == Idle && CheatPanelState.open && suite_keys()) return true;
+    if (mode == Idle && CheatPanelState.open && suite_keys()) {
+        /* Keyboard navigation may replace an action underneath a held mouse. */
+        CheatPanelState.left=left;
+        CheatPanelState.pressed=NoHit;
+        return true;
+    }
     CheatPanelState.left = left;
     if (map_drag) return false;
     if (!left && !was_left) return false;
     const uint32_t hit = hit_target(mode, x, y);
     if (left) {
+        if (!was_left && !hit && map_valid && mode == Idle) context_track(map_tool);
         if (!was_left) CheatPanelState.pressed = hit;
         return CheatPanelState.pressed != NoHit;
     }
     const uint32_t pressed = CheatPanelState.pressed;
     CheatPanelState.pressed = NoHit;
-    if (pressed && pressed == hit) activate(hit);
+    if (pressed && pressed == hit && !repeated_submission(hit)) activate(hit);
     return pressed != NoHit;
 }
 
@@ -328,7 +346,7 @@ static uint32_t text_length(const uint32_t *characters) {
 static float text_width(const uint32_t *characters, uint32_t length, float size) {
     if (!length) return 0.0f;
     const WideText text = {characters, 0, length, length < 4 ? 4 : length};
-    return MeasureNativeLabel(Font, &text, size);
+    return cached_width(&text,size);
 }
 
 static const void *panel_typeface(void) {
@@ -412,14 +430,22 @@ void DrawCheatPanel(void) {
     synchronize(world);
     if (can_show(world)) {
         read_appearance();
-        CheatTextTooltip.title[0] = 0;
+        if (CheatCatalogState) CheatCatalogState->tooltip.title[0] = 0;
         const uint32_t mode = CheatAreaState();
         const Rect entry = entry_box();
         CheatDrawContraband(CheatPanelState.map_tool);
         CheatAreaDraw();
         if (mode != Idle) draw_status(status_box(entry), mode);
         else if (extended_selecting()) draw_extended_selection(status_box(entry));
-        else if (CheatPanelState.open) draw_suite(entry);
+        else if (CheatPanelState.open) {
+            refresh_on_resume();
+            begin_widths();
+            draw_map_context();
+            draw_suite(entry);
+            Interaction *state=interactions(false);
+            if(state)state->measuring=false;
+        }
+        if(mode==Idle && !extended_selecting())draw_receipt(entry);
         draw_text_tooltip();
         button(entry, mode == Idle && !extended_selecting() ? &entry_label : &cancel_label, true);
     }

@@ -504,20 +504,71 @@ void CheatBatchPeople(const CheatRequest *request, uint32_t scope, CheatBatchRes
 
 int32_t CheatApplyPeople(const CheatRequest *request, uint32_t slot) {
     Byte *world = current_world();
-    if (!request || (request->id != InmateEdit && request->id != 50 && request->id != 51 && request->id != 52) ||
-        slot >= PeopleSelectionSlots || !people_same_world(world)) return -1;
-    if (request->mode != CheatApply && request->mode != CheatPreview) return -1;
+    if (!request || slot >= PeopleSelectionSlots || !people_same_world(world)) return -1;
+    const bool protection=request->id==48 && request->kind==2 && slot==5;
+    if (!protection && request->id != InmateEdit && request->id != 50 && request->id != 51 && request->id != 52) return -1;
+    if (request->mode != CheatApply && request->mode != CheatPreview && request->mode != CheatRead &&
+        !(protection && request->mode==CheatDisable)) return -1;
     if (Game[0x3b80]) WaitForPrisonUpdate(Game);
     if (!people_same_world(current_world())) return -1;
     const PeopleSelection *selection = &PeopleState.selection[slot];
+    if (protection) {
+        if(request->mode==CheatApply && (!request->flags || request->flags>3)) return -1;
+        /* One walk of the selected handles. Each request resolves its own slot
+           directly. Group protection and entries elsewhere are not removable. */
+        int32_t count=0;
+        for(uint32_t i=0;i<selection->count;++i) {
+            const uint64_t handle=selection->handles[i];
+            if(!people_resolve(world,handle,2)) continue;
+            CheatRequest item={.id=48,.kind=2,.mode=CheatUpdate,.target=handle,
+                               .amount=request->mode,.flags=request->flags};
+            if(request->mode==CheatRead || request->mode==CheatDisable) {
+                item.amount=CheatRead; item.flags=1;
+                const int32_t personal=CheatPeopleApplyRule(&item);
+                if(personal<0) return -1;
+                if(!personal) continue;
+                if(request->mode==CheatRead) { ++count; continue; }
+                item.amount=CheatDisable; item.flags=0;
+            }
+            const int32_t result=CheatPeopleApplyRule(&item);
+            if(result<0) return -1;
+            if(result) ++count;
+        }
+        return count;
+    }
+    if (request->mode == CheatRead) {
+        /* Aggregate by live handle, never display the first person's biography
+           or hand their gang/rank to the rest of a mixed selection. */
+        if (slot || request->id == 50) return -1;
+        bool any=false;
+        int32_t value=-1;
+        for(uint32_t i=0;i<selection->count;++i) {
+            const uint64_t handle=selection->handles[i];
+            if(!people_eligible(slot,people_resolve(world,handle,0))) continue;
+            CheatRequest item=*request; item.target=handle;
+            const int32_t actual=item.id==InmateEdit?edit_inmate(world,&item):CheatPeopleApplyRule(&item);
+            if(any && actual!=value) return -2;
+            any=true; value=actual;
+        }
+        return value;
+    }
     int32_t affected = 0;
     /* All targets are validated before writing any; omitted form fields retain each person's actual value. */
     for (uint32_t pass = 0; pass < (request->mode == CheatApply ? 2u : 1u); ++pass) {
         affected = 0;
         for (uint32_t i = 0; i < selection->count; ++i) {
             CheatRequest item = *request;
-            if (!people_resolve(world, selection->handles[i], 0)) continue;
+            if (!people_eligible(slot,people_resolve(world,selection->handles[i],0))) continue;
             item.target = selection->handles[i]; item.mode = pass ? CheatApply : CheatPreview;
+            if (item.id==51 && (item.kind==UINT32_MAX || item.flags==UINT32_MAX)) {
+                CheatRequest lookup={.id=51,.mode=CheatRead,.target=item.target};
+                const int32_t gang=CheatPeopleApplyRule(&lookup);
+                lookup.amount=1;
+                const int32_t rank=CheatPeopleApplyRule(&lookup);
+                if(gang<0 || rank<0) return -1;
+                if(item.kind==UINT32_MAX) item.kind=(uint32_t)gang;
+                if(item.flags==UINT32_MAX) item.flags=item.kind==(uint32_t)gang?(uint32_t)rank:0;
+            }
             const int32_t result = item.id == InmateEdit ? edit_inmate(world, &item) : CheatPeopleApplyRule(&item);
             if (result < 0) return -1;
             if (result) ++affected;
@@ -538,12 +589,21 @@ int32_t CheatPersonnel(const CheatRequest *request) {
             if (request->kind == 1) {
                 if (policy->hold_all) return -2;
                 if (remaining <= 0.0) return 0;
+                if (!(remaining <= HoursLimit*60.0)) return -2;
                 const int32_t minutes = (int32_t)remaining;
                 return minutes + (remaining > minutes);
             }
             return policy->hold_all || remaining > 0.0;
         }
         if (request->id == FreezeNeed) {
+            /* A legacy group mask is separate from current per-person policies.
+               Flags 4 and 5 address just the prisoner or staff mask. */
+            if(!request->kind && (request->flags==4 || request->flags==5)) {
+                uint64_t mask=same_world(world)?CheatPersonnelState.group[request->flags&1].kinds:0;
+                int32_t count=0;
+                while(mask) { mask &= mask - 1; ++count; }
+                return count;
+            }
             if (!request->kind && request->flags == 2) {
                 int32_t count = 0;
                 if (same_world(world)) for (uint32_t group = 0; group < 2; ++group) {
@@ -575,6 +635,11 @@ int32_t CheatPersonnel(const CheatRequest *request) {
         return visit_actors(world, 0, staff, UINT64_MAX);
     }
     if (request->id == FreezeNeed) {
+        if(request->mode==CheatDisable && !request->kind && (request->flags==4 || request->flags==5)) {
+            if(!same_world(world)) return -1;
+            CheatPersonnelState.group[request->flags&1].kinds=0;
+            return 0;
+        }
         if (request->flags > 3 || NeedDefinitionCount <= 1) return -1;
         const bool staff = (request->flags & 1) != 0;
         const bool multi = request->flags >= 2;

@@ -1,6 +1,5 @@
 """Let an active collector finish before handing its produce to a farmer."""
 
-import argparse
 import json
 from pathlib import Path
 import struct
@@ -74,10 +73,6 @@ def apply(image, interval_reader=None):
 
 
 if __name__ == "__main__":
-    from features.multicore_circuits.build_thunks import export
+    from features.multicore_circuits.build_thunks import export_object_cli
 
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("object_file", type=Path)
-    args = parser.parse_args()
-    payload = export(args.object_file.read_bytes(), ("CanGatherIdleCrop", "DeferFarmerCropHaul"))
-    (HERE / "gather.json").write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    export_object_cli(__doc__, HERE / "gather.json", ("CanGatherIdleCrop", "DeferFarmerCropHaul"))

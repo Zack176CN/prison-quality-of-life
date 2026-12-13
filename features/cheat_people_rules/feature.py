@@ -10,7 +10,7 @@ from patch_image import near_jump
 
 PAYLOAD = Path(__file__).with_name('rules.json')
 AVAILABLE = tuple(range(48, 58))
-STATE_SIZE = 72
+STATE_SIZE = 160
 WORLD_INIT, WORLD_STOCK = 0x7B988D, bytes.fromhex('C6 87 FA 45 00 00 01')
 MOVE, MOVE_STOCK = 0x533024, bytes.fromhex('F3 44 0F 59 A1 84 02 00 00')
 DIG = 0x5617E0
@@ -31,6 +31,12 @@ CONTRABAND_CALLS = (
     (0x4F995D, 'NativeThrownContraband', 'CheatThrownContraband'),
 )
 SYMBOLS = {
+    'NativeNeedDefs':0xDF37A0, 'NativeNeedCount':0xDF37CC,
+    'NativeRemoveDrugNeed':0x6244B0, 'NativeResetAlcohol':0x65E410,
+    'NativeComputeGrades':0x588320, 'NativePassedCourse':0x588F80, 'NativeLearning':0x6E4BE0,
+    'NativeGiveStatus':0x72C930, 'NativeRaiseStatus':0x72C7F0, 'NativeBeginStrike':0x752220,
+    'NativeReoffending': 0x58AC10,
+    'NativeUpdateClimate': 0x73E200, 'NativeUpdateBio': 0x499390,
     'InsertSaveProperty': 0x1610E0, 'FindSaveProperty': 0x161040,
     'Game': 0xD57900, 'RulesAllocate': 0x8F261C, 'RulesFree': 0x8F2614, 'CourseDefinitionCount': 0xDF850C, 'ResolvePeopleObject': 0x7BADC0,
     'WaitForPrisonUpdate': 0x185390, 'ActorUnavailable': 0x5434D0,
@@ -39,8 +45,8 @@ SYMBOLS = {
     'ResolveContrabandRoom': 0x7BEA70, 'NativeRoomContraband': 0x4FB460,
     'NativeGangThrownContraband': 0x4FA810, 'NativeThrownContraband': 0x4F9E00,
 }
-EXPORTS = ('SavePeopleSettings', 'LoadPeopleSettings', 'BindPeopleSettings', 'CheatPeopleRule', 'CheatPeopleCoursePass', 'CheatActorDamage', 'CheatInmateDamage',
-           'CheatRoomContraband', 'CheatGangThrownContraband', 'CheatThrownContraband', 'CheatPersonalHealth', 'CheatProtectionMode', 'CheatCourseTypeMask', 'CheatCourseTypes', 'CheatProtectionActive')
+EXPORTS = ('BlockNewAddiction','ComputeGradesWithRules', 'LearningFactor','GiveStatusIfAllowed','RaiseStatusIfAllowed','BeginStrikeIfAllowed','AdjustedRisk', 'HearingRisk', 'CheckGangRecruitment', 'UpdatePeopleClimate', 'SavePeopleSettings', 'LoadPeopleSettings', 'BindPeopleSettings', 'CheatPeopleRule', 'CheatPeopleCoursePass', 'CheatActorDamage', 'CheatInmateDamage',
+           'CheatRoomContraband', 'CheatGangThrownContraband', 'CheatThrownContraband', 'CheatPersonalHealth', 'CheatProtectionMode', 'CheatCourseTypeMask', 'CheatCourseTypes', 'CheatProtectionActive', 'CheatPeopleSnapshot')
 
 
 def relative(opcode, origin, target):
@@ -52,6 +58,22 @@ def world_gate(origin, state, epoch):
     bump = b"\x9c\x48\xff\x05" + struct.pack("<i", epoch - origin - len(clear) - 8) + b"\x9d"
     body = clear + bump + WORLD_STOCK
     return body + near_jump(origin + len(body), WORLD_INIT + len(WORLD_STOCK))
+
+
+DOCTOR_HEAL = 0x54688D
+DOCTOR_LOAD = bytes.fromhex('F3 0F 10 43 68')
+
+
+def treatment_gate(origin, state):
+    # RDI = treating actor. XMM7 is the final healing delta after native modifiers.
+    # The native subtraction and both clamps stay in place. On new-world init
+    # world_gate invalidates the old state before the first doctor can act.
+    code = bytearray.fromhex('83 7F 40 6E 75 12')
+    code.extend(bytes.fromhex('48 83 3D') + struct.pack('<i', state-origin-len(code)-8) + bytes(1))
+    code.extend(bytes.fromhex('74 08'))
+    code.extend(relative(bytes.fromhex('F3 0F 59 3D'), origin+len(code), state+88))
+    code.extend(DOCTOR_LOAD)
+    return bytes(code) + near_jump(origin+len(code), DOCTOR_HEAL+len(DOCTOR_LOAD))
 
 
 def move_gate(origin, state):
@@ -175,7 +197,7 @@ def search_gate(origin, state):
 def prepare(image, exports=None):
     state = image.add_zeroed_state(STATE_SIZE)
     epoch = image.add_zeroed_state(8)
-    bindings = SYMBOLS | {'CheatRules': state, 'CheatPersonalRules': image.add_zeroed_state(8), 'CheatPeopleEpoch': epoch}
+    bindings = SYMBOLS | {'InmateTerms': image.add_zeroed_state(8), 'CheatRules': state, 'CheatPersonalRules': image.add_zeroed_state(8), 'CheatPeopleEpoch': epoch}
     for site, original, _, raw, unwind in DAMAGE:
         stock = bytes.fromhex(raw)
         bindings[original] = image.add_code(
@@ -222,12 +244,58 @@ def prepare(image, exports=None):
     image.patch(DANGER, DANGER_STOCK, b'\xf8' + relative(b'\x0f\x83', DANGER + 1, danger))
     search = image.add_code(lambda start: search_gate(start, state), unwind_from=SEARCH)
     image.patch(SEARCH, SEARCH_STOCK, (b'\xf8' + relative(b'\x0f\x83', SEARCH + 1, search)).ljust(len(SEARCH_STOCK), b'\x90'))
-    for site, original, wrapper in CONTRABAND_CALLS:
+    # Guard the real age update and the serialized balance field before installing these commands.
+    for at, expected in ((0x6A6140, '4C8D8EAC0A0000'), (0x6B7722, 'F30F118B080D0000'),
+                         (0x6B72A4, 'E8E720DEFF'), (0x73E6C4, 'F30F11613C')):
+        stock = bytes.fromhex(expected)
+        if image.read(at, len(stock)) != stock:
+            raise ValueError(f'Unexpected native people layout at {at:#x}')
+    if image.read(DOCTOR_HEAL+5, 4) != bytes.fromhex('F3 0F 5C C7'):
+        raise ValueError('Unexpected doctor healing subtraction')
+    for site in (0x5881A4, 0x58984C, 0x6C0FFF):
+        image.patch(site, relative(bytes([0xe8]), site, SYMBOLS['NativeComputeGrades']),
+                    relative(bytes([0xe8]), site, entries['ComputeGradesWithRules']))
+    doctor = image.add_code(lambda start: treatment_gate(start, state), unwind_from=DOCTOR_HEAL)
+    image.patch(DOCTOR_HEAL, DOCTOR_LOAD, near_jump(DOCTOR_HEAL, doctor))
+    image.patch(0x54800c,relative(b'\xe8',0x54800c,SYMBOLS['NativeLearning']),relative(b'\xe8',0x54800c,entries['LearningFactor']))
+    # Newly acquired addictions: test the native 'already has this need' branch first,
+    # then skip the roll and creation together. Never return NULL to a writer.
+    def acquisition(origin):
+        data=bytearray.fromhex("4d85f6")
+        data.extend(relative(b'\x0f\x85',origin+len(data),0x4f85af))
+        # R13 is the consuming prisoner. The enclosing stock function owns
+        # the outbound call area. The original path for existing needs runs first.
+        data.extend(bytes.fromhex("4C89E9 410FB6D4"))
+        data.extend(relative(b'\xe8',origin+len(data),entries['BlockNewAddiction']))
+        data.extend(bytes.fromhex('84C0'))
+        data.extend(relative(b'\x0f\x85',origin+len(data),0x4f85af))
+        data.extend(near_jump(origin+len(data),0x4f826c))
+        return data
+    gate=image.add_code(acquisition,unwind_from=0x4f8263)
+    image.patch(0x4f8263,bytes.fromhex('4D85F60F8543030000'),near_jump(0x4f8263,gate)+b'\x90'*4)
+    image.patch(0x752e87,near_jump(0x752e87,SYMBOLS['NativeBeginStrike']),near_jump(0x752e87,entries['BeginStrikeIfAllowed']))
+    # Illness call sites and generic status-grant sites in the stock simulator.
+    for name,wrapper,sites in (
+        ('NativeGiveStatus','GiveStatusIfAllowed',(0x1a6931,0x5364e2,0x54687f,0x56e8ce,0x621c46,0x629178,
+            0x6b212a,0x6c46aa,0x6c5cb5,0x6dd39e,0x6ddd4f)),
+        ('NativeRaiseStatus','RaiseStatusIfAllowed',(0x535f35,0x63361e,0x63c646,0x6b1f91,0x6b3dc5,0x6b5626,0x6b565d))):
+        for site in sites:
+            image.patch(site,relative(b'\xe8',site,SYMBOLS[name]),relative(b'\xe8',site,entries[wrapper]))
+    # The two parole checks compare risk against a security-specific cutoff.
+    # UI, release reports and outcome rolls retain the independent inmate override.
+    for site in (0x2e6abc,0x341b0d,0x341bf8,0x3422d7,0x3422e8,0x342ab6,0x349e52,
+                 0x349e63,0x349fe1,0x349ff2,0x5881b7,0x59ef25,0x6583e3,0x6c6fa2,
+                 0x6c8891,0x6dda20,0x6e53af,0x73d0d3,0x741d21,0x7541bb,0x7d156f):
+        wrapper = 'HearingRisk' if site in (0x6dda20, 0x6e53af) else 'AdjustedRisk'
+        image.patch(site,relative(b'\xe8',site,SYMBOLS['NativeReoffending']),relative(b'\xe8',site,entries[wrapper]))
+    for site, original, wrapper in ((0x7BB4F6, 'NativeUpdateClimate', 'UpdatePeopleClimate'),
+                                    (0x5BD8EB, 'NativeJoinGang', 'CheckGangRecruitment'),
+                                    (0x637590, 'NativeJoinGang', 'CheckGangRecruitment'), *CONTRABAND_CALLS):
         image.patch(site, relative(b'\xe8', site, SYMBOLS[original]), relative(b'\xe8', site, entries[wrapper]))
     if exports is not None:
         exports['CheatPeopleApplyRule'] = entries['CheatPeopleRule']
         exports['CheatPeopleEpoch'] = epoch
-        for name in ('CheatPeopleCoursePass', 'CheatRoomContraband', 'CheatGangThrownContraband', 'CheatThrownContraband', 'CheatPersonalHealth', 'CheatProtectionMode', 'CheatCourseTypeMask', 'CheatCourseTypes', 'CheatProtectionActive'):
+        for name in ('CheatPeopleCoursePass', 'CheatRoomContraband', 'CheatGangThrownContraband', 'CheatThrownContraband', 'CheatPersonalHealth', 'CheatProtectionMode', 'CheatCourseTypeMask', 'CheatCourseTypes', 'CheatProtectionActive','CheatPeopleSnapshot'):
             exports[name] = entries[name]
     return entries['CheatPeopleRule']
 
@@ -240,7 +308,7 @@ if __name__ == '__main__':
     args = cli.parse_args()
     payload = export(args.object_file.read_bytes(), EXPORTS)
     referenced = {symbol for _, _, symbol, _ in payload['relocations'] if isinstance(symbol, str)}
-    allowed = set(SYMBOLS) | {'CheatRules', 'CheatPersonalRules', 'CheatPeopleEpoch', 'OriginalActorDamage', 'OriginalInmateDamage'}
+    allowed = set(SYMBOLS) | {'InmateTerms', 'CheatRules', 'CheatPersonalRules', 'CheatPeopleEpoch', 'OriginalActorDamage', 'OriginalInmateDamage'}
     if not referenced <= allowed:
         raise ValueError(f'Unexpected people-rule externals: {sorted(referenced - allowed)}')
     PAYLOAD.write_text(json.dumps(payload, indent=2) + '\n', encoding='utf-8')

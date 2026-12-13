@@ -35,6 +35,8 @@ _Static_assert(sizeof(PeopleBatchState) == 184, "people batch state ABI");
 int32_t CheatSelectPeople(const PeopleSelectionRequest *request);
 int32_t CheatPeopleCount(uint32_t slot);
 uint64_t CheatSelectedPerson(uint32_t slot, uint32_t index);
+/* Snapshot live handles in selection order for the overlay. No actor addresses. */
+int32_t CheatSelectedPeople(uint32_t slot, uint64_t *handles, uint32_t limit);
 int32_t CheatApplyPeople(const CheatRequest *request, uint32_t slot);
 int32_t CheatPeopleNeeds(const PeopleNeedRequest *request);
 int32_t CheatPeopleCourses(const uint32_t *instances, uint32_t count, uint32_t mode, uint32_t force_pass);

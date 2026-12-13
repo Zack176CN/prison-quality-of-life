@@ -364,6 +364,9 @@ def generate_build(build: str, source: bytes, features: dict, cleanup_constructi
     for feature, apply in (enhancements or {}).items():
         if feature == "cheatsPanel":
             optional = dict(sprinkler_symbols or {})
+            if shed_capacity_rvas:
+                from features.fertilizer_shed_capacity.feature import CAPACITY_SYMBOLS
+                optional.update({CAPACITY_SYMBOLS[key]: rva for key, rva in shed_capacity_rvas.items()})
             if seed_symbols:
                 optional['SeedSpendSite'] = seed_symbols['SeedSpendSite']
             if shed_checkout:
@@ -484,17 +487,17 @@ def main() -> None:
                      *GATHERER_MODES, *enhancements]
     available = set(feature_order)
     legacy_outputs = json.loads(args.legacy_output_hashes.read_text(encoding="utf-8"))
-    previous_dispatch_layout = load_legacy_catalog("legacy_dispatch_layout.json")
-    previous_map_picker_layout = load_legacy_catalog("legacy_map_picker_layout.json")
-    previous_map_picker_toolbar_layout = load_legacy_catalog("legacy_map_picker_toolbar_layout.json")
-    previous_map_picker_material_layout = load_legacy_catalog("legacy_map_picker_material_layout.json")
-    previous_map_picker_focus_layout = load_legacy_catalog("legacy_map_picker_focus_layout.json")
-    previous_pinyin_search_layout = load_legacy_catalog("legacy_pinyin_search_layout.json")
-    previous_dispatch_save_layout = load_legacy_catalog("legacy_dispatch_save_layout.json")
+    previous_catalogs = [
+        load_legacy_catalog(name)
+        for name in (
+            "legacy_before_sprinkler_dispatch.json", "legacy_before_wall_billing.json",
+            "legacy_before_wall_clearance.json", "legacy_pinyin_search_layout.json",
+            "legacy_map_picker_focus_layout.json", "legacy_map_picker_material_layout.json",
+            "legacy_map_picker_toolbar_layout.json", "legacy_map_picker_layout.json",
+            "legacy_dispatch_save_layout.json", "legacy_dispatch_layout.json",
+        )
+    ]
     previous_layout = load_legacy_catalog("legacy_performance_layout.json")
-    previous_wall_clearance = load_legacy_catalog("legacy_before_wall_clearance.json")
-    previous_wall_billing = load_legacy_catalog("legacy_before_wall_billing.json")
-    previous_sprinkler_dispatch = load_legacy_catalog("legacy_before_sprinkler_dispatch.json")
     previous_farm_deliveries = load_legacy_catalog("legacy_before_direct_farm_purchase.json")
     previous_shed_checkout = load_legacy_catalog("legacy_before_manual_shed_checkout.json")
     previous_shed_slot_limits = load_legacy_catalog("legacy_before_shed_slot_fix.json")
@@ -512,6 +515,9 @@ def main() -> None:
     previous_collector_reentry = load_legacy_catalog("legacy_before_collector_reentry.json")
     previous_shared_needs = load_legacy_catalog("legacy_before_shared_needs.json")
     previous_needs_columns_utilities = load_legacy_catalog("legacy_before_needs_columns_utilities.json")
+    previous_qol_1620 = load_legacy_catalog("legacy_before_qol_1621.json")
+    previous_qol_1619 = load_legacy_catalog("legacy_before_qol_1620.json")
+    previous_systems = load_legacy_catalog("legacy_before_systems.json")
     previous_cheat_persistence = load_legacy_catalog("legacy_before_cheat_persistence.json")
     previous_needs_blank_guard = load_legacy_catalog("legacy_before_needs_blank_guard.json")
     previous_fertilizer_packing = load_legacy_catalog("legacy_before_dynamic_fertilizer_packing.json")
@@ -552,8 +558,10 @@ def main() -> None:
     for build in BUILDS:
         source = sources[build]
         record = generate_build(build, source, features)
-        record["legacyOutputs"] = {
-            digest: [id for id in selection if id in available]
+        # A digest names an ordered selection of IDs in this catalog. Store indices
+        # once per selected feature. Keep all fingerprints and the 128 MiB bound.
+        record["legacyOutputIndices"] = {
+            digest: [feature_order.index(id) for id in selection if id in available]
             for digest, selection in legacy_outputs.get(record["sourceSha256"], {}).items()
         }
         record["optionalLayout"] = generate_build(build, source, features, cleanup_construction_buffers=True)
@@ -568,6 +576,9 @@ def main() -> None:
             sprinkler_feature=True, fertilizer_capacity=True, crop_logistics=True, enhancements=enhancements)
         source_hash = record["sourceSha256"]
         record["previousNativeEnhancementLayouts"] = [
+            previous_qol_1620[source_hash],
+            previous_qol_1619[source_hash],
+            previous_systems[source_hash],
             previous_cheat_persistence[source_hash],
             previous_needs_blank_guard[source_hash],
             previous_needs_columns_utilities[source_hash],
@@ -639,17 +650,22 @@ def main() -> None:
             for row in signature
         ],
         "builds": builds,
-        "previousCatalogs": [
-            previous_sprinkler_dispatch,
-            previous_wall_billing,
-            previous_wall_clearance,
-            previous_pinyin_search_layout, previous_map_picker_focus_layout, previous_map_picker_material_layout,
-            previous_map_picker_toolbar_layout, previous_map_picker_layout,
-            previous_dispatch_save_layout, previous_dispatch_layout,
-        ],
+        "previousCatalogs": previous_catalogs,
         "previousCatalog": previous_layout,
     }
-    args.output.write_text(json.dumps(catalog, indent=2) + "\n", encoding="utf-8")
+    # Several releases can share one byte-identical layout. The installer
+    # probes layouts in order, so keep the first instance and every distinct one.
+    for build in builds:
+        for key in ("previousNativeEnhancementLayouts", "previousCropLogisticsLayouts"):
+            distinct = []
+            for layout in build[key]:
+                if layout not in distinct:
+                    distinct.append(layout)
+            build[key] = distinct
+    payload = json.dumps(catalog, separators=(",", ":")) + "\n"
+    if len(payload) > 128 * 1024 * 1024:
+        raise ValueError("Catalog exceeds the bounded application decoder")
+    args.output.write_bytes(payload.encode("ascii"))
 
 
 if __name__ == "__main__":

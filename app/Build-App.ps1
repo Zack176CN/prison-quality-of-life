@@ -44,9 +44,6 @@ $OutputPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromP
 if (-not $CatalogPath) { $CatalogPath = Join-Path $project 'catalog/patches.json' }
 $catalog = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($CatalogPath)
 $budgetBytes = 10000000
-if ([StringComparer]::OrdinalIgnoreCase.Equals($catalog, $OutputPath)) {
-    throw 'The output application must not replace the source catalog.'
-}
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (-not (Test-Path -LiteralPath $compiler -PathType Leaf)) {
     throw 'The Windows .NET Framework 4.x compiler was not found.'
@@ -65,7 +62,10 @@ $tyrNotice = Join-Path $project 'features/staff_morale_decay/TYR-LICENSE.txt'
 $unicodeNotice = Join-Path $project 'features/pinyin_search/LICENSE-UNICODE.txt'
 $sourceFiles = @(Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.cs' -File | Sort-Object Name | ForEach-Object FullName)
 if ($sourceFiles.Length -eq 0) { throw 'No application sources were found.' }
-$inputPaths = @($sourceFiles) + @($catalog, $packer, $manifest, $icon, $tyrNotice, $unicodeNotice)
+$inputPaths = @($sourceFiles) + @($catalog, $packer, $manifest, $icon, $tyrNotice, $unicodeNotice, $PSCommandPath)
+if ($inputPaths -contains $OutputPath) {
+    throw 'The output application must not replace a build input.'
+}
 $inputHashes = @{}
 foreach ($path in $inputPaths) {
     $inputHashes[$path] = Get-FileSha256 $path
@@ -78,13 +78,34 @@ $outputDirectory = Split-Path -Parent $OutputPath
 $stage = Join-Path $outputDirectory ('.PrisonQoL-build-' + [Guid]::NewGuid().ToString('N'))
 [IO.Directory]::CreateDirectory($stage) | Out-Null
 $temporaryOutput = Join-Path $stage ([IO.Path]::GetFileName($OutputPath))
+$headerImage = Join-Path $stage 'Workshop.png'
 $packedCatalog = Join-Path $stage 'catalog.qcp'
 $packReceipt = Join-Path $stage 'catalog-pack.json'
-if ($temporaryOutput -eq $packedCatalog -or $temporaryOutput -eq $packReceipt) {
+if ($temporaryOutput -eq $packedCatalog -or $temporaryOutput -eq $packReceipt -or $temporaryOutput -eq $headerImage) {
     [IO.Directory]::Delete($stage, $false)
     throw 'The output name conflicts with an internal build artifact.'
 }
 try {
+    # Reuse the exact 128 px PNG. Framework Icon.ToBitmap misreads some
+    # PNG-compressed ICO frames as uncompressed pixel data.
+    $ico = [IO.File]::ReadAllBytes($icon)
+    $count = [BitConverter]::ToUInt16($ico, 4)
+    if ([BitConverter]::ToUInt32($ico, 0) -ne 65536 -or $ico.Length -lt 6 + 16 * $count) {
+        throw 'Invalid manager icon directory.'
+    }
+    for ($i = 0; $i -lt $count; $i++) {
+        $entry = 6 + 16 * $i
+        if ($ico[$entry] -ne 128 -or $ico[$entry + 1] -ne 128) { continue }
+        $length = [BitConverter]::ToUInt32($ico, $entry + 8)
+        $start = [BitConverter]::ToUInt32($ico, $entry + 12)
+        if ($length -lt 24 -or $start -gt $ico.Length - $length -or
+            [BitConverter]::ToString($ico, $start, 8) -ne '89-50-4E-47-0D-0A-1A-0A') {
+            throw 'Invalid PNG frame in manager icon.'
+        }
+        [IO.File]::WriteAllBytes($headerImage, $ico[$start..($start + $length - 1)])
+        break
+    }
+    if (-not [IO.File]::Exists($headerImage)) { throw 'Manager icon needs a 128 px PNG frame.' }
     & $python.Source $packer $catalog $packedCatalog --receipt $packReceipt
     if ($LASTEXITCODE -ne 0) { throw "Catalog encoding failed (exit $LASTEXITCODE)." }
     $packed = Get-Content -LiteralPath $packReceipt -Encoding UTF8 -Raw | ConvertFrom-Json
@@ -95,6 +116,7 @@ try {
     $compilerArgs = @(
         '/nologo', '/target:winexe', '/platform:x64', '/optimize+', '/codepage:65001',
         "/out:$temporaryOutput", "/win32manifest:$manifest", "/win32icon:$icon",
+        "/resource:$headerImage,PrisonQoL.Workshop.png",
         "/resource:$packedCatalog,PrisonQoL.patches.json",
         "/resource:$tyrNotice,PrisonQoL.Tyr-MIT.txt",
         "/resource:${unicodeNotice},PrisonQoL.Unicode.txt",
@@ -152,7 +174,7 @@ try {
     }
 } finally {
     # Delete only these individually named files owned by this invocation.
-    foreach ($path in @($temporaryOutput, $packedCatalog, $packReceipt)) {
+    foreach ($path in @($temporaryOutput, $headerImage, $packedCatalog, $packReceipt)) {
         if (Test-Path -LiteralPath $path -PathType Leaf) { Remove-Item -LiteralPath $path -Force }
     }
     if ([IO.Directory]::GetFileSystemEntries($stage).Length -eq 0) { [IO.Directory]::Delete($stage, $false) }

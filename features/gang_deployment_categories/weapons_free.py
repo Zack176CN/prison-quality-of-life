@@ -114,11 +114,6 @@ def apply(image, crisis):
 
 
 if __name__ == "__main__":
-    import argparse
-    from features.multicore_circuits.build_thunks import export
+    from features.multicore_circuits.build_thunks import export_object_cli
 
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("object_file", type=Path)
-    obj = parser.parse_args().object_file
-    result = export(obj.read_bytes(), EXPORTS)
-    (HERE / "weapons_free_thunks.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    export_object_cli(__doc__, HERE / "weapons_free_thunks.json", EXPORTS)

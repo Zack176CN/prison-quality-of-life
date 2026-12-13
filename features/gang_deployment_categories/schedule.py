@@ -1,6 +1,5 @@
 """Link the gang choices and area predicate for the stock Schedule report."""
 
-import argparse
 import json
 from pathlib import Path
 import struct
@@ -49,12 +48,8 @@ def apply(image):
 
 
 if __name__ == "__main__":
-    from features.multicore_circuits.build_thunks import export
+    from features.multicore_circuits.build_thunks import export_object_cli
 
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("object_file", type=Path)
-    args = parser.parse_args()
-    payload = export(args.object_file.read_bytes(), (
+    export_object_cli(__doc__, HERE / "schedule_thunks.json", (
         "BindGangScheduleFilter", "AddGangScheduleOptions", "MatchGangScheduleSector", "MatchGangScheduleSectorEnd",
     ))
-    (HERE / "schedule_thunks.json").write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")

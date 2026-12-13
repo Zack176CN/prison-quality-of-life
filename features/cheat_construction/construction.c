@@ -18,6 +18,11 @@ typedef struct {
     int32_t object;
     uint8_t reserved_50[8];
     uint8_t instant;
+    uint8_t reserved_59[0x0b];
+    float retry_at;
+    int32_t failure;
+    uint8_t reserved_6c[0x54];
+    uint64_t assigned_input;
 } Job;
 
 typedef struct {
@@ -45,12 +50,16 @@ typedef struct {
     uint8_t free_construction;
     uint8_t ignore_utilities;
     uint8_t ignore_room_size;
+    uint8_t no_materials;
+    uint8_t remote_jobs;
+    uint8_t wall_refund; /* zero off, 1..101 represents 0..100 percent */
     const uint8_t *room_world;
 } ConstructionSettings;
 
 _Static_assert(offsetof(ConstructionSettings, room_world) == 0x10, "Native gate state layout");
 
 _Static_assert(offsetof(Job, object) == 0x4c && offsetof(Job, instant) == 0x58, "Job layout");
+_Static_assert(offsetof(Job, retry_at)==0x64 && offsetof(Job, assigned_input)==0xc0,"Material reservation layout");
 _Static_assert(offsetof(WorkQueue, count) == 0x54, "Work queue layout");
 _Static_assert(sizeof(Research) == 0x80 && offsetof(Research, progress) == 0x70, "Research layout");
 
@@ -58,6 +67,18 @@ extern uint8_t *Game;
 extern const uint8_t *GameEntitlements;
 extern const uint8_t *ObjectDefinitions;
 extern int32_t ObjectDefinitionCount;
+extern const uint8_t *TileMaterialDefinitions;
+extern int32_t TileMaterialCount;
+extern const float NativeNoWorkTarget[2];
+extern void CancelWorkerRoute(uint8_t *worker);
+extern bool IsConstructedWall(int32_t material);
+typedef struct {
+    union { char text[16]; char *pointer; } storage;
+    size_t length, capacity;
+} ConstructionLedgerKey;
+extern ConstructionLedgerKey *MaterialLedgerKey(ConstructionLedgerKey *key, const char *prefix, const uint8_t *definition);
+extern void ReleaseLedgerText(ConstructionLedgerKey *key, char *text, size_t capacity);
+extern void BookConstructionAmount(void *ledger, int32_t amount, const ConstructionLedgerKey *key);
 extern Research *ResearchTable;
 extern int32_t ResearchCount;
 extern ConstructionSettings CheatConstructionSettings;
@@ -66,6 +87,7 @@ extern bool IsObjectMenuItem(const uint8_t *definition, int32_t kind);
 extern bool IsDoorMenuItem(const uint8_t *definition, int32_t kind);
 extern bool IsUtilityBuildItem(int32_t kind);
 extern void UpdateWorkIndex(WorkQueue *queue, Job *job);
+extern int32_t NativeRequiredMaterial(void *unused, const Job *job);
 extern void CompleteWork(WorkQueue *queue, int32_t job_id);
 extern bool CanRepair(int32_t kind);
 extern Job *FindObjectJob(WorkQueue *queue, const uint64_t *handle, int32_t type);
@@ -114,6 +136,9 @@ static int32_t change_setting(uint8_t *world, uint8_t *setting, uint32_t mode)
         CheatConstructionSettings.free_construction = 0;
         CheatConstructionSettings.ignore_utilities = 0;
         CheatConstructionSettings.ignore_room_size = 0;
+        CheatConstructionSettings.no_materials = 0;
+        CheatConstructionSettings.remote_jobs = 0;
+        CheatConstructionSettings.wall_refund = 0;
         CheatConstructionSettings.world = world;
     }
     *setting = mode == CheatEnable;
@@ -121,6 +146,68 @@ static int32_t change_setting(uint8_t *world, uint8_t *setting, uint32_t mode)
         CheatConstructionSettings.room_world = *setting ? GameEntitlements : NULL;
     }
     return *setting;
+}
+
+static bool name_is(const uint8_t *definition,const char *key,uint32_t length) {
+    const uint64_t size=*(const uint64_t *)(definition+0x10),capacity=*(const uint64_t *)(definition+0x18);
+    if (size!=length || size>capacity) return false;
+    const char *name=capacity<16 ? (const char *)definition : *(const char *const *)definition;
+    if (!name) return false;
+    for (uint32_t i=0;i<length;++i) if (name[i]!=key[i]) return false;
+    return true;
+}
+
+static bool waive_material(const Job *job,int32_t stock) {
+    if (!CheatConstructionSettings.no_materials || !Game || Game[0xe4f] ||
+        CheatConstructionSettings.world!=*(uint8_t **)(Game+0x198) || !job ||
+        job->type!=ChangeMaterialJob || job->assigned_input!=UINT64_MAX || stock<=0 ||
+        stock>=ObjectDefinitionCount || !ObjectDefinitions) return false;
+    const uint8_t *definition=ObjectDefinitions+(size_t)stock*0x198;
+    const int32_t terrain=*(const int32_t *)((const uint8_t *)job+0x50);
+    if (terrain>0 && terrain<TileMaterialCount && TileMaterialDefinitions &&
+        *(const int32_t *)(TileMaterialDefinitions+(size_t)terrain*0x248+0x58)==stock &&
+        (*(const uint64_t *)(definition+0x98)&UINT64_C(1))) {
+        /* The native Material property also covers raw supplies introduced by
+           content packs. Only the supply for this actual ground/wall job qualifies. */
+        return true;
+    }
+    return name_is(definition,"Brick",5) || name_is(definition,"Concrete",8) ||
+           name_is(definition,"Steel",5) || name_is(definition,"GrassTurf",9);
+}
+
+int32_t CheatRequiredMaterial(void *context,const Job *job) {
+    const int32_t stock=NativeRequiredMaterial(context,job);
+    return waive_material(job,stock) ? 0 : stock;
+}
+
+int32_t CheatReportedMaterial(void *context,const Job *job) {
+    const int32_t stock=NativeRequiredMaterial(context,job);
+    /* The native work allocator accepts zero. Its two tooltip callers use -1
+       as the no-inventory-message sentinel and otherwise index the stock array. */
+    return waive_material(job,stock) ? -1 : stock;
+}
+
+static int32_t change_material_requirement(uint8_t *world,const CheatRequest *r) {
+    if (r->kind) return -1;
+    if (r->mode==CheatRead)
+        return CheatConstructionSettings.world==world && CheatConstructionSettings.no_materials;
+    if (r->mode!=CheatDisable && ((r->mode!=CheatApply && r->mode!=CheatEnable) || r->amount>1)) return -1;
+    const bool enable=r->mode!=CheatDisable && r->amount;
+    const bool previous=CheatConstructionSettings.world==world && CheatConstructionSettings.no_materials;
+    change_setting(world,&CheatConstructionSettings.no_materials,enable ? CheatEnable : CheatDisable);
+    if (enable && !previous) {
+        WorkQueue *queue=(WorkQueue *)(world+0xe8);
+        for (int32_t i=0;queue->jobs && i<queue->count;++i) {
+            Job *job=queue->jobs[i];
+            if (job && job->type==ChangeMaterialJob && job->failure==1 && job->retry_at>=0 &&
+                waive_material(job,NativeRequiredMaterial(NULL,job))) {
+                /* Same invalidation used when a missing material actually arrives. */
+                job->retry_at=-1.0f;
+                UpdateWorkIndex(queue,job);
+            }
+        }
+    }
+    return 1;
 }
 
 /* Request kind0 is the legacy combined switch. Kinds1/2 independently
@@ -152,6 +239,104 @@ static bool is_building_job(const Job *job)
     uint64_t categories = *(const uint64_t *)(definition + 0x98);
     return *(const float *)(definition + 0x4c) >= 0.0f && (categories & UINT64_C(0x1000040010)) &&
         ((categories & UINT64_C(0x10)) || IsUtilityBuildItem(job->object));
+}
+
+static uint8_t remote_kind(const Job *job)
+{
+    if (job->type == ChangeMaterialJob) {
+        const int32_t tile = *(const int32_t *)((const uint8_t *)job + 0x50);
+        if (tile == 2 || tile == 3) return 2; /* Demolish / DemolishWalls */
+        if (tile == 1) return 1; /* Foundation construction */
+        if (tile <= 7 || tile == 60 || tile >= TileMaterialCount || !TileMaterialDefinitions) return 0;
+        const uint8_t *definition = TileMaterialDefinitions + (size_t)tile * 0x248;
+        /* Ordinary player-built surfaces have a positive construction time.
+           The base game and mods also have terrain/overlay entries with no work order. */
+        return *(const float *)(definition + 0x44) > 0.0f ? 1 : 0;
+    }
+    if (job->type == 6) return 2; /* Native DismantleObject, independently scheduled. */
+    return job->type == InstallObjectJob && is_building_job(job) ? 4 : 0;
+}
+
+bool CheatRemoteConstruction(uint8_t *worker, const Job *job)
+{
+    if (!CheatConstructionSettings.remote_jobs || !worker || !job || !Game || Game[0xe4f] ||
+        CheatConstructionSettings.world != *(uint8_t **)(Game + 0x198) ||
+        *(const int32_t *)(worker + 0x40) != 0x68 ||
+        *(const int32_t *)(worker + 0x320) != job->id) return false;
+    if (!(CheatConstructionSettings.remote_jobs & remote_kind(job))) return false;
+    CancelWorkerRoute(worker);
+    *(float *)(worker + 0x2ec) = NativeNoWorkTarget[0];
+    *(float *)(worker + 0x2f0) = NativeNoWorkTarget[1];
+    return true;
+}
+
+static int32_t change_remote(uint8_t *world, const CheatRequest *request)
+{
+    if (request->kind >= 3) return -1;
+    const uint8_t mask = (uint8_t)(1u << request->kind);
+    if (request->mode == CheatRead)
+        return CheatConstructionSettings.world == world && (CheatConstructionSettings.remote_jobs & mask) != 0;
+    if (request->mode != CheatDisable &&
+        ((request->mode != CheatApply && request->mode != CheatEnable) || request->amount > 1)) return -1;
+    if (CheatConstructionSettings.world != world)
+        change_setting(world, &CheatConstructionSettings.no_materials, CheatDisable);
+    if (request->mode != CheatDisable && request->amount) CheatConstructionSettings.remote_jobs |= mask;
+    else CheatConstructionSettings.remote_jobs &= (uint8_t)~mask;
+    return 1;
+}
+
+static int32_t change_wall_refund(uint8_t *world, const CheatRequest *r)
+{
+    if (r->kind) return -1;
+    if (r->mode == CheatRead)
+        return CheatConstructionSettings.world == world ? (int32_t)CheatConstructionSettings.wall_refund - 1 : -1;
+    if (r->mode != CheatDisable && ((r->mode != CheatApply && r->mode != CheatEnable) || r->amount > 100)) return -1;
+    if (CheatConstructionSettings.world != world)
+        change_setting(world, &CheatConstructionSettings.no_materials, CheatDisable);
+    CheatConstructionSettings.wall_refund = r->mode == CheatDisable ? 0 : (uint8_t)(r->amount + 1);
+    return 1;
+}
+
+static bool installed_floor(int32_t material)
+{
+    /* Native registered types for manufactured paving, finished floors,
+       marked tiles and carpets. ConcreteFloor is also the base left by the
+       engine when an indoor wall is demolished, so it has no separate quote. */
+    return material==10 || material==31 || (material>=33 && material<=45) ||
+           material==76 || (material>=78 && material<=80) || material==86 ||
+           material==87 || material==90 || material==99 || material==100 ||
+           material==116 || material==117 || material==125 || material==128 ||
+           material==129 || (material>=132 && material<=135) || material==137 || material==138;
+}
+
+void CheatRefundDemolishedWall(const Job *job, const uint8_t *tile, int32_t previous)
+{
+    const int32_t rate = (int32_t)CheatConstructionSettings.wall_refund - 1;
+    if (rate <= 0 || !Game || Game[0xe4f] || !job || !tile || job->type != ChangeMaterialJob ||
+        !CheatConstructionSettings.world || CheatConstructionSettings.world != *(uint8_t **)(Game + 0x198)) return;
+    const int32_t target = *(const int32_t *)((const uint8_t *)job + 0x50);
+    if (target != 2 && target != 3) return;
+    const int32_t current = *(const int32_t *)(tile + 0x18);
+    if (previous == current || previous <= 0 || previous >= TileMaterialCount || current < 0 ||
+        current >= TileMaterialCount || !TileMaterialDefinitions || IsConstructedWall(current)) return;
+    /* The native bulldozer replaces the old surface with Dirt (8). Selling
+       flooring, selling an item, and dismantling equipment have separate paths. */
+    if (!IsConstructedWall(previous) && (target!=2 || current!=8 || !installed_floor(previous))) return;
+    const uint8_t *definition = TileMaterialDefinitions + (size_t)previous * 0x248;
+    const int32_t product = *(const int32_t *)(definition + 0x58);
+    const int32_t direct = *(const int32_t *)(definition + 0x5c);
+    if (direct > 0 || product < 0 || product >= ObjectDefinitionCount || !ObjectDefinitions) return;
+    const int32_t supply = product ? *(const int32_t *)(ObjectDefinitions + (size_t)product * 0x198 + 0x68) : 0;
+    if (supply > 0) return;
+    /* A saved tile records its material, but not whether its brick was bought
+       or taken from storage. Value it at the current native replacement quote. */
+    const int64_t amount = (-(int64_t)direct - supply) * rate / 100;
+    if (amount <= 0) return;
+    ConstructionLedgerKey key;
+    MaterialLedgerKey(&key, "material_", definition);
+    BookConstructionAmount(CheatConstructionSettings.world + 0x7c0,
+                           amount > INT32_MAX ? INT32_MAX : (int32_t)amount, &key);
+    if (key.capacity >= sizeof(key.storage.text)) ReleaseLedgerText(&key, key.storage.pointer, key.capacity + 1);
 }
 
 static int32_t finish_construction(WorkQueue *queue, const CheatRequest *request, bool apply,
@@ -302,6 +487,9 @@ void SaveResearchSettings(uint8_t *world, void *root) {
     QolSaveInt(root, "QoLBuildFree", active && CheatConstructionSettings.free_construction);
     QolSaveInt(root, "QoLUtilities", active ? CheatConstructionSettings.ignore_utilities & 3 : 0);
     QolSaveInt(root, "QoLRoomSize", active && CheatConstructionSettings.ignore_room_size);
+    QolSaveInt(root, "QoLNoBuildStock", active && CheatConstructionSettings.no_materials);
+    QolSaveInt(root, "QoLRemoteJobs", active ? CheatConstructionSettings.remote_jobs : 0);
+    QolSaveInt(root, "QoLWallRefund", active ? CheatConstructionSettings.wall_refund : 0);
 }
 void LoadResearchSettings(uint8_t *world, void *root) {
     CheatConstructionSettings = (ConstructionSettings){0};
@@ -313,6 +501,11 @@ void LoadResearchSettings(uint8_t *world, void *root) {
     int32_t utilities = QolLoadInt(root, "QoLUtilities", 0);
     CheatConstructionSettings.ignore_utilities = utilities >= 0 && utilities <= 3 ? (uint8_t)utilities : 0;
     CheatConstructionSettings.ignore_room_size = QolLoadInt(root, "QoLRoomSize", 0) == 1;
+    CheatConstructionSettings.no_materials = QolLoadInt(root, "QoLNoBuildStock", 0) == 1;
+    const int32_t remote = QolLoadInt(root, "QoLRemoteJobs", 0);
+    CheatConstructionSettings.remote_jobs = remote >= 0 && remote <= 7 ? (uint8_t)remote : 0;
+    const int32_t refund = QolLoadInt(root, "QoLWallRefund", 0);
+    CheatConstructionSettings.wall_refund = refund >= 0 && refund <= 101 ? (uint8_t)refund : 0;
     CheatConstructionSettings.room_world = CheatConstructionSettings.ignore_room_size ? GameEntitlements : NULL;
     CheatResearchSettings.enabled = QolLoadInt(root, "QoLResearchOpen", 0) == 1;
 }
@@ -378,14 +571,27 @@ static int32_t research_query(uint8_t *world, const CheatRequest *request)
         return (research_waiver(world) ? 16 : 0) | 1 | (r->desired && r->progress < 1.0f ? 2 : 0) |
             (!research_prerequisite_ready(id) ? 4 : 0) | (r->progress >= 1.0f ? 8 : 0);
     }
-    uint32_t nth = request->amount;
+    /* Count an entire list without repeating the Nth-item walk every frame.
+       The confirmation fingerprint includes the actual IDs and prerequisites,
+       not just the number of visible rows. */
+    const bool summary = request->flags >= 7;
+    const uint32_t filter = summary ? request->kind : request->flags;
+    if (filter < 4 || filter > 6) return -1;
+    uint32_t nth = request->amount, total = 0, blocked = 0, stamp = 2166136261u;
     for (int32_t id = 1; id < ResearchCount; ++id) {
         if (!research_available(world, id) || ResearchTable[id].progress >= 1.0f) continue;
         const Research *r = &ResearchTable[id];
-        if (request->flags == 4 && !r->desired) continue;
-        if (request->flags == 5 && research_prerequisite_ready(id)) continue;
-        if (!nth--) return id;
+        if (filter == 4 && !r->desired) continue;
+        const bool impeded = !research_prerequisite_ready(id);
+        if (filter == 5 && !impeded) continue;
+        if (!summary) { if (!nth--) return id; continue; }
+        ++total;
+        if (impeded) ++blocked;
+        stamp = (stamp ^ (((uint32_t)id << 1) | (uint32_t)impeded)) * 16777619u;
     }
+    if (request->flags == 7) return (int32_t)total;
+    if (request->flags == 8) return (int32_t)blocked;
+    if (request->flags == 9) return (int32_t)((stamp ^ (uint32_t)research_waiver(world)) & INT32_MAX);
     return -1;
 }
 
@@ -431,8 +637,14 @@ static int32_t finish_research(uint8_t *world, bool apply, bool all)
 int32_t CheatConstruction(const CheatRequest *request)
 {
     if (!request) return -1;
+    if (request->id==58 && request->mode==6) return request->kind==0;
+    if (request->id==59 && request->mode==6) return request->kind<3;
+    if (request->id==60 && request->mode==6) return request->kind==0;
     uint8_t *world = active_world();
     if (!world) return -1;
+    if (request->id==58) return change_material_requirement(world,request);
+    if (request->id==59) return change_remote(world,request);
+    if (request->id==60) return change_wall_refund(world,request);
     if (request->id == FreeNewConstruction)
         return change_setting(world, &CheatConstructionSettings.free_construction, request->mode);
     if (request->id == IgnoreUtilities)
@@ -445,7 +657,7 @@ int32_t CheatConstruction(const CheatRequest *request)
         CheatResearchSettings.world=world; CheatResearchSettings.grid=*(const void **)(world+0x48e8);
         CheatResearchSettings.enabled=request->mode==CheatEnable; return (int32_t)CheatResearchSettings.enabled;
     }
-    if (request->id == CompleteResearch && request->mode == CheatRead && request->flags >= 3 && request->flags <= 6)
+    if (request->id == CompleteResearch && request->mode == CheatRead && request->flags >= 3 && request->flags <= 9)
         return research_query(world, request);
     if (request->mode != CheatApply && request->mode != CheatPreview) return -1;
     bool apply = request->mode == CheatApply;

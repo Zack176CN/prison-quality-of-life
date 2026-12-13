@@ -1,11 +1,12 @@
 """Declare and bind verified logistics actions for the in-game cheats panel."""
 
-import argparse
 import json
 from pathlib import Path
 import struct
 
 from ..sprinkler_auto_seed.feature import link_water_detector
+from . import farm_hooks, territory
+from .cleaning_hooks import install as install_cleaning
 
 
 HERE = Path(__file__).resolve().parent
@@ -14,6 +15,9 @@ ENTRY = "CheatLogistics"
 PICKER = "CheatLogisticsChoice"
 BATCH = "CheatBatchLogistics"
 WITHER_PROBE = "CheatCropWitherProtected"
+FARM_PROCEDURES = ("CheatRegrowsAfterHarvest", "CheatResetPerennial", "CheatFarmDeviceRadius",
+                   "CheatFarmDeviceCanRestart", "CheatUpdateFarmPower", "CheatStoreHarvest", "CheatGrowDryCrop",
+                   "CheatVisitRailCropTile")
 SPRINKLER_CLOCK = 0x628A1E
 SPRINKLER_STOCK = bytes.fromhex("48 8b 05 db ee 72 00")
 SPRINKLER_WATERING = 0x628A86
@@ -33,6 +37,16 @@ SYMBOLS = {
     "RemoveSupplyCrate": 0x7BAC70,
     "PutShedStack": 0x7DF590,
     "NativeCollectorFull": 0x59BA40,
+    "NativeScanCollector": 0x59BBD0,
+    "NearbyFarmObjects": 0x7C1B40, "FreeFarmObjects": 0x8252F0,
+    "NativeSolidMaterial": 0x60A800, "NotifyCleanTile": 0x7B86E0,
+    "NativeChangeTerrain": 0x605740,
+    "NativeElectricalDeviceUpdate": 0x52DFB0, "NativeFarmDeviceStored": 0x7DF1C0,
+    "RegisterHarvestProduce": 0x7BAAF0, "FindHarvestShelfSlot": 0x7DF960,
+    "NativeRailInterface": 0xAF9298, "NativeRailCoverage": 0x58ECA0,
+    "AllocateCleanRules": 0x8F261C, "FreeRegionBuffer": 0x8F2614,
+    "StockClearCaptureTimer": 0x5B3887, "StockAccumulateCapture": 0x5B3738,
+    "StockCompareTerritory": 0x5B367F, "StockNextTerritoryFaction": 0x5B368A,
     "NativeRoomAllowsMachine": 0x6F9BA0,
     "FindNativeRoom": 0x7BEA70,
     "IndexObjectJobs": 0x793970,
@@ -54,13 +68,19 @@ def relative(opcode, origin, target):
     return opcode + struct.pack("<i", target - origin - len(opcode) - 4)
 
 
-def sprinkler_clock(origin, request):
+def sprinkler_clock(origin, request, settings, can_restart):
     # Rejoin the existing seed/fertilizer startup branches after the ordinary
     # sprinkler's own water and condition eligibility has already passed.
     result = relative(b"\x48\x39\x1d", origin, request)
     result += relative(b"\x0f\x84", origin + len(result), SPRINKLER_WATERING)
+    # The manual action, policy clock, and stock seed/fertilizer pulse all retain
+    # their original entry. Only bypass the clock when this idle sprinkler has work.
+    result += b"\xf6\x05" + struct.pack("<i", settings + 61 - (origin+len(result)+7)) + b"\x80"
+    result += bytes.fromhex("74 10 48 89 d9")
+    result += relative(b"\xe8",origin+len(result),can_restart) + bytes.fromhex("84 c0")
+    result += relative(b"\x0f\x85",origin+len(result),SPRINKLER_WATERING)
     result += relative(b"\x48\x8b\x05", origin + len(result), SYMBOLS["Game"])
-    return result + relative(b"\x0f\x85", origin + len(result), SPRINKLER_CLOCK + len(SPRINKLER_STOCK))
+    return result + relative(b"\xe9", origin + len(result), SPRINKLER_CLOCK + len(SPRINKLER_STOCK))
 
 
 def skip_wither(origin, probe):
@@ -82,6 +102,10 @@ SIGNATURES = {
     "RemoveSupplyCrate": "48 89 74 24 18 57 48 83 ec 20",
     "IndexObjectJobs": "48 89 5c 24 10 57 48 83 ec 20",
     "NativeExportPrice": "40 57 48 83 ec 20 48 8b f9",
+    "NativeRailCoverage": "48 8b c4 55 56 48 8d 68 e8",
+    "NativeScanCollector": "48 8b c4 56 57 41 55 41 56 41 57",
+    "NativeSolidMaterial": "83 f9 35 7c 13 83 f9 39", "NotifyCleanTile": "40 53 57 41 57 48 83 ec",
+    "NativeChangeTerrain": "48 8b c4 44 89 48 20 44 89 40 18",
     "AddTransaction": "48 83 ec 68 48 c7 44 24 30 fe ff ff ff",
     "ExportTransactionName": b"finance_cost_exports\x00".hex(),
 }
@@ -97,6 +121,10 @@ def prepare(image, optional_bindings=None, *, exports=None):
     bindings.update(CheatForcedSprinkler=image.add_zeroed_state(8), CanSprinklerWater=link_water_detector(
         image, entry="CanSprinklerWater", require_cached_readiness=False))
     bindings["CheatCropProtection"] = image.add_zeroed_state(PROTECTION_STATE_SIZE)
+    bindings["CheatFarmSettings"] = image.add_zeroed_state(128)
+    bindings["CheatCleanRules"] = bindings["CheatFarmSettings"] + 112
+    bindings["CheatRegionFlags"] = bindings["CheatFarmSettings"] + 120
+    bindings["CheatGangStrength"] = bindings["CheatFarmSettings"] + 124
 
     def link(origin):
         data = bytearray.fromhex(payload["code"])
@@ -112,8 +140,18 @@ def prepare(image, optional_bindings=None, *, exports=None):
     register(image, origin + payload['procedures']['SaveLogisticsSettings'],
              origin + payload['procedures']['LoadLogisticsSettings'],
              origin + payload['procedures']['BindLogisticsSettings'])
-    image.cheat_reset_slots = getattr(image, 'cheat_reset_slots', []) + [bindings['CheatCropProtection'], bindings['CheatForcedSprinkler']]
-    hook = image.add_code(lambda base: sprinkler_clock(base, bindings["CheatForcedSprinkler"]), unwind_from=SPRINKLER_CLOCK)
+    image.cheat_reset_slots = getattr(image, 'cheat_reset_slots', []) + [
+        bindings['CheatCropProtection'], bindings['CheatForcedSprinkler'],
+        bindings['CheatFarmSettings'], bindings['CheatFarmSettings'] + 16, bindings['CheatRegionFlags']]
+    farm_hooks.install(image, {name: origin + payload["procedures"][name] for name in FARM_PROCEDURES},
+                       bindings['CheatFarmSettings'])
+    territory.install(image, origin, payload["procedures"], bindings["CheatGangStrength"])
+    from ..sprinkler_auto_seed.water_override import bind_farm_water_override
+    bind_farm_water_override(image, bindings['CheatFarmSettings'])
+    install_cleaning(image, bindings["CheatRegionFlags"], origin + payload["procedures"]["CheatMaintainCleanFloor"],
+                     origin + payload["procedures"]["CheatBlockWildTree"])
+    hook = image.add_code(lambda base: sprinkler_clock(base, bindings["CheatForcedSprinkler"], bindings["CheatFarmSettings"],
+                                                     origin+payload["procedures"]["CheatFarmDeviceCanRestart"]), unwind_from=SPRINKLER_CLOCK)
     image.patch(SPRINKLER_CLOCK, SPRINKLER_STOCK,
                 b"\xf8" + relative(b"\x0f\x83", SPRINKLER_CLOCK + 1, hook))
     wither = image.add_code(lambda base: skip_wither(base, origin + payload["procedures"][WITHER_PROBE]),
@@ -123,15 +161,16 @@ def prepare(image, optional_bindings=None, *, exports=None):
     if exports is not None:
         exports[PICKER] = origin + payload["procedures"][PICKER]
         exports[BATCH] = origin + payload["procedures"][BATCH]
+        exports["CheatFarmDeviceRadius"] = origin + payload["procedures"]["CheatFarmDeviceRadius"]
         exports["CheatFarmDiagnostics"] = origin + payload["procedures"]["CheatFarmDiagnostics"]
     return origin + payload["procedures"][ENTRY], AVAILABLE
 
 
 if __name__ == "__main__":
-    from features.multicore_circuits.build_thunks import export
+    from features.multicore_circuits.build_thunks import export_object_cli
 
-    cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("object_file", type=Path)
-    args = cli.parse_args()
-    record = export(args.object_file.read_bytes(), (ENTRY, WITHER_PROBE, PICKER, BATCH, "CheatFarmDiagnostics", "SaveLogisticsSettings", "LoadLogisticsSettings", "BindLogisticsSettings"))
-    (HERE / "logistics.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    export_object_cli(__doc__, HERE / "logistics.json", (
+        ENTRY, WITHER_PROBE, PICKER, BATCH, "CheatFarmDiagnostics", *FARM_PROCEDURES, "CheatMaintainCleanFloor", "CheatBlockWildTree",
+        "CheatTerritoryChallenger", "CheatTerritoryChallengerEnd", "CheatTerritoryStrength", "CheatTerritoryStrengthEnd", "CheatRecruitmentIncrement",
+        "SaveLogisticsSettings", "LoadLogisticsSettings", "BindLogisticsSettings",
+    ))

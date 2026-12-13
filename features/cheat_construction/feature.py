@@ -15,6 +15,14 @@ SYMBOLS = {
     'GameEntitlements': 0xDA5C10,
     'ObjectDefinitions': 0xDECCA0,
     'ObjectDefinitionCount': 0xE085CC,
+    'TileMaterialDefinitions': 0xDECC90,
+    'TileMaterialCount': 0xDECCEC,
+    'CancelWorkerRoute': 0x541BE0,
+    'NativeNoWorkTarget': 0xE08C40,
+    'IsConstructedWall': 0x60A800,
+    'MaterialLedgerKey': 0x101F80,
+    'ReleaseLedgerText': 0x0ED860,
+    'BookConstructionAmount': 0x5A0410,
     'ResearchTable': 0xDF8F60,
     'ResearchCount': 0xDF8F6C,
     'WaitForPrisonUpdate': 0x185390,
@@ -22,6 +30,7 @@ SYMBOLS = {
     'IsDoorMenuItem': 0x22E4A0,
     'IsUtilityBuildItem': 0x1F4E70,
     'UpdateWorkIndex': 0x7A8160,
+    'NativeRequiredMaterial': 0x79ECD0,
     'CompleteWork': 0x799AD0,
     'CanRepair': 0x7DE580,
     'FindObjectJob': 0x795210,
@@ -36,7 +45,8 @@ SYMBOLS = {
     'CheatNativeFootprint': 0x7DA610,
 }
 
-EXPORTS = ('CheatConstruction', 'CopyCheatConstructionPlan', 'CheatBatchConstruction', 'CheatResearchName', 'SaveResearchSettings', 'LoadResearchSettings', 'CheatResearchPrerequisite')
+EXPORTS = ('CheatConstruction', 'CopyCheatConstructionPlan', 'CheatBatchConstruction', 'CheatResearchName', 'SaveResearchSettings', 'LoadResearchSettings', 'CheatResearchPrerequisite',
+           'CheatRequiredMaterial','CheatReportedMaterial','CheatRemoteConstruction','CheatRefundDemolishedWall')
 PLAN_COPY_SITE = 0x4CA666
 WORLD_INITIALIZE = 0x7B9875
 WORLD_INITIALIZE_STOCK = bytes.fromhex('C7 87 F0 45 00 00 01 01 01 01')
@@ -225,6 +235,48 @@ def prepare(image, *, exports=None):
     from ..cheat_persistence.feature import register
     register(image, origin + payload['procedures']['SaveResearchSettings'],
              origin + payload['procedures']['LoadResearchSettings'])
+    # This point is after the assigned worker actually acquired the correct
+    # reserved construction input. Only omit the trip to the placement tile.
+    # The stock arrival code releases carried supplies, accumulates elapsed
+    # work, updates the queue and performs the normal one-time completion.
+    site = 0x545559
+    stock = bytes.fromhex('4c 8d bf ec 02 00 00')
+    def remote_last_leg(location):
+        state = bindings['CheatConstructionSettings']
+        body = bytearray(relative(b'\x80\x3d', location + 1, state + 12) + b'\0\x74\0')
+        disabled = len(body) - 1
+        body += bytes.fromhex('48 8b cf 48 8b d6')
+        body += relative(b'\xe8', location + len(body), origin + payload['procedures']['CheatRemoteConstruction'])
+        body += bytes.fromhex('84 c0 74 0c 4c 8d a6 c0 00 00 00')
+        body += relative(b'\xe9', location + len(body), 0x545b7c)
+        body[disabled] = len(body) - disabled - 1
+        body += stock
+        return body + relative(b'\xe9', location + len(body), 0x545560)
+    insert_gate(image, site, stock, remote_last_leg)
+    # The independent wall/door replacement feature can own the actual terrain
+    # call at 7A9D9B. Bracket that call without claiming its bytes. R13 is dead
+    # on the two demolition paths until the shared native epilogue restores it.
+    before_change = 0x7a9d94
+    tile_coordinates = bytes.fromhex('44 8b 47 28 8b 57 24')
+    def remember_wall(location):
+        body = bytes.fromhex('41 8d 41 fe 83 f8 01 77 04 45 8b 6e 18') + tile_coordinates
+        return body + relative(b'\xe9', location + len(body), before_change + len(tile_coordinates))
+    insert_gate(image, before_change, tile_coordinates, remember_wall)
+    after_change = 0x7a9dd5
+    next_check = bytes.fromhex('8b 4f 50 8d 41 8c 83 f8 01')
+    def refund_wall(location):
+        body = bytearray(relative(b'\x80\x3d', location + 1, bindings['CheatConstructionSettings'] + 13) + b'\x01\x76\0')
+        disabled = len(body) - 1
+        body += bytes.fromhex('8b 47 50 83 e8 02 83 f8 01 77 0e 48 8b cf 49 8b d6 45 8b c5')
+        body += relative(b'\xe8', location + len(body), origin + payload['procedures']['CheatRefundDemolishedWall'])
+        body[disabled] = len(body) - disabled - 1
+        body += next_check
+        return body + relative(b'\xe9', location + len(body), after_change + len(next_check))
+    insert_gate(image, after_change, next_check, refund_wall)
+    for site in (0x1EDBC6,0x315B87,0x72F9E3,0x79F06B,0x7A58D1):
+        name='CheatReportedMaterial' if site in (0x1EDBC6,0x315B87) else 'CheatRequiredMaterial'
+        image.patch(site,relative(b'\xe8',site,SYMBOLS['NativeRequiredMaterial']),
+                    relative(b'\xe8',site,origin+payload['procedures'][name]))
     for site in (0x36D1BD, 0x4831E3, 0x483269, 0x6EE9EA):
         image.patch(site, relative(b'\xe8', site, SYMBOLS['ResearchCompleteChain']),
                     relative(b'\xe8', site, origin + payload['procedures']['CheatResearchPrerequisite']))

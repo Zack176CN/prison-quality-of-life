@@ -62,6 +62,7 @@ extern const WideText *NativeTranslate(void *unused, const NativeString *key);
 extern void AddTransaction(Byte *ledger, int32_t amount, const NativeString *name);
 extern const char ExportTransactionName[];
 extern const Byte NativeShedCapacityHook[];
+extern const uint32_t ShedFertilizerCapacity, ShedFruitSeedCapacity, ShedCropSeedCapacity;
 extern Byte *CheatForcedSprinkler;
 extern ProtectionState CheatCropProtection;
 
@@ -276,10 +277,8 @@ int32_t CheatLogisticsChoice(uint32_t action, int32_t previous, int32_t directio
     return -1;
 }
 
-static uint32_t stock_shed_space(Byte *world, const Byte *shed, uint32_t kind, uint32_t slots) {
-    const Byte *data = definition(kind);
-    int32_t remaining = data ? GET(int32_t, data, 0x5c) : 0;
-    if (remaining <= 0 || remaining > MaximumOrder) return 0;
+static uint32_t shed_quantity(Byte *world, const Byte *shed, uint32_t kind, uint32_t slots) {
+    uint32_t total=0;
     const uint64_t *contents = (const uint64_t *)(shed + 0xd8);
     const uint64_t shed_id = GET(uint64_t, shed, 0x38);
     for (uint32_t i = 0; i < slots; ++i) {
@@ -294,10 +293,23 @@ static uint32_t stock_shed_space(Byte *world, const Byte *shed, uint32_t kind, u
         const uint32_t product = type == Stack || boxed ? GET(uint32_t, cargo, 0x238) : type;
         if (product != kind) continue;
         const int32_t units = type == Stack ? GET(int32_t, cargo, 0x23c) : 1;
-        if (units < 0 || units >= remaining) return 0;
-        remaining -= units;
+        if (units < 0 || (uint32_t)units>UINT32_MAX-total) return UINT32_MAX;
+        total+=(uint32_t)units;
     }
-    return (uint32_t)remaining;
+    return total;
+}
+
+static uint32_t shed_limit(uint32_t kind) {
+    if (NativeShedCapacityHook[0]==0xe9)
+        return kind==0x174 || kind==0x1aa?ShedFertilizerCapacity:
+            kind-0x17au<=3?ShedFruitSeedCapacity:ShedCropSeedCapacity;
+    const Byte *data=definition(kind);
+    return data?GET(uint32_t,data,0x5c):0;
+}
+
+static uint32_t stock_shed_space(Byte *world, const Byte *shed, uint32_t kind, uint32_t slots) {
+    const uint32_t limit=shed_limit(kind),total=shed_quantity(world,shed,kind,slots);
+    return limit<=MaximumOrder && limit>total?limit-total:0;
 }
 
 static uint32_t shed_capacity_for(Byte *world, Byte *shed, uint32_t kind, uint32_t requested, int32_t *slot) {
@@ -395,22 +407,57 @@ static bool ready_device(Byte *world, const Byte *device, uint32_t kind, int32_t
 }
 
 /* Read-only reason counts, captured alongside a fresh preview rather than per draw.
+   For shed previews hours is a zero-based inspection cursor. Return matched,
+   total stock, per-kind capacity, full count, clamped cursor, xy, local stock,
+   usable quantity. The cursor never narrows the actual refill operation.
    counts: matched, ready, busy, no-power/off, water-conditions, full,
    route-conditions, invalid/unbuilt. Each matched target has one reason. */
 int32_t CheatFarmDiagnostics(const CheatRequest *request, uint32_t scope, uint32_t *counts) {
     if (!counts) return -1;
     for (uint32_t n=0;n<8;++n) counts[n]=0;
-    if (!request || request->id != RunFarmDevice || !valid_device_filter(request->kind) ||
-        scope < CheatPoint || scope > CheatWholeMap) return -1;
+    if (!request || request->mode!=CheatPreview) return -1;
     Byte *world=current_world();
-    if (!world || !selected_area(world,request)) return -1;
+    if(!world)return -1;
+    if(request->id==ObtainItem) {
+        int32_t x=-1,y=-1;
+        const int32_t units=delivery_stack_capacity(request->kind,definition(request->kind));
+        if(units<=0 || !request->amount || request->amount>MaximumOrder)return -1;
+        counts[3]=(request->amount+units-1)/units;
+        if(!find_deliveries(world,&x,&y))return 0;
+        counts[0]=1; counts[1]=(uint32_t)x;counts[2]=(uint32_t)y;
+        return 1;
+    }
+    const bool shed=request->id==RefillShed;
+    if (scope<CheatPoint || scope>CheatWholeMap || !selected_area(world,request)) return -1;
+    if (shed) {
+        if (!shed_supply(request->kind) || !definition(request->kind) || !definition(Shed))return -1;
+        counts[2]=shed_limit(request->kind);
+        if(counts[2]>MaximumOrder)return -1;
+    } else if (request->id!=RunFarmDevice || !valid_device_filter(request->kind)) return -1;
     Byte *const *objects=GET(Byte *const *,world,0x44b8);
     const Byte *present=GET(const Byte *,world,0x44c0);
     const int32_t limit=GET(int32_t,world,0x44b4);
-    if (!objects || !present || limit<0) return -1;
+    if (!objects || !present || limit<0 || limit>0x400000) return -1;
+    Byte *inspected=NULL;
     for(int32_t i=0;i<limit;++i) {
         const Byte *p=present[i]?objects[i]:NULL;if(!p || GET(uint32_t,p,0x3c)!=(uint32_t)i)continue;
         const uint32_t kind=GET(uint32_t,p,0x40);
+        if(shed) {
+            if (kind!=Shed || !actual_shed(p))continue;
+            const uint64_t id=GET(uint64_t,p,0x38);
+            if(!CheatValidTarget(id) || !CheatPlacedWithin(request,scope,id,p))continue;
+            const uint32_t slots=GET(uint32_t,definition(Shed),0x7c);
+            if(!slots || slots>MaximumShedSlots)return -1;
+            const uint32_t stored=shed_quantity(world,p,request->kind,slots);
+            if(stored==UINT32_MAX || stored>UINT32_MAX-counts[1])return -1;
+            if(counts[0]<=request->hours) {
+                inspected=objects[i];counts[4]=counts[0];counts[6]=stored;
+            }
+            ++counts[0];counts[1]+=stored;
+            if(counts[2] && stored>=counts[2])++counts[3];
+            if(scope==CheatPoint)break;
+            continue;
+        }
         if(kind!=Sprinkler && kind!=Harvester && kind!=Scythe && kind!=BasicCollector && kind!=AdvancedCollector)continue;
         if(!device_filter(request->kind,kind))continue;
         const uint64_t handle=GET(uint64_t,p,0x38);if(!CheatValidTarget(handle))continue;
@@ -428,6 +475,17 @@ int32_t CheatFarmDiagnostics(const CheatRequest *request, uint32_t scope, uint32
         } else if(GET(float,p,0x254)>=0)reason=2;
         else if(NativeCollectorFull(p,0))reason=5;
         ++counts[reason];if(scope==CheatPoint)break;
+    }
+    if(inspected) {
+        const float x=GET(float,inspected,0x48),y=GET(float,inspected,0x4c);
+        counts[5]=x>=0 && y>=0 && x<65535 && y<65535 &&
+            x<GET(int32_t,world,0x60) && y<GET(int32_t,world,0x64) ? ((uint32_t)x<<16)|(uint32_t)y : UINT32_MAX;
+        if(counts[2]>counts[6] && request->amount && request->amount<=MaximumOrder) {
+            const uint32_t space=counts[2]-counts[6];
+            int32_t slot=-1;
+            counts[7]=shed_capacity_for(world,inspected,request->kind,
+                request->amount<space?request->amount:space,&slot);
+        }
     }
     return (int32_t)counts[0];
 }
@@ -525,10 +583,12 @@ static int32_t protect_region(Byte *world, const CheatRequest *request) {
         break;
     }
     if (request->mode == CheatRead) return match < count;
-    if (request->mode == CheatDisable || (request->mode == CheatApply && match < count)) {
+    /* Applying a protection twice must never revoke it. */
+    if (request->mode == CheatDisable) {
         if (match < count) {
             CheatCropProtection.regions[match] = CheatCropProtection.regions[count - 1];
             CheatCropProtection.count = count - 1;
+            return 1;
         }
         return 0;
     }
@@ -625,7 +685,22 @@ static int32_t clear_outbound(Byte *world, const CheatRequest *request, uint32_t
     return matches;
 }
 
+#include "farm_rules.inc"
+#include "cleaning.inc"
+#include "harvest_storage.inc"
+#include "map_rules.inc"
+#include "territory.inc"
+
 int32_t CheatLogistics(const CheatRequest *request) {
+    if (request && request->id == 65) return set_natural_ground(request);
+    if (request && request->id == 66) return remove_surface_obstacles(request);
+    if (request && request->id == 67) return set_map_regions(request, TreeRegions);
+    if (request && request->id == 113) return clear_ground_waste(request);
+    if (request && request->id == 114) return set_map_regions(request, FloorRegions);
+    if (request && request->id == StoreProduce) return set_map_regions(request, HarvestRegions);
+    if (request && request->id == 133) return gang_territory(request);
+    if (request && request->id == 134) return gang_strength(request);
+    if (request && request->id >= 58) return CheatFarmRule(request);
     if (!request || (request->id != PreventWither && request->mode != CheatApply && request->mode != CheatPreview)) return -1;
     Byte *world = current_world();
     if (!world) return -1;
@@ -703,10 +778,79 @@ static int32_t load_field(void *root, char domain, unsigned row, unsigned field,
     char key[6]; setting_key(key,domain,row,field); return QolLoadInt(root,key,fallback);
 }
 
+/* Keep published keys for the original 32 slots. Every larger index has its
+   own short ASCII save-property name, including indices beyond 26*26. */
+static void region_key(char key[13], char domain, unsigned row, unsigned field) {
+    if (row < 32) { setting_key(key,domain,row,field); return; }
+    key[0]='Q'; key[1]=domain; key[2]='R';
+    for (unsigned i=0;i<8;++i) {
+        unsigned digit=(row >> ((7-i)*4)) & 15;
+        key[3+i]=(char)(digit<10 ? '0'+digit : 'A'+digit-10);
+    }
+    key[11]=(char)('A'+field); key[12]=0;
+}
+static void save_regions(void *root,char domain,const char *key,const MapRegions *areas) {
+    unsigned count=areas ? areas->count : 0;
+    QolSaveInt(root,key,count);
+    for(unsigned i=0;i<count;++i) {
+        Rectangle r=areas->regions[i];
+        const int32_t values[]={r.left,r.top,r.right,r.bottom};
+        for (unsigned f=0;f<4;++f) {
+            char name[13]; region_key(name,domain,i,f); QolSaveInt(root,name,values[f]);
+        }
+    }
+}
+
+static void load_regions(void *root,char domain,unsigned count,MapRegions *areas) {
+    areas->count=0;
+    if(count>MaximumMapTiles) return;
+    for(unsigned i=0;i<count;++i) {
+        int32_t values[4];
+        for (unsigned f=0;f<4;++f) {
+            char name[13]; region_key(name,domain,i,f); values[f]=QolLoadInt(root,name,-1);
+        }
+        /* Writers emit dense rows. A stale/malformed count must not reserve
+           memory or perform millions of lookups for rows that do not exist. */
+        if (values[0]==-1 && values[1]==-1 && values[2]==-1 && values[3]==-1) break;
+        Rectangle r={values[0],values[1],values[2],values[3]};
+        if (r.left>=0 && r.top>=0 && r.left<=r.right && r.top<=r.bottom &&
+            r.right<4096 && r.bottom<4096 && !append_clean(areas,r)) {
+            areas->count=0;
+            return;
+        }
+    }
+}
+
 void SaveLogisticsSettings(Byte *world, void *root) {
     const ProtectionState *s=&CheatCropProtection;
     uint32_t count=world && s->world==world && (s->enabled_at<0 || relevant_protection(world)) ? s->count : 0;
     QolSaveInt(root,"QLogistics",1); QolSaveInt(root,"QWitherCount",count);
+    const CleanRules *clean=CheatCleanRules;
+    const bool saved=clean && clean->world==world && (!clean->grid || clean_active(world));
+    save_regions(root,'H',"QFloorCount",saved ? &clean->sources[FloorRegions] : NULL);
+    save_regions(root,'Y',"QTreeCount",saved ? &clean->sources[TreeRegions] : NULL);
+    save_regions(root,'V',"QHarvestCount",saved ? &clean->sources[HarvestRegions] : NULL);
+    const FarmRules *farm = &CheatFarmSettings;
+    if (world && farm->world == world && (!farm->grid || active_farm(world))) {
+        QolSaveInt(root,"QRegrowGarden",(farm->regrow & 1) != 0);
+        QolSaveInt(root,"QRegrowField",(farm->regrow & 2) != 0);
+        QolSaveInt(root, "QFarmFruit", (farm->options & FruitFlag) != 0);
+        QolSaveInt(root, "QFarmPowerMask", (farm->options & AllPowerModels) / FirstPowerModel);
+        QolSaveInt(root, "QFarmPower", (farm->options & AllPowerModels) == AllPowerModels);
+        QolSaveInt(root,"QSprinkImmediate",(farm->options & SprinklerNoCooldown)!=0);
+        QolSaveInt(root,"QRailImmediate",(farm->options & RailNoCooldown)!=0);
+        QolSaveInt(root,"QRailRange",((farm->options & RailRangeMask) >> RailRangeShift) + 1);
+        QolSaveInt(root, "QFarmWater", (farm->options & WaterFlag) != 0);
+        QolSaveInt(root,"QFarmDryGarden",(farm->options & DryVegetables)!=0);
+        QolSaveInt(root,"QFarmDryField",(farm->options & DryFieldCrops)!=0);
+        QolSaveInt(root, "QGangTerritory", (farm->options & TerritoryBan) != 0);
+        for (unsigned i=0; i<3; ++i) {
+            save_field(root,'G',i,0,100+CheatGangStrength[i]);
+            save_field(root,'G',i,1,(farm->options & (FirstColourBan << i)) != 0);
+        }
+        for (unsigned k = 0; k < 4; ++k) save_field(root, 'A', k, 0, farm->range[k]);
+        for (unsigned k = 0; k < 3; ++k) save_field(root, 'A', k, 1, farm->immediate[k]);
+    }
     for(unsigned i=0;i<count;++i) {
         Rectangle r=s->regions[i];
         save_field(root,'L',i,0,r.left);save_field(root,'L',i,1,r.top);
@@ -717,7 +861,56 @@ void LoadLogisticsSettings(Byte *world, void *root) {
     ProtectionState *s=&CheatCropProtection;
     s->world=world; s->grid=NULL; s->enabled_at=-1; s->count=0;
     CheatForcedSprinkler=NULL;
+    reset_farm(world, NULL);
+    CheatRegionFlags=0;
+    if(CheatCleanRules) {
+        for (unsigned i=0;i<RegionTypes;++i) CheatCleanRules->sources[i].count=0;
+        CheatCleanRules->world=world;CheatCleanRules->grid=NULL;
+    }
     if(QolLoadInt(root,"QLogistics",0)!=1) return;
+    const uint32_t clean_count=QolLoadInt(root,"QFloorCount",0);
+    const uint32_t tree_count=QolLoadInt(root,"QTreeCount",0);
+    const int32_t harvest_count=QolLoadInt(root,"QHarvestCount",-1);
+    const bool legacy_store=harvest_count==-1 && QolLoadInt(root,"QFarmStore",0)==1;
+    if((clean_count && clean_count<=MaximumMapTiles) || (tree_count && tree_count<=MaximumMapTiles) ||
+       (harvest_count>0 && harvest_count<=MaximumMapTiles) || legacy_store) {
+        if(region_state()) {
+            CheatCleanRules->world=world;CheatCleanRules->grid=NULL;
+            load_regions(root,'H',clean_count,&CheatCleanRules->sources[FloorRegions]);
+            load_regions(root,'Y',tree_count,&CheatCleanRules->sources[TreeRegions]);
+            MapRegions *harvest=&CheatCleanRules->sources[HarvestRegions];
+            load_regions(root,'V',(unsigned)harvest_count,harvest);
+            if (legacy_store && reserve_regions(harvest,1)) {
+                harvest->regions[0]=(Rectangle){0,0,4095,4095};
+                harvest->count=1;
+            }
+        }
+    }
+    FarmRules *farm = &CheatFarmSettings;
+    const int earlier_regrowth = QolLoadInt(root,"QFarmRegrow",0) == 1;
+    if (QolLoadInt(root,"QRegrowGarden",earlier_regrowth) == 1) farm->regrow |= 1;
+    if (QolLoadInt(root,"QRegrowField",earlier_regrowth) == 1) farm->regrow |= 2;
+    if (QolLoadInt(root, "QFarmFruit", 0) == 1) farm->options |= FruitFlag;
+    const uint32_t power = QolLoadInt(root, "QFarmPowerMask", QolLoadInt(root, "QFarmPower", 0) == 1 ? 15 : 0);
+    if (power <= 15) farm->options |= power * FirstPowerModel;
+    if (QolLoadInt(root,"QSprinkImmediate",0)==1) farm->options |= SprinklerNoCooldown;
+    if (QolLoadInt(root,"QRailImmediate",0)==1) farm->options |= RailNoCooldown;
+    const uint32_t rail_range=QolLoadInt(root,"QRailRange",1);
+    if (rail_range>=1 && rail_range<=10) farm->options |= (rail_range-1) << RailRangeShift;
+    if (QolLoadInt(root, "QFarmWater", 0) == 1) farm->options |= WaterFlag;
+    if (QolLoadInt(root,"QFarmDryGarden",0) == 1) farm->options |= DryVegetables;
+    if (QolLoadInt(root,"QFarmDryField",0) == 1) farm->options |= DryFieldCrops;
+    if (QolLoadInt(root, "QGangTerritory", 0) == 1) farm->options |= TerritoryBan;
+    for (unsigned i=0; i<3; ++i) {
+        const uint32_t value = load_field(root,'G',i,0,100);
+        if (value <= 200) CheatGangStrength[i] = (int8_t)((int)value - 100);
+        if (load_field(root,'G',i,1,0) == 1) farm->options |= FirstColourBan << i;
+    }
+    for (unsigned k = 0; k < 4; ++k) {
+        const uint32_t range = load_field(root, 'A', k, 0, CheatRateUnit);
+        if (cheat_valid_rate(range)) farm->range[k] = range;
+    }
+    for (unsigned k = 0; k < 3; ++k) farm->immediate[k] = load_field(root, 'A', k, 1, 0) == 1;
     uint32_t count=QolLoadInt(root,"QWitherCount",0);
     if(count>ProtectedRegionCount) return;
     for(unsigned i=0;i<count;++i) {
@@ -736,4 +929,20 @@ void BindLogisticsSettings(Byte *world) {
     double now=GET(double,world,0x80);
     if(!grid || !(now>=0.0)) return;
     s->grid=grid; s->enabled_at=now;
+    if (CheatCleanRules && CheatCleanRules->world==world && !CheatCleanRules->grid) {
+        CheatCleanRules->grid=grid;
+        MapRegions *harvest=&CheatCleanRules->sources[HarvestRegions];
+        const Rectangle map={0,0,GET(int32_t,world,0x60)-1,GET(int32_t,world,0x64)-1};
+        unsigned kept=0;
+        for (unsigned i=0;i<harvest->count;++i) {
+            Rectangle hit;
+            if (clean_intersection(harvest->regions[i],map,&hit)) harvest->regions[kept++]=hit;
+        }
+        harvest->count=kept;
+        CheatRegionFlags=region_flags(CheatCleanRules);
+    }
+    if (CheatFarmSettings.world == world && !CheatFarmSettings.grid) {
+        CheatFarmSettings.grid = grid;
+        bind_scythe_radius();
+    }
 }

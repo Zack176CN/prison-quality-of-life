@@ -96,6 +96,28 @@ def export(data, entry_points=("WorldStep", "TryCommit")):
     return {"code": blob.hex(), "relocations": fixups, "procedures": exports, "runtime": runtime}
 
 
+def compile_object_cli(description, source, output, entry_points):
+    parser = argparse.ArgumentParser(description=description)
+    parser.add_argument("--zig", required=True)
+    parser.add_argument("--object", required=True, type=Path)
+    args = parser.parse_args()
+    subprocess.run([
+        args.zig, "cc", "-target", "x86_64-windows-msvc", "-O2", "-ffreestanding",
+        "-fno-builtin", "-fno-stack-protector", "-fno-function-sections", "-fno-data-sections",
+        "-funwind-tables", "-g0", "-Wall", "-Wextra", "-Werror", "-c", str(source), "-o", str(args.object.resolve()),
+    ], check=True)
+    payload = export(args.object.read_bytes(), entry_points)
+    output.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+
+
+def export_object_cli(description, output, entry_points):
+    parser = argparse.ArgumentParser(description=description)
+    parser.add_argument("object_file", type=Path)
+    args = parser.parse_args()
+    payload = export(args.object_file.read_bytes(), entry_points)
+    output.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--zig", default="zig")

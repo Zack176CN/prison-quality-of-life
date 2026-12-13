@@ -50,20 +50,25 @@ namespace PrisonQoL
             {
                 var serializer = new JavaScriptSerializer { MaxJsonLength = 128 * 1024 * 1024 };
                 var data = serializer.Deserialize<CatalogRecord>(reader.ReadToEnd());
-                var knownBuilds = LoadBuilds(data);
-                var previousCatalogs = data.previousCatalogs ?? new CatalogRecord[0];
-                var previous = previousCatalogs.SelectMany(LoadBuilds);
-                if (data.previousCatalog != null)
-                    previous = previous.Concat(LoadBuilds(data.previousCatalog));
-                var previousBuilds = previous.ToArray();
-                if (previousBuilds.Any(old => !knownBuilds.Any(current => current.SourceHash == old.SourceHash &&
-                    current.SourceLength == old.SourceLength && current.HasTyrStaffMorale == old.HasTyrStaffMorale)))
-                    throw new InvalidDataException("旧版补丁布局与支持的游戏版本不一致。");
-                return new PatchCatalog(data.featureOrder, knownBuilds, previousBuilds, data.tyrStaffMoraleSignatures);
+                return FromRecord(data, Convert.FromBase64String);
             }
         }
 
-        private static Build[] LoadBuilds(CatalogRecord data)
+        internal static PatchCatalog FromRecord(CatalogRecord data, Func<string, byte[]> readAppend)
+        {
+            var knownBuilds = LoadBuilds(data, readAppend);
+            var previousCatalogs = data.previousCatalogs ?? new CatalogRecord[0];
+            var previous = previousCatalogs.SelectMany(record => LoadBuilds(record, readAppend));
+            if (data.previousCatalog != null)
+                previous = previous.Concat(LoadBuilds(data.previousCatalog, readAppend));
+            var previousBuilds = previous.ToArray();
+            if (previousBuilds.Any(old => !knownBuilds.Any(current => current.SourceHash == old.SourceHash &&
+                current.SourceLength == old.SourceLength && current.HasTyrStaffMorale == old.HasTyrStaffMorale)))
+                throw new InvalidDataException("旧版补丁布局与支持的游戏版本不一致。");
+            return new PatchCatalog(data.featureOrder, knownBuilds, previousBuilds, data.tyrStaffMoraleSignatures);
+        }
+
+        private static Build[] LoadBuilds(CatalogRecord data, Func<string, byte[]> readAppend)
         {
             if (data == null || data.schema != 1 || data.featureOrder == null || data.builds == null ||
                 data.builds.Length == 0 || data.featureOrder.Length == 0 || data.featureOrder.Any(String.IsNullOrEmpty) ||
@@ -103,14 +108,37 @@ namespace PrisonQoL
                     (!cropLogisticsLayout && (record.previousCropLogisticsLayout != null ||
                         record.previousCropLogisticsLayouts != null))))
                 throw new InvalidDataException("附加补丁布局与功能列表不一致。");
-            return data.builds.Select(record => new Build(record, data.featureOrder, optionalFeature, expandedFeatures,
+            foreach (var record in data.builds)
+            {
+                if (record.legacyOutputIndices == null) continue;
+                if (record.legacyOutputs != null || record.legacyOutputIndices.Count > 65536)
+                    throw new InvalidDataException("历史版本索引重复或数量超限。");
+                var decoded = new Dictionary<string, string[]>(StringComparer.Ordinal);
+                foreach (var row in record.legacyOutputIndices)
+                {
+                    var indices = row.Value;
+                    if (indices == null || indices.Length > data.featureOrder.Length ||
+                        indices.Any(i => i < 0 || i >= data.featureOrder.Length) ||
+                        indices.Distinct().Count() != indices.Length)
+                        throw new InvalidDataException("历史版本功能索引无效。");
+                    decoded.Add(row.Key, indices.Select(i => data.featureOrder[i]).ToArray());
+                }
+                record.legacyOutputs = decoded;
+                record.legacyOutputIndices = null;
+            }
+            return data.builds.Select(record => new Build(record, data.featureOrder, readAppend, optionalFeature, expandedFeatures,
                 enhancements, enhancementTriggers)).ToArray();
         }
 
         public Build FindBase(byte[] source)
         {
             string checksum = Hash(source);
-            return builds.FirstOrDefault(build => build.SourceLength == source.Length && build.SourceHash == checksum);
+            return FindBaseByDigest(source.Length, checksum);
+        }
+
+        internal Build FindBaseByDigest(int length, string checksum)
+        {
+            return builds.FirstOrDefault(build => build.SourceLength == length && build.SourceHash == checksum);
         }
 
         internal bool HasTyrStaffMorale(byte[] image)
@@ -333,6 +361,13 @@ namespace PrisonQoL
         {
             if (build == null || source == null || source.Length != build.SourceLength || Hash(source) != build.SourceHash)
                 throw new InvalidDataException("源游戏文件已变化，应用已取消。");
+            return CreateImageFromVerifiedSource(build, source, selected, pickerKey, shedCapacities);
+        }
+
+        // The installer has already matched the digest of its private source snapshot to this build.
+        internal byte[] CreateImageFromVerifiedSource(Build build, byte[] source, IEnumerable<string> selected, int pickerKey,
+            ShedCapacities shedCapacities)
+        {
             var enabled = new HashSet<string>(selected, StringComparer.Ordinal);
             if (HasDetachedSearchCategories(enabled))
                 throw new InvalidOperationException("单独选择作物保护类别前，请先启用搜查保护。");
@@ -435,7 +470,7 @@ namespace PrisonQoL
             internal readonly Edit[] ConditionalCropEdits;
             internal readonly Dictionary<string, Edit[]> Features;
 
-            internal Build(BuildRecord record, IEnumerable<string> expected, string optionalFeature = null,
+            internal Build(BuildRecord record, IEnumerable<string> expected, Func<string, byte[]> readAppend, string optionalFeature = null,
                 string[] expandedFeatures = null, string[] enhancements = null, string[] enhancementTriggers = null)
             {
                 Name = record.name;
@@ -447,11 +482,11 @@ namespace PrisonQoL
                 nativeEnhancementTriggers = enhancementTriggers ?? new string[0];
                 if (NativeEnhancementFeatures.Length != 0)
                 {
-                    NativeEnhancementLayout = LoadExtension(record, record.nativeEnhancementLayout, expected);
+                    NativeEnhancementLayout = LoadExtension(readAppend, record, record.nativeEnhancementLayout, expected);
                     var earlierLayouts = record.previousNativeEnhancementLayouts ?? new BuildRecord[0];
                     if (record.previousNativeEnhancementLayout != null)
                         earlierLayouts = earlierLayouts.Concat(new[] { record.previousNativeEnhancementLayout }).ToArray();
-                    PreviousNativeEnhancementLayouts = earlierLayouts.Select(old => LoadExtension(record, old,
+                    PreviousNativeEnhancementLayouts = earlierLayouts.Select(old => LoadExtension(readAppend, record, old,
                         expected.Where(id => (!PlantOptions.IsGathererMode(id) && id != GangDeploymentCategories && id != CheatsPanel &&
                             id != PlantOptions.FarmAutomationInterval && id != PlantOptions.SprinklerSeedSowing &&
                             id != PlantOptions.FarmAutomationPriority) || old != null &&
@@ -464,11 +499,11 @@ namespace PrisonQoL
                 }
                 if (record.cropLogisticsLayout != null)
                 {
-                    CropLogisticsLayout = LoadExtension(record, record.cropLogisticsLayout, expected);
+                    CropLogisticsLayout = LoadExtension(readAppend, record, record.cropLogisticsLayout, expected);
                     var earlierLayouts = record.previousCropLogisticsLayouts ?? new BuildRecord[0];
                     if (record.previousCropLogisticsLayout != null)
                         earlierLayouts = earlierLayouts.Concat(new[] { record.previousCropLogisticsLayout }).ToArray();
-                    PreviousCropLogisticsLayouts = earlierLayouts.Select(old => LoadExtension(record, old, expected)).ToArray();
+                    PreviousCropLogisticsLayouts = earlierLayouts.Select(old => LoadExtension(readAppend, record, old, expected)).ToArray();
                     if (!CropLogisticsLayout.Features[PlantOptions.FertilizerBulkPurchase].Any(edit =>
                         !edit.Before.SequenceEqual(edit.After)))
                         throw new InvalidDataException("附加补丁缺少用于检测的游戏指令。");
@@ -476,7 +511,7 @@ namespace PrisonQoL
                 }
                 if (record.fertilizerShedLayout != null)
                 {
-                    FertilizerShedLayout = LoadExtension(record, record.fertilizerShedLayout, expected);
+                    FertilizerShedLayout = LoadExtension(readAppend, record, record.fertilizerShedLayout, expected);
                     if (!FertilizerShedLayout.Features[PlantOptions.FertilizerShedCapacity2000].Any(edit =>
                         !edit.Before.SequenceEqual(edit.After)))
                         throw new InvalidDataException("附加补丁缺少用于检测的游戏指令。");
@@ -484,21 +519,21 @@ namespace PrisonQoL
                 }
                 if (record.sprinklerLayout != null)
                 {
-                    SprinklerLayout = LoadExtension(record, record.sprinklerLayout, expected);
+                    SprinklerLayout = LoadExtension(readAppend, record, record.sprinklerLayout, expected);
                     if (!SprinklerLayout.Features[PlantOptions.SprinklerAutoFertilize].Any(edit => !edit.Before.SequenceEqual(edit.After)))
                         throw new InvalidDataException("附加补丁缺少用于检测的游戏指令。");
                     expected = expected.Where(id => id != PlantOptions.SprinklerAutoFertilize);
                 }
                 if (ExpandedLayoutFeatures.Length != 0)
                 {
-                    ExpandedLayout = LoadExtension(record, record.expandedLayout, expected);
+                    ExpandedLayout = LoadExtension(readAppend, record, record.expandedLayout, expected);
                     if (ExpandedLayoutFeatures.Any(id => !ExpandedLayout.Features[id].Any(edit => !edit.Before.SequenceEqual(edit.After))))
                         throw new InvalidDataException("附加补丁缺少用于检测的游戏指令。");
                     expected = expected.Except(ExpandedLayoutFeatures, StringComparer.Ordinal);
                 }
                 if (optionalFeature != null)
                 {
-                    OptionalLayout = LoadExtension(record, record.optionalLayout, expected);
+                    OptionalLayout = LoadExtension(readAppend, record, record.optionalLayout, expected);
                     if (!OptionalLayout.Features[optionalFeature].Any(edit => !edit.Before.SequenceEqual(edit.After)))
                         throw new InvalidDataException("附加补丁缺少用于检测的游戏指令。");
                     expected = expected.Where(id => id != optionalFeature);
@@ -509,7 +544,7 @@ namespace PrisonQoL
                 LongTruckFleetAllFeaturesHash = record.longTruckFleetAllFeaturesSha256;
                 SourceLength = record.sourceLength;
                 MapObjectPickerKeyOffset = record.mapObjectPickerKeyOffset;
-                tail = Convert.FromBase64String(record.append);
+                tail = readAppend(record.append);
                 appendFromSource = record.appendFromSource;
                 CommonEdits = record.commonEdits.Select(entry => new Edit(entry)).ToArray();
                 ConditionalCropEdits = (record.conditionalCropEdits ?? new EditRecord[0]).Select(entry => new Edit(entry)).ToArray();
@@ -581,7 +616,7 @@ namespace PrisonQoL
                 }
             }
 
-            private static Build LoadExtension(BuildRecord record, BuildRecord extension, IEnumerable<string> expected)
+            private static Build LoadExtension(Func<string, byte[]> readAppend, BuildRecord record, BuildRecord extension, IEnumerable<string> expected)
             {
                 if (extension == null || extension.optionalLayout != null || extension.expandedLayout != null ||
                     extension.sprinklerLayout != null || extension.fertilizerShedLayout != null || extension.cropLogisticsLayout != null ||
@@ -590,9 +625,9 @@ namespace PrisonQoL
                     extension.previousCropLogisticsLayout != null || extension.previousCropLogisticsLayouts != null ||
                     extension.sourceSha256 != record.sourceSha256 || extension.sourceLength != record.sourceLength ||
                     extension.tyrStaffMoraleInstalled != record.tyrStaffMoraleInstalled ||
-                    (extension.legacyOutputs != null && extension.legacyOutputs.Count > 0))
+                    extension.legacyOutputIndices != null || (extension.legacyOutputs != null && extension.legacyOutputs.Count > 0))
                     throw new InvalidDataException("附加补丁布局与原始游戏版本不一致。");
-                return new Build(extension, expected);
+                return new Build(extension, expected, readAppend);
             }
 
             internal Build LayoutFor(HashSet<string> enabled)
@@ -713,6 +748,7 @@ namespace PrisonQoL
             public EditRecord[] conditionalCropEdits { get; set; }
             public Dictionary<string, EditRecord[]> features { get; set; }
             public Dictionary<string, string[]> legacyOutputs { get; set; }
+            public Dictionary<string, int[]> legacyOutputIndices { get; set; }
             public bool tyrStaffMoraleInstalled { get; set; }
             public BuildRecord optionalLayout { get; set; }
             public BuildRecord expandedLayout { get; set; }

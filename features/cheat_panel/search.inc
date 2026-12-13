@@ -25,7 +25,7 @@ typedef struct {
     bool saved;
 } SearchPreference;
 
-enum { SearchableActions = 7 };
+enum { SearchableActions = 9 };
 extern SearchPreference *CheatSearchPreferences;
 
 extern CheatSearchStateValue *CheatSelectorSearch;
@@ -57,6 +57,8 @@ static uint32_t search_slot(uint32_t action) {
         case 24: return 4;
         case 50: return 5;
         case 57: return 6;
+        case 61: return 7;
+        case 137: return 8;
         default: return SearchableActions;
     }
 }
@@ -91,7 +93,7 @@ static void search_close(void) {
 }
 
 static uint32_t search_filter_count(void) {
-    return Selector.action == 8 ? 4 : Selector.action == 9 ? 3 : 0;
+    return Selector.action == 8 ? 4 : Selector.action == 9 && !catalog_selected_kind() ? 3 : 0;
 }
 
 static int32_t search_row_top(void) {
@@ -130,7 +132,7 @@ static void search_open(Rect box, uint32_t action) {
     const uint32_t slot = search_slot(action);
     if (slot < SearchableActions && CheatSearchPreferences && CheatSearchPreferences[slot].saved) {
         const SearchPreference *pref = &CheatSearchPreferences[slot];
-        Selector.filter = pref->filter;
+        Selector.filter = pref->filter < search_filter_count() ? pref->filter : SearchAll;
         Selector.length = pref->length;
         for (uint32_t i = 0; i <= pref->length; ++i) Selector.query[i] = pref->query[i];
         Selector.restore_choice = pref->choice;
@@ -151,7 +153,7 @@ static bool search_choice_name(uint32_t action, uint32_t option, uint32_t *text)
     text[0] = 0;
     if (native_picker(action))
         return CheatLogisticsChoice(action, (int32_t)option, 0, text, SearchNameCapacity) >= 0;
-    if (action == 50 || action == 57) return extended_choice_name(action, option, text, SearchNameCapacity);
+    if (action == 50 || action == 57 || action==61 || action==137) return extended_choice_name(action, option, text, SearchNameCapacity);
     if (action == 24) {
         if (option >= option_count(action)) return false;
         if (!option) {
@@ -268,7 +270,7 @@ static void search_refresh(void) {
             previous = next;
         }
     } else {
-        const uint32_t limit = action == 24 ? option_count(action) : action == 50 ? 39 : action == 57 ? 256 : INT32_MAX;
+        const uint32_t limit = action == 24 ? option_count(action) : action == 50 ? 39 : (action == 57 || action==137) ? 64 : action==61 ? 512 : INT32_MAX;
         for (uint32_t option = 0; option < limit; ++option) {
             const int32_t value = action == 18 ? read_cheat(action, 0, option, 0) : (int32_t)option;
             if (value < 0) break;
@@ -304,6 +306,19 @@ static void search_input_point(uint32_t point) {
 bool CheatSearchCapture(uint32_t message, uint64_t wparam) {
     if (enabled_scroll(message, wparam)) return true;
     if (catalog_capture(message, wparam)) return true;
+    if (personnel_course_capture(message, wparam) || extended_list_capture(message, wparam)) return true;
+    if (message == 0x20a && CheatPanelState.open && Input && Viewport && Game && !Game[0xe4f] &&
+        !CheatAppearance.open && !CheatPanelSession.category_menu && !CheatPanelState.release_confirm &&
+        CheatPanelState.field != FixedOpen && catalog_detail_ready()) {
+        const SuiteLayout layout = suite_layout(entry_box());
+        const int32_t x=READ(int32_t,Input,0x154), y=READ(int32_t,Input,0x158), delta=(int16_t)(wparam>>16);
+        if (search_active() && contains(selector_box(layout),x,y)) {
+            if (delta) Selector.command = delta > 0 ? 0x21 : 0x22;
+            return true;
+        }
+        if (!search_active() && delta && contains(layout.detail,x,y) &&
+            (extended_number_wheel(layout,x,y,delta) || classic_wheel(layout,x,y,delta))) return true;
+    }
     if (!search_active() || !CheatPanelState.open || !Game || Game[0xe4f]) return false;
     const uint32_t active = extended_current();
     if (CheatPanelState.action != Selector.action && active != Selector.action &&
@@ -366,7 +381,7 @@ static void search_select(uint32_t index) {
     uint32_t text[SearchNameCapacity];
     const uint32_t value = Selector.results[index];
     if (!search_choice_name(Selector.action, value, text)) { search_changed(); return; }
-    if (Selector.action == 50 || Selector.action == 57) extended_select_choice(Selector.action, value);
+    if (Selector.action == 50 || Selector.action == 57 || Selector.action==61 || Selector.action==137) extended_select_choice(Selector.action, value);
     else CheatPanelState.option = value;
     Selector.selected = index;
     CheatPanelState.outcome = NoOutcome;
@@ -386,7 +401,7 @@ static void search_activate(Rect box, uint32_t hit) {
     if (!search_active()) return;
     Selector.page_size = (uint16_t)search_page_size(box);
     if (hit == SearchClear) {
-        Selector.query[0] = Selector.length = 0;
+        Selector.query[0] = Selector.length = Selector.filter = 0;
         search_changed();
     } else if (hit == SearchClose || hit == SearchOutside) search_close();
     else if (hit == SearchPrevious || hit == SearchNext) search_page(hit == SearchNext);

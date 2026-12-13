@@ -82,7 +82,8 @@ int32_t CheatCommitPeopleSelection(const CheatRequest *request,uint32_t scope) {
     if(!request)return -1;
     const PeopleSelectionRequest selection={request->amount,scope,request->kind,CheatApply,
         request->left,request->top,request->right,request->bottom,request->target};
-    return CheatSelectPeople(&selection);
+    const int32_t selected = CheatSelectPeople(&selection);
+    return selected > 0 ? selected : -1;
 }
 int32_t CheatSelectPeople(const PeopleSelectionRequest *request) {
     Byte *world = current_world();
@@ -105,7 +106,7 @@ int32_t CheatSelectPeople(const PeopleSelectionRequest *request) {
     Byte *const *objects = GET(Byte **, world, 0x44b8);
     const Byte *present = GET(const Byte *, world, 0x44c0);
     if (!objects || !present || count < 0 || count > 1048576) return -1;
-    uint32_t found = 0;
+    uint32_t found = 0, capacity = 0;
     uint64_t *next = 0;
     /* Validate capacity before replacing the previous snapshot. */
     for (uint32_t pass = 0; pass < (request->mode == CheatApply ? 2u : 1u); ++pass) {
@@ -122,15 +123,22 @@ int32_t CheatSelectPeople(const PeopleSelectionRequest *request) {
                 const float x = GET(float, actor, 0x48), y = GET(float, actor, 0x4c);
                 if (!(x >= request->left && x < (float)request->right + 1 && y >= request->top && y < (float)request->bottom + 1)) continue;
             }
-            if (pass) next[found] = handle;
+            if (pass) {
+                /* A changed population must not overflow or replace the prior selection. */
+                if (found >= capacity) { if (next) PeopleFree(next); return -1; }
+                next[found] = handle;
+            }
             ++found;
         }
         /* A point must identify exactly one eligible actor, never silently pick a stacked actor. */
         if (request->scope == 1 && found != 1) {
-            if (!found && request->mode == CheatApply) { if (selection->handles) PeopleFree(selection->handles); *selection = (PeopleSelection){0}; }
-            return found ? -1 : 0;
+            if (next) PeopleFree(next);
+            return found || pass ? -1 : 0;
         }
+        if (!pass && !found) return 0;
+        if (pass && found != capacity) { PeopleFree(next); return -1; }
         if (!pass && request->mode == CheatApply && found) {
+            capacity = found;
             next = PeopleAllocate((size_t)found * sizeof(*next));
             if (!next) return -1;
         }
@@ -152,6 +160,18 @@ uint64_t CheatSelectedPerson(uint32_t slot, uint32_t index) {
     const PeopleSelection *selection = &PeopleState.selection[slot];
     for (uint32_t i = 0; i < selection->count; ++i) if (people_eligible(slot,people_resolve(world, selection->handles[i], selection->group)) && !index--) return selection->handles[i];
     return UINT64_MAX;
+}
+int32_t CheatSelectedPeople(uint32_t slot, uint64_t *handles, uint32_t limit) {
+    if (slot >= PeopleSelectionSlots || (limit && !handles)) return -1;
+    Byte *world=current_world();
+    if (!limit || !people_same_world(world)) return 0;
+    const PeopleSelection *selection=&PeopleState.selection[slot];
+    uint32_t written=0;
+    for(uint32_t i=0;i<selection->count && written<limit;++i) {
+        const uint64_t handle=selection->handles[i];
+        if(people_eligible(slot,people_resolve(world,handle,selection->group))) handles[written++]=handle;
+    }
+    return (int32_t)written;
 }
 /* Direct native object-slot index with full generation/handle verification: O(1), including misses. */
 static bool ensure_person_policies(Byte *world) {
@@ -223,20 +243,53 @@ static int32_t people_needs_apply(const PeopleNeedRequest *request, const uint32
         if (!request->needs) return 0;
         const PeopleSelection *selection=&PeopleState.selection[request->slot];
         int32_t active=0;
+        /* Read + hold queries personal assignments only, so that a group policy
+           cannot be mistaken for a removable personal policy. A nonzero hours
+           requests the shortest remaining timed duration in whole minutes. */
+        int32_t minutes=0;
         for(uint32_t n=0;n<selection->count;++n){
             if(!people_needs(people_resolve(world,selection->handles[n],request->group)))continue;
             const PersonNeedPolicy *policy=find_person_policy(selection->handles[n],false);
             uint64_t mask=policy?(request->freeze?policy->frozen:active_person_satisfied(policy,GET(double,world,0x80))):0;
-            if(same_world(world)){const NeedPolicy *group=&CheatPersonnelState.group[request->group];mask|=request->freeze?group->kinds:group->hold_all||GET(double,world,0x80)<group->until?UINT64_MAX:0;}
-            if((mask&request->needs)==request->needs)++active;
+            if(request->hold){
+                if(mask & request->needs)++active;
+                if(request->hours && policy && policy->until && !request->freeze){
+                    const double now=GET(double,world,0x80);
+                    uint64_t remaining = mask & request->needs & ~policy->held;
+                    while (remaining) {
+                        const double dt = policy->until[__builtin_ctzll(remaining)] - now;
+                        if(dt>0 && dt<=HoursLimit*60){
+                            const int32_t whole=(int32_t)dt;
+                            const int32_t rounded=whole+(dt>whole);
+                            if(!minutes || rounded<minutes)minutes=rounded;
+                        }
+                        remaining &= remaining-1;
+                    }
+                }
+            } else {
+                if(same_world(world)){const NeedPolicy *group=&CheatPersonnelState.group[request->group];mask|=request->freeze?group->kinds:group->hold_all||GET(double,world,0x80)<group->until?UINT64_MAX:0;}
+                if((mask&request->needs)==request->needs)++active;
+            }
         }
-        return active;
+        return request->hold && request->hours ? minutes : active;
     }
     if (Game[0x3b80]) WaitForPrisonUpdate(Game);
     if (!people_same_world(current_world())) return -1;
+    const PeopleSelection *selection = &PeopleState.selection[request->slot];
+    /* One-shot satisfaction changes need values only. It must never release a
+       previous timer, an indefinite hold or a freeze, nor allocate a policy. */
+    if (!persistent && !request->freeze && request->mode != CheatDisable) {
+        int32_t affected = 0;
+        for (uint32_t i = 0; i < selection->count; ++i) {
+            Byte *needs = people_needs(people_resolve(world,selection->handles[i],request->group));
+            if (!needs) continue;
+            if (request->mode == CheatApply) satisfy(needs,request->needs);
+            ++affected;
+        }
+        return affected;
+    }
     if (!ensure_person_policies(world)) return -1;
     prune_person_policies(world);
-    const PeopleSelection *selection = &PeopleState.selection[request->slot];
     uint32_t additions = 0, targets = 0;
     for (uint32_t n = 0; n < selection->count; ++n) {
         if (!people_needs(people_resolve(world, selection->handles[n], request->group))) continue;
@@ -259,11 +312,14 @@ static int32_t people_needs_apply(const PeopleNeedRequest *request, const uint32
             for(uint32_t need=0;need<64;++need)deadlines[n][need]=0;
         }
     }
+    uint32_t released=0;
     for (uint32_t n = 0; n < selection->count; ++n) {
         Byte *actor = people_resolve(world, selection->handles[n], request->group);
         if (!people_needs(actor)) continue;
         PersonNeedPolicy *policy = find_person_policy(selection->handles[n], request->mode != CheatDisable && request->needs && (request->freeze || persistent));
         if (policy) {
+            if(request->mode==CheatDisable &&
+               ((request->freeze?policy->frozen:policy->satisfied)&request->needs)) ++released;
             if (request->freeze) {
                 if (request->mode == CheatDisable) policy->frozen &= ~request->needs;
                 else policy->frozen |= request->needs;
@@ -272,8 +328,8 @@ static int32_t people_needs_apply(const PeopleNeedRequest *request, const uint32
                 if(!policy->satisfied&&policy->until){PeopleFree(policy->until);policy->until=0;}
             } else {
                 if(deadlines&&deadlines[n]){policy->until=deadlines[n];deadlines[n]=0;}
-                policy->satisfied=(policy->satisfied&~request->needs)|persistent;
-                policy->held=(policy->held&~request->needs)|held;
+                policy->satisfied |= persistent;
+                policy->held = (policy->held & ~persistent) | held;
                 for(uint32_t need=1;need<64;++need)if(timed&(UINT64_C(1)<<need))
                     policy->until[need]=GET(double,world,0x80)+(hours?hours[need]:request->hours)*60.0;
                 if(!policy->satisfied&&policy->until){PeopleFree(policy->until);policy->until=0;}
@@ -285,7 +341,7 @@ static int32_t people_needs_apply(const PeopleNeedRequest *request, const uint32
         }
     }
     if(deadlines){for(uint32_t n=0;n<selection->count;++n)if(deadlines[n])PeopleFree(deadlines[n]);PeopleFree(deadlines);}
-    return (int32_t)targets;
+    return (int32_t)(request->mode==CheatDisable?released:targets);
 }
 
 int32_t CheatPeopleNeeds(const PeopleNeedRequest *request) {

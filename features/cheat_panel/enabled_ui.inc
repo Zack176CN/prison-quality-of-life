@@ -1,28 +1,36 @@
 /* Enabled rules are a separate global browser, never a filter on the ordinary directory. */
 enum {
-    EnabledPrevious=2060, EnabledNext };
+    EnabledPrevious=2060, EnabledNext, EnabledOpen=2070 };
+
 static void enabled_invalidate(void) {
     if (CheatCatalogState) CheatCatalogState->enabled_valid = false;
 }
 
-static uint32_t enabled_entries(uint32_t *entries) {
+static uint32_t enabled_entries(void) {
     CatalogUIState *state = CheatCatalogState;
     if (!state->enabled_valid) {
         state->enabled_count = 0;
-        for (uint32_t i = 0; i < COUNT(catalog_entries); ++i) {
-            state->enabled_flags[i] = catalog_entry_active(i);
-            if (state->enabled_flags[i]) state->enabled_cache[state->enabled_count++] = i;
+        for(uint32_t g=0;g<COUNT(state->group_live);++g){
+            state->group_total[g]=state->group_live[g]=0;
+        }
+        for(uint32_t i=0;i<COUNT(catalog_entries);++i){
+            state->value_type[i]=0;
+            const int32_t g=grouped_index(i);
+            if(g>=0)++state->group_total[g];
+            state->enabled_flags[i]=catalog_entry_active(i);
+            if(!state->enabled_flags[i])continue;
+            /* Open the first enabled member. A disabled leader must not hide a live group. */
+            if(g>=0 && state->group_live[g]++)continue;
+            state->enabled_cache[state->enabled_count++]=i;
         }
         state->enabled_valid = true;
         state->enabled_at = state->enabled_frame;
     }
-    if (entries)
-    for (uint32_t i = 0; i < state->enabled_count; ++i) entries[i] = state->enabled_cache[i];
     return state->enabled_count;
 }
 
 static bool enabled_cached_active(uint32_t index) {
-    enabled_entries(NULL);
+    enabled_entries();
     return index < COUNT(catalog_entries) && CheatCatalogState->enabled_flags[index];
 }
 
@@ -32,39 +40,55 @@ static int32_t enabled_expanded_height(void) {
 }
 
 static Rect enabled_row(SuiteLayout l,uint32_t row) {
-    return (Rect){
-        l.list.x,l.list.y+25+(int32_t)row*22,l.list.width,20};
+    const int32_t inset = catalog_enabled_height(l)==24 && CheatCatalogState->enabled_count ? 21 : 0;
+    return (Rect){l.list.x+inset,l.list.y+25+(int32_t)row*22,l.list.width-inset*2,20};
 }
 
 static Rect enabled_nav(SuiteLayout l,uint32_t i) {
-    return equal_button((Rect){l.list.x,l.list.y+69,l.list.width,21},3,i);
+    const int32_t h = catalog_enabled_height(l);
+    if (h == 24) return (Rect){i==0 ? l.list.x : l.list.x+l.list.width-20,l.list.y+25,20,20};
+    return equal_button((Rect){l.list.x,l.list.y+(h==76 ? 69 : 47),l.list.width,21},3,i);
 }
 
 static uint32_t enabled_module_hit(SuiteLayout l,int32_t x,int32_t y) {
     if(!CheatCatalogState->active_only)return NoHit;
-    if(contains(enabled_nav(l,0),x,y))return EnabledPrevious;
-    if(contains(enabled_nav(l,2),x,y))return EnabledNext;
-    uint32_t entries[160];
-    const uint32_t n=enabled_entries(entries),first=CheatCatalogState->active_first;
-    for(uint32_t i=0;i<2&&first+i<n;++i)if(contains(enabled_row(l,i),x,y))return CatalogEntryHit+entries[first+i];
+    const uint32_t n=enabled_entries(),first=CheatCatalogState->active_first;
+    const int32_t h=catalog_enabled_height(l);
+    if (!n || !h || first>=n) return NoHit;
+    const uint32_t rows=h==76 ? 2 : 1;
+    if(contains(enabled_nav(l,0),x,y))return first ? EnabledPrevious : Blocked;
+    if(contains(enabled_nav(l,2),x,y))return first+rows<n ? EnabledNext : Blocked;
+    for(uint32_t i=0;i<rows&&first+i<n;++i)if(contains(enabled_row(l,i),x,y))return EnabledOpen+i;
     return NoHit;
 }
 
 static bool activate_enabled_module(uint32_t hit) {
+    if(hit>=EnabledOpen && hit<EnabledOpen+2){
+        const uint32_t pos=CheatCatalogState->active_first+hit-EnabledOpen;
+        if(pos<enabled_entries()){
+            const uint32_t index=CheatCatalogState->enabled_cache[pos];
+            catalog_clear_query();
+            CheatCatalogState->tab=NavOrdinary;
+            catalog_choose(index);
+        }
+        return true;
+    }
     if(hit!=EnabledPrevious&&hit!=EnabledNext)return false;
-    uint32_t entries[160];
-    const uint32_t n=enabled_entries(entries);
+    const uint32_t n=enabled_entries();
+    const uint32_t rows=catalog_enabled_height(suite_layout(entry_box()))==76 ? 2 : 1;
     uint32_t *first=&CheatCatalogState->active_first;
-    if(hit==EnabledPrevious)*first=*first>2?*first-2:0;
-    else if(*first+2<n)*first+=2;
+    if(hit==EnabledPrevious)*first=*first>rows?*first-rows:0;
+    else if(*first+rows<n)*first+=rows;
     return true;
 }
 
 static bool enabled_scroll(uint32_t message,uint64_t wparam) {
-    if(message!=0x20a||!CheatCatalogState||!CheatCatalogState->active_only||!CheatPanelState.open)return false;
+    if(message!=0x20a||!Input||!Viewport||!CheatCatalogState||!CheatCatalogState->active_only||!CheatPanelState.open||
+       CheatPanelSession.category_menu||CheatAppearance.open||CheatPanelState.release_confirm||search_active()||
+       CheatPanelState.field==FixedOpen)return false;
     const SuiteLayout l=suite_layout(entry_box());
     const Rect box={
-        l.list.x,l.list.y+23,l.list.width,76};
+        l.list.x,l.list.y+23,l.list.width,catalog_enabled_height(l)};
     if(!contains(box,READ(int32_t,Input,0x154),READ(int32_t,Input,0x158)))return false;
     activate_enabled_module((int16_t)(wparam>>16)>0?EnabledPrevious:EnabledNext);
     return true;
@@ -76,37 +100,38 @@ static void draw_enabled_module(SuiteLayout l) {
         CheatCatalogState->enabled_valid = false;
         CheatCatalogState->enabled_tick = now;
     }
-    uint32_t entries[160],n=enabled_entries(entries),text[72],*out=text;
+    uint32_t n=enabled_entries(),text[72],*out=text;
     copy_text(&out,CheatCatalogState->active_only?U"v ":U"> ");
     copy_text(&out,chinese()?U"已启用的作弊 ":U"Enabled cheats ");
     copy_count(&out,n);
     *out=0;
-    surface_button(catalog_filter_rect(l),text,CheatCatalogState->active_only,true,true,12);
-    if(!CheatCatalogState->active_only)return;
+    uint32_t short_name[32];out=short_name;
+    copy_text(&out,CheatCatalogState->active_only?U"v ":U"> ");
+    copy_text(&out,chinese()?U"已启用 ":U"Active ");copy_count(&out,n);*out=0;
+    nav_button(catalog_filter_rect(l),text,short_name,CheatCatalogState->active_only,true,true,12);
+    const int32_t h=catalog_enabled_height(l);
+    if(!h)return;
+    const uint32_t rows=h==76 ? 2 : 1;
     uint32_t *first=&CheatCatalogState->active_first;
-    if(*first>=n)*first=n?(n-1)/2*2:0;
-    for(uint32_t i=0;i<2&&*first+i<n;++i){
-        const uint32_t index=entries[*first+i];
+    if(*first>=n)*first=n?(n-1)/rows*rows:0;
+    for(uint32_t i=0;i<rows&&*first+i<n;++i){
+        const uint32_t index=CheatCatalogState->enabled_cache[*first+i];
         Rect row=enabled_row(l,i);
-        surface_button(row,U"",index==CheatCatalogState->selected,true,true,12);
-        const uint32_t *tag=chinese()?U"开":U"Active";
-        const int32_t reserved=(int32_t)text_width(tag,text_length(tag),(float)appearance_size(11,row.height))+12;
-        fit_label((Rect){row.x+row.width-reserved,row.y,reserved,row.height},tag,GoodInk,11,false);
-        row.width-=reserved;
-        draw_action_title(row,caption(&catalog_entries[index].title),Ink);
+        draw_nav_row(row,index,catalog_row_selected(index),false,false);
     }
     if(!n) {
-        fit_label(enabled_row(l,0),chinese()?U"暂无已启用规则":U"No enabled rules",MutedInk,11,true);
+        nav_text(enabled_row(l,0),chinese()?U"暂无已启用规则":U"None enabled",NULL,MutedInk,11,true);
         return;
     }
     surface_button(enabled_nav(l,0),U"<",false,*first>0,false,12);
-    surface_button(enabled_nav(l,2),U">",false,*first+2<n,false,12);
+    surface_button(enabled_nav(l,2),U">",false,*first+rows<n,false,12);
+    if(h==24)return;
     out=text;
-    copy_count(&out,n?*first/2+1:0);
+    copy_count(&out,n?*first/rows+1:0);
     *out++='/';
-    copy_count(&out,(n+1)/2);
+    copy_count(&out,(n+rows-1)/rows);
     *out=0;
-    fit_label(enabled_nav(l,1),text,MutedInk,11,false);
+    nav_text(enabled_nav(l,1),text,NULL,MutedInk,11,false);
 }
 
 static void draw_window_mode(SuiteLayout l) {

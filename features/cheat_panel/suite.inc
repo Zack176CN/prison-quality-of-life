@@ -5,7 +5,7 @@ enum {
     CategoryHit = 48, ActionHit = 64, StatusHit = 100,
     SelectAllNeeds = 127, ClearNeedSelection, ResetEntry, OpenAppearance,
     ToggleCategoryMenu, PreviousCategory, NextCategory,
-    NumberUnit,
+    NumberUnit, ClassicCancel, ClassicRefresh, ShedPrevious, ShedNext,
     FixedChoiceHit = 200, ModeHit = 240, NeedHit = 300, NeedsFreezeTabHit = 322,
 };
 enum { NumberIdle, NumberEditing, NumberReplace, FixedOpen };
@@ -85,8 +85,8 @@ static const Choice directions[] = {
     CHOICE(1, "Left", "左"), CHOICE(2, "Right", "右"),
 };
 static const Choice door_modes[] = {
-    CHOICE(2, "Hold open", "持续常开"),
-    CHOICE(1, "Hold closed", "持续常闭"),
+    CHOICE(2, "Hold open", "门锁打开"),
+    CHOICE(1, "Hold closed", "门锁关闭"),
     CHOICE(4, "Open once", "仅打开一次"),
     CHOICE(3, "Close once", "仅关闭一次"),
 };
@@ -230,7 +230,7 @@ static const Caption release_confirm = {U"Confirm release", U"确认释放"};
 static const Caption release_explain = {U"Start the game's normal release process.", U"确认后开始游戏的正常释放流程。"};
 static const Caption pick_inmate = {U"Pick prisoner", U"选择囚犯"};
 static const Caption close_popup = {U"Back", U"返回"};
-static const Caption search_label = {U"Open the list to search by name.", U"点开下拉列表可输入名称或拼音。"};
+static const Caption search_label = {U"Open to search by name.", U"点开后可输名称或拼音。"};
 static const Caption arrow_left = {U"<", U"<"}, arrow_right = {U">", U">"};
 static const Caption scope_labels[] = {{U"Point", U"点选"}, {U"Area", U"框选"}, {U"Whole map", U"全地图"}};
 static const Caption sentence_modes[] = {{U"Keep", U"不变"}, {U"Shorten", U"减刑"}, {U"Extend", U"加刑"}};
@@ -267,7 +267,7 @@ typedef struct {
 } TextTooltip;
 
 _Static_assert(sizeof(TextTooltip) == 420, "writable tooltip size");
-extern TextTooltip CheatTextTooltip;
+static TextTooltip *catalog_tooltip(void);
 
 static void extended_reset(void);
 static bool ensure_extended(void);
@@ -298,7 +298,14 @@ static bool personnel_ui_selection_complete(uint32_t outcome);
 static void draw_native_check(Rect row, bool checked);
 static int32_t enabled_expanded_height(void);
 static void farm_cache(const CheatRequest *request,uint32_t scope);
+static uint32_t shed_nav_hit(SuiteLayout layout,int32_t x,int32_t y);
+static void shed_navigate(uint32_t hit);
+static const uint32_t *shed_issue(void);
+static void preview_retry(bool busy);
 static void draw_farm_diagnostics(SuiteLayout layout);
+static void draw_classic_title(Rect title,const uint32_t *name);
+static void related_draw(Rect row,uint32_t id);
+static uint32_t related_hit(Rect row,uint32_t id,int32_t x,int32_t y);
 static void enabled_invalidate(void);
 static bool enabled_cached_active(uint32_t index);
 static void grouped_focus(uint32_t index);
@@ -314,6 +321,18 @@ static void draw_enabled_module(SuiteLayout layout);
 static uint32_t enabled_module_hit(SuiteLayout layout, int32_t x, int32_t y);
 static bool activate_enabled_module(uint32_t hit);
 static bool enabled_scroll(uint32_t message, uint64_t wparam);
+static bool catalog_detail_ready(void);
+static void draw_catalog_empty(SuiteLayout layout);
+static bool catalog_nav_keys(void);
+static int32_t context_rank(uint32_t index);
+static const uint32_t *context_caption(void);
+static bool personnel_course_capture(uint32_t message,uint64_t wparam);
+static bool extended_number_wheel(SuiteLayout layout,int32_t x,int32_t y,int32_t delta);
+static bool extended_bounds(int32_t bounds[4],uint64_t *target);
+static bool extended_cancel_confirmation(void);
+static bool extended_list_capture(uint32_t message,uint64_t wparam);
+static bool extended_list_focused(void);
+static void extended_clear_pending(void);
 static bool catalog_ensure(void);
 static bool catalog_wide(void);
 static uint32_t catalog_current_action(void);
@@ -381,6 +400,7 @@ static SuiteLayout suite_layout(Rect entry) {
         0, {0}, {0},
     };
     const uint32_t id = CheatPanelState.action;
+    if(id==9)layout.field_top=height<318?28:48;
     layout.label_width = layout.detail.width > 270 ? 98 : 67;
     if (id && id <= COUNT(actions) && !extended_page(CheatPanelState.page)) {
         uint32_t fields[4];
@@ -517,6 +537,8 @@ static const uint32_t *suite_number_unit(uint32_t id) {
     if (id == 13 || id == 14) return chinese() ? U"小时" : U"h";
     if (id == 17) return chinese() ? U"年" : U"yr";
     if (id == 25) return U"HHMM";
+    if (id == 15 || id == 16) return chinese()?U"人":NULL;
+    if (id == 9) return chinese()?U"袋":NULL;
     return NULL;
 }
 
@@ -579,7 +601,6 @@ static uint32_t field_list(uint32_t id, uint32_t *fields) {
 }
 
 static uint32_t default_scope(uint32_t id) {
-    if (id == 2 && CheatAreaScopeAvailable(id, WholeScope)) return WholeScope;
     return CheatAreaScopeAvailable(id, RectangleScope) ? RectangleScope : PointScope;
 }
 
@@ -603,7 +624,7 @@ static void save_action_draft(void) {
         .option = CheatPanelState.option,
         .variant = CheatPanelState.variant, .quantity = CheatPanelState.quantity,
         .scope = CheatPanelState.scope, .security = CheatPanelState.security,
-        .flags = DraftInitialized | (CheatPanelSession.restore_selected ? DraftRestore : 0),
+        .flags = DraftInitialized,
     };
 }
 
@@ -626,7 +647,7 @@ static void select_action(uint32_t id) {
         CheatPanelState.quantity = draft.quantity;
         CheatPanelState.scope = draft.scope;
         CheatPanelState.security = draft.security;
-        CheatPanelSession.restore_selected = (draft.flags & DraftRestore) != 0;
+
         return;
     }
     if (id == 13 || id == 14) {
@@ -757,7 +778,7 @@ static CheatRequest make_request(uint32_t id) {
     const uint32_t selected = option < fixed.count ? fixed.entries[option].value : 0;
     CheatRequest request = {id, CheatApply, selected, CheatPanelState.quantity, -1, -1, -1, -1, UINT64_MAX, 0, variant};
     if (suite_inputs(id) & Switch) request.mode = CheatEnable;
-    if (id == 6) request.kind = directions[variant].value;
+    if (id == 6) request.kind = variant<COUNT(directions)?directions[variant].value:0;
     if (native_picker(id)) request.kind = option;
     if (id == 13 || id == 14) {
         request.hours = request.amount;
@@ -788,25 +809,36 @@ static CheatRequest make_request(uint32_t id) {
 
 static bool is_inline_area(uint32_t id) { return id != 17 && (suite_inputs(id) & SelectArea); }
 
-static void refresh_area_preview(void) {
+static void refresh_area_preview_at(uint32_t shed_index) {
     const uint32_t id = CheatPanelState.action;
     CheatPanelSession.inline_preview = false;
-    if (id==10) farm_cache(NULL,CheatPanelState.scope);
+    if (id>=8 && id<=10) {
+        const CheatRequest r=make_request(id);
+        farm_cache(id==8?&r:NULL,CheatPanelState.scope);
+    }
     if (!is_inline_area(id) || !CheatAreaHasSelection(id, CheatPanelState.scope)) return;
     const CheatRequest request = make_request(id);
     if (native_picker(id) && request.kind == UINT32_MAX) return;
     const int32_t result = CheatAreaPreviewSaved(&request, CheatPanelState.scope);
     CheatPanelSession.inline_preview = result >= 0;
-    if(id==10 && result>=0) farm_cache(&request,CheatPanelState.scope);
+    if((id==9 || id==10) && result>=0) {
+        CheatRequest detail=request;
+        if(id==9)detail.hours=shed_index;
+        farm_cache(&detail,CheatPanelState.scope);
+    }
+    preview_retry(result==-3);
     if (result == -3) set_outcome(id, SelectionBusy, 0);
+    else if(CheatPanelState.outcome==SelectionBusy) set_outcome(id, NoOutcome, 0);
 }
 
+static void refresh_area_preview(void) { refresh_area_preview_at(0); }
 static void record_area_result(uint32_t id, uint32_t result) {
     set_outcome(id, result ? Processed : Nothing, result);
     CheatPanelState.units = CheatAreaResultUnits();
     CheatPanelState.skipped = CheatAreaResultSkipped();
 }
 
+static void set_export_receipt(bool valid,float delta);
 static void apply_saved_range(const CheatRequest *request) {
     const uint32_t id = request->id, scope = CheatPanelState.scope;
     if (!CheatPanelSession.inline_preview) {
@@ -814,13 +846,27 @@ static void apply_saved_range(const CheatRequest *request) {
         if (CheatPanelSession.inline_preview) set_outcome(id, ReviewSelection, 0);
         return;
     }
+    CheatBalance before,after;
+    const bool sale=id==12 && request->kind==30 && read_cheat_balance(&before);
     const int32_t result = CheatAreaApplySaved(request, scope);
+    if(id==12) {
+        const bool measured=sale && result>0 && read_cheat_balance(&after);
+        set_export_receipt(measured,measured?after.current-before.current:0);
+    }
     if (result >= 0) {
         record_area_result(id,(uint32_t)result);
-        if(id==10) farm_cache(request,scope);
+        if(id==9 || id==10) farm_cache(request,scope);
     }
-    else if (result == -2) set_outcome(id, ReviewSelection, 0);
-    else if (result == -3) set_outcome(id, SelectionBusy, 0);
+    else if (result == -2) {
+        /* The service has already replaced its preview with the new target set. */
+        if(id==9 || id==10)farm_cache(request,scope);
+        set_outcome(id, ReviewSelection, 0);
+    } else if (result == -3) {
+        CheatPanelSession.inline_preview=false;
+        if(id==9 || id==10)farm_cache(NULL,scope);
+        set_outcome(id, SelectionBusy, 0);
+        preview_retry(true);
+    }
     else {
         CheatPanelSession.inline_preview = false;
         record_result(id, result, Processed);
@@ -863,6 +909,10 @@ static void finish_map_selection(uint32_t outcome) {
         return;
     }
     CheatPanelSession.inline_preview = true;
+    if (id==9 || id==10) {
+        const CheatRequest r=make_request(id);
+        farm_cache(&r,CheatPanelState.scope);
+    }
     set_outcome(id, NoOutcome, 0);
 }
 
@@ -945,9 +995,21 @@ static void approve_release(void) {
     record_result(17, CheatPeopleCount(0)>0 ? CheatApplyPeople(&request,0) : RunCheat(&request), Processed);
 }
 
+#include "classic.inc"
+static void set_export_receipt(bool valid,float delta){
+    Interaction *s=interactions(valid);
+    if(!s)return;
+    s->sale_read=valid && delta>=0 && delta<2147483648.0f;
+    if(s->sale_read)s->sale_net=(uint32_t)(delta+0.5f);
+}
 static void apply_action(uint32_t id, bool release) {
     if (id == 19) { apply_needs(); return; }
     CheatRequest request = make_request(id);
+    if (id==23 && (catalog_selected_flags()&32)) {
+        const int32_t hold=read_cheat(23,0,0,0);
+        if(hold<0 || !request.kind) {record_result(id,-1,Processed);return;}
+        request.flags=hold!=0;
+    }
     if (id == 17) {
         if (release) { request.flags = 2; request.hours = request.kind = 0; }
         else if ((!request.kind && !request.hours) || death_row_conflict()) { record_result(id, -1, Processed); return; }
@@ -975,30 +1037,25 @@ static void apply_action(uint32_t id, bool release) {
     }
     if (id == 17) return;
     if (is_inline_area(id)) {
-        if (CheatPanelSession.restore_selected) {
-            int32_t selected[4];
-            if (!CheatAreaSelectionBounds(id, CheatPanelState.scope, selected)) {
-                record_result(id, -1, Disabled);
-                return;
-            }
-            request.mode = CheatDisable;
-            request.left = selected[0]; request.top = selected[1];
-            request.right = selected[2]; request.bottom = selected[3];
-            CheatSelectionSnapshot selection;
-            request.target = CheatPanelState.scope == PointScope && CheatAreaExportSelection(id, &selection) ?
-                selection.target : UINT64_MAX;
-            record_result(id, RunCheat(&request), Disabled);
-            CheatPanelSession.restore_selected = false;
-            refresh_area_preview();
-        } else apply_saved_range(&request);
+        apply_saved_range(&request);
         return;
     }
     const int32_t result = RunCheat(&request);
+    if (id==23 && (catalog_selected_flags()&32)) {
+        record_result(id,result,Processed);
+        return;
+    }
     if (id == 6 && result > 0) {
         synchronize(current_world());
         CheatPanelState.open = true;
         select_action(id);
         CheatPanelState.variant = request.flags;
+    }
+    if (classic_switch(id)) {
+        const int32_t status=classic_read(id);
+        if (result<0 || status<=0) record_result(id,-1,Processed);
+        else record_result(id,result,Enabled);
+        return;
     }
     const bool persistent = (suite_inputs(id) & Switch) && ((id != 13 && id != 14 && id != 23 && id != 24) ||
         ((id == 13 || id == 14) && (request.hours || request.flags)) ||
@@ -1021,6 +1078,17 @@ static uint32_t fixed_hit(SuiteLayout layout, int32_t x, int32_t y) {
     return Blocked;
 }
 
+static Rect weather_links(SuiteLayout layout) {
+    Rect r=field_row(layout,(catalog_selected_flags()&64)?0:1);
+    r.height=22;
+    return r;
+}
+static Rect refresh_box(SuiteLayout layout) {
+    Rect r=button_row(layout);int32_t w=chinese()?52:76;
+    r.y-=50;r.height=22;r.x+=r.width-w;r.width=w;
+    return r;
+}
+
 static uint32_t suite_hit(Rect entry, int32_t x, int32_t y) {
     const SuiteLayout layout = suite_layout(entry);
     if (CheatAppearance.open) return appearance_hit(layout, x, y);
@@ -1037,7 +1105,7 @@ static uint32_t suite_hit(Rect entry, int32_t x, int32_t y) {
     if (contains(appearance_button(layout), x, y)) return OpenAppearance;
     const uint32_t navigation = catalog_hit(layout, x, y);
     if (navigation) return navigation;
-    if (contains(dock_reset_rect(layout), x, y)) return ResetEntry;
+    if (!catalog_current_action() || !catalog_detail_ready()) return Blocked;
     const uint32_t research = research_ui_hit(layout,x,y);
     if(research) return research;
     const uint32_t people = personnel_ui_hit(layout, x, y);
@@ -1056,13 +1124,22 @@ static uint32_t suite_hit(Rect entry, int32_t x, int32_t y) {
         if (contains(equal_button(tabs, 3, 2), x, y)) return NeedsFreezeTabHit;
     }
     if (id == 17 && contains(inmate_button(layout), x, y)) return SelectInmate;
-    const bool has_second = (suite_inputs(id) & Switch) || id == 17;
+    if (id==23) {
+        const uint32_t hit=related_hit(weather_links(layout),id,x,y);
+        if (hit)return hit;
+    }
+    if ((id==8 || (is_inline_area(id) && CheatAreaHasSelection(id,CheatPanelState.scope))) &&
+        contains(refresh_box(layout),x,y))return ClassicRefresh;
+    if(id==9) {
+        const uint32_t page=shed_nav_hit(layout,x,y);
+        if(page!=NoHit)return page;
+    }
     const Rect footer = button_row(layout);
-    if (contains(has_second ? equal_button(footer, 2, 0) : footer, x, y))
-        return ((id != 17 || CheatPanelState.inmate != UINT64_MAX) &&
-                (!is_inline_area(id) || CheatAreaHasSelection(id, CheatPanelState.scope)))
-            ? SuiteExecute : Blocked;
-    if (has_second && contains(equal_button(footer, 2, 1), x, y)) return id == 17 ? ReleaseInmate : SuiteDisable;
+    if (contains(footer,x,y)) {
+        const ClassicFooter actions=classic_footer(id,classic_read(id));
+        if (contains(actions.split?equal_button(footer,2,0):footer,x,y)) return actions.first;
+        return actions.split && contains(equal_button(footer,2,1),x,y)?actions.second:Blocked;
+    }
     if (id == 19) {
         const TextButtons controls = need_controls_layout(layout);
         if (contains(controls.boxes[0], x, y)) return SelectAllNeeds;
@@ -1104,6 +1181,11 @@ static void suite_activate(uint32_t hit) {
     enabled_invalidate();
     const uint32_t id = CheatPanelState.action;
     const SuiteLayout layout = suite_layout(entry_box());
+    if (hit!=SuiteExecute && hit!=Blocked) clear_classic_confirm();
+    if(id==9 && (hit==ShedPrevious || hit==ShedNext || hit==ClassicRefresh)) { shed_navigate(hit);return; }
+    if (hit==ClassicRefresh) { set_outcome(id,NoOutcome,0);refresh_area_preview();return; }
+    if (hit==ClassicCancel) { set_outcome(id,Cancelled,0); return; }
+    personnel_blur(hit);
     if (activate_appearance(hit)) return;
     if (catalog_activate(hit)) return;
     if (research_ui_activate(hit)) return;
@@ -1180,20 +1262,42 @@ static void suite_activate(uint32_t hit) {
                 break;
             case OpenSearch: search_open(selector_box(layout), id); break;
             case OpenOptions: CheatPanelState.field = FixedOpen; break;
-            case SetNumber: CheatPanelState.field = NumberReplace; break;
+            case SetNumber: {
+                Interaction *state=interactions(true);
+                if(state){state->old_number=CheatPanelState.quantity;state->number_saved=true;}
+                CheatPanelState.field = NumberReplace; break;
+            }
             case ToggleHold: CheatPanelState.variant ^= 1; break;
             case SelectInmate: choose_inmate(); break;
             case ConfirmRelease: approve_release(); break;
             case CancelRelease: CheatPanelState.release_confirm = false; break;
-            case ReleaseInmate: case SuiteExecute: apply_action(id, hit == ReleaseInmate); break;
-            case SuiteDisable:
-                if (is_inline_area(id)) CheatPanelSession.restore_selected = !CheatPanelSession.restore_selected;
-                else if (id == 19) restore_frozen_needs();
-                else {
-                    CheatRequest request = make_request(id);
-                    request.mode = CheatDisable;
-                    record_result(id, RunCheat(&request), Disabled);
+            case ReleaseInmate: apply_action(id,true); break;
+            case SuiteExecute:
+                if (!classic_problem(id) && (!(classic_switch(id)||id==11) || classic_read(id)==0) && accept_classic(id)) {
+                    apply_action(id,false);
+                    receipt_result();
                 }
+                break;
+            case SuiteDisable:
+                if (is_inline_area(id)) {
+                    CheatRequest r;
+                    if (!selected_rule(&r)) { record_result(id,-1,Processed);break; }
+                    const int32_t before=RunCheat(&r);
+                    if (before<=0) { record_result(id,before,Processed); break; }
+                    r.mode=CheatDisable;
+                    const int32_t result=RunCheat(&r);
+                    refresh_area_preview();
+                    if (result<0 || classic_read(id)!=0) record_result(id,-1,Processed);
+                    else record_result(id,result,Disabled);
+                } else if (id==19) restore_frozen_needs();
+                else if (classic_switch(id) && classic_read(id)>0) {
+                    CheatRequest r=make_request(id);
+                    r.mode=CheatDisable;
+                    const int32_t result=RunCheat(&r);
+                    if (result<0 || classic_read(id)!=0) record_result(id,-1,Processed);
+                    else record_result(id,result,Disabled);
+                }
+                receipt_result();
                 break;
         }
     }
@@ -1218,6 +1322,16 @@ static bool suite_keys(void) {
         if (previous != CheatPanelState.option) refresh_area_preview();
         return handled;
     }
+    if (extended_list_focused()) return true;
+    if (KeysPressed[0x1b] && classic_confirming(CheatPanelState.action)) {
+        clear_classic_confirm();set_outcome(CheatPanelState.action,Cancelled,0);return true;
+    }
+    if (KeysPressed[0x1b] && extended_cancel_confirmation()) return true;
+    if (catalog_nav_keys()) return true;
+    if (!catalog_current_action() || !catalog_detail_ready()) {
+        if (KeysPressed[0x1b]) { activate(ClosePanel); return true; }
+        return false;
+    }
     if (personnel_ui_keys()) return true;
     if (grouped_keys()) return true;
     if (extended_keys()) return true;
@@ -1225,9 +1339,13 @@ static bool suite_keys(void) {
     if (KeysPressed[0x1b]) {
         if (field) {
             CheatPanelState.field = NumberIdle;
-            if (field == NumberEditing) refresh_area_preview();
+            if (field == NumberEditing) {
+                Interaction *state=interactions(false);
+                if (state && state->number_saved) CheatPanelState.quantity=state->old_number;
+                refresh_area_preview();
+            }
         }
-        else CheatPanelState.open = false;
+        else activate(ClosePanel);
         return true;
     }
     if (field != NumberEditing && field != NumberReplace) return false;
@@ -1318,7 +1436,8 @@ static bool draw_wrapped_label(Rect box, const uint32_t *text, uint32_t length, 
 
 static void offer_text_tooltip(Rect box, const uint32_t *text, uint32_t length, int32_t size) {
     if (!contains(box, READ(int32_t, Input, 0x154), READ(int32_t, Input, 0x158))) return;
-    TextTooltip *tip = &CheatTextTooltip;
+    TextTooltip *tip = catalog_tooltip();
+    if (!tip) return;
     const uint32_t count = length < COUNT(tip->title) ? length : COUNT(tip->title) - 1;
     for (uint32_t i = 0; i < count; ++i) tip->title[i] = text[i];
     tip->title[count] = 0;
@@ -1327,8 +1446,8 @@ static void offer_text_tooltip(Rect box, const uint32_t *text, uint32_t length, 
 }
 
 static void draw_text_tooltip(void) {
-    const TextTooltip *tip = &CheatTextTooltip;
-    if (!tip->title[0]) return;
+    const TextTooltip *tip = catalog_tooltip();
+    if (!tip || !tip->title[0]) return;
     const int32_t view = READ(int32_t, Viewport, 0x20), height = READ(int32_t, Viewport, 0x24);
     const int32_t size = tip->size, pitch = size + 5;
     const uint32_t length = text_length(tip->title);
@@ -1372,7 +1491,26 @@ static void fit_label(Rect box, const uint32_t *text, uint32_t ink, int32_t size
     const float natural = text_width(text, length, (float)size);
     if (natural > limit) {
         if (draw_wrapped_label(box, text, length, ink, size, left)) return;
+        /* Only overflowing labels adapt. Preserve the full-size hover text,
+         * never expand a control's hit box, and remeasure before painting.
+         * Prefer a modest single-line fit over tiny captions or ellipses. */
         offer_text_tooltip(box, text, length, size);
+        const int32_t minimum = 11;
+        if (size > minimum) {
+            const int32_t single = (int32_t)((float)size * limit / natural);
+            if (single >= minimum) {
+                const float width = text_width(text, length, (float)single);
+                if (width <= limit) {
+                    draw_measured_line(box, text, width, ink, single, left);
+                    return;
+                }
+            }
+            const int32_t two = dock_min(size - 1, (box.height - 1) / 2);
+            if (two >= minimum && single * 2 + 1 >= minimum) {
+                if (draw_wrapped_label(box, text, length, ink, two, left)) return;
+                if (two > minimum && draw_wrapped_label(box, text, length, ink, minimum, left)) return;
+            }
+        }
     }
     draw_label_line(box, text, length, natural, ink, size, left);
 }
@@ -1464,6 +1602,19 @@ static void draw_tab(SuiteLayout layout, uint32_t index, bool active) {
 
 static void result_summary(uint32_t *text, uint32_t id, bool preview, uint32_t targets, uint32_t units, uint32_t skipped) {
     uint32_t *out = text;
+    if (id==12 && catalog_selected_kind()==30) {
+        const bool zh=chinese();
+        const Interaction *s=interactions(false);
+        copy_text(&out,preview?(zh?U"待售 ":U"Eligible "):(zh?U"已出售 ":U"Sold "));
+        copy_count(&out,targets);
+        copy_text(&out,preview?(zh?U"  预估原价 $":U"  Est. base $"):(zh?U"  原价 $":U"  Base $"));
+        copy_count(&out,units);
+        if(!preview && s && s->sale_read) {
+            copy_text(&out,zh?U"  余额增加 $":U"  Net +$");copy_count(&out,s->sale_net);
+        }
+        if(skipped){copy_text(&out,zh?U"  跳过 ":U"  Skipped ");copy_count(&out,skipped);}
+        *out=0;return;
+    }
     if (id == 10) {
         if (chinese()) {
             copy_text(&out, preview ? U"可启动 " : U"已启动 ");
@@ -1603,7 +1754,7 @@ static const uint32_t *describe_field(uint32_t id, uint32_t kind) {
         return chinese() ? U"数量" : U"Quantity";
     }
     switch (id) {
-            case 9: return chinese() ? U"物资类型" : U"Supplies";
+        case 9: return chinese() ? U"通用种子" : U"Seed list";
         case 15: return chinese() ? U"岗位" : U"Role";
         case 16: case 17: return chinese() ? U"安保类别" : U"Security";
         case 18: return chinese() ? U"课程" : U"Course";
@@ -1632,7 +1783,7 @@ static const uint32_t *selected_option(uint32_t id, uint32_t *text, uint32_t cap
         if (option) return event_caption(text, capacity, CheatEventName(option));
         return chinese() ? U"暂停随机事件" : U"Pause random events";
     } else if (option < fixed_choice_count(id)) return caption(fixed_choice(id, option));
-    return chinese() ? U"暂无可选项目" : U"No available choice";
+    return chinese() ? U"暂无可选项目" : U"None available";
 }
 
 static void draw_field(SuiteLayout layout, uint32_t id, uint32_t kind, uint32_t index) {
@@ -1646,7 +1797,8 @@ static void draw_field(SuiteLayout layout, uint32_t id, uint32_t kind, uint32_t 
         const TextButtons buttons = kind == FieldScope ? scope_buttons(value, 13) : mode_buttons(value, id);
         for (uint32_t i = 0; i < count; ++i) {
             const bool available = kind != FieldScope || CheatAreaScopeAvailable(id, i + 1);
-            const bool selected = kind == FieldScope ? CheatPanelState.scope == i + 1 : CheatPanelState.variant == i;
+            const bool selected = kind == FieldScope ? CheatPanelState.scope == i + 1 &&
+                CheatAreaHasSelection(id,i+1) : CheatPanelState.variant == i;
             const Caption *title = kind == FieldScope ? &scope_labels[i] : mode_option(id, i);
             surface_button(buttons.boxes[i], caption(title), selected, available, false, buttons.font);
         }
@@ -1814,8 +1966,8 @@ static void draw_inline_range(SuiteLayout layout, uint32_t id) {
         result_summary(totals, id, true, CheatAreaCount(), CheatAreaUnits(), CheatAreaSkipped());
         text = totals;
     } else if (selected) text = chinese() ? U"范围已选，待更新预览" : U"Range selected. Update the preview.";
-    fit_label((Rect){controls.x, controls.y - 51, controls.width, 30}, text, selected ? AccentInk : MutedInk, 13, true);
-    if (selected && layout.field_height >= 30) {
+    fit_label((Rect){controls.x, controls.y - 49, controls.width-(selected?refresh_box(layout).width+3:0), 25}, text, selected ? AccentInk : MutedInk, 13, true);
+    if (selected && layout.field_height >= 30 && id!=9 && id!=10) {
         uint32_t coordinates[64], *out = coordinates;
         copy_text(&out, caption(&scope_labels[scope - 1]));
         if (scope != WholeScope) {
@@ -1836,6 +1988,17 @@ static void draw_inline_range(SuiteLayout layout, uint32_t id) {
 }
 
 static const uint32_t *action_detail_text(uint32_t id) {
+    if(id==3)return chinese()?U"只免新工单费用，材料另设。":U"New orders only. Materials are separate.";
+    if(id==5)return chinese()?U"全图免最小面积，物品要求按房间另设。":U"Global size waiver. Set room items separately.";
+    if(id==9)return catalog_selected_kind()?(chinese()?U"按每间余量和箱位补充。":U"Per shed, subject to space."):(chinese()?U"通用种子清单，按每间余量补充。":U"All seed types. Limit per shed.");
+    if(id==12)return catalog_selected_kind()==30?(chinese()?U"出售未被领取的出口货物。":U"Sell unclaimed exports."):
+        (chinese()?U"仅移走未被领取的垃圾。":U"Clear unclaimed garbage.");
+    if(id==22)return CheatPanelState.option<2?(chinese()?U"取消规则后恢复原有门锁。":U"Undo restores prior door modes."):
+        (chinese()?U"只操作一次，保留原有门锁。":U"One movement. Locks stay unchanged.");
+    if(id==23)return (catalog_selected_flags()&64)?(chinese()?U"保持当前天气，直到关闭。":U"Hold the current weather until disabled."):
+        (chinese()?U"立即切换一次天气。":U"Change the weather once.");
+    if(id==24)return (catalog_selected_flags()&64)?(chinese()?U"只暂停新事件，进行中的事件继续。":U"Stops new events. Current events continue."):
+        (chinese()?U"选择事件，确认后触发。":U"Choose an event and confirm to start.");
     if (id == 4) {
         if (catalog_selected_kind() == 1)
             return chinese() ? U"免除供电连接要求。" : U"Bypass power connection requirements.";
@@ -1845,13 +2008,27 @@ static const uint32_t *action_detail_text(uint32_t id) {
     return caption(&actions[id - 1].detail);
 }
 
+static void draw_expansion_summary(SuiteLayout l) {
+    const Byte *w=CheatPanelState.world;
+    if (!w || w!=current_world())return;
+    const uint32_t side=make_request(6).kind;
+    const int32_t width=READ(int32_t,w,0x60),height=READ(int32_t,w,0x64);
+    const int32_t parcel=READ(int32_t,w,side<=2?0x70:0x74)/2;
+    if (width<=0 || height<=0 || parcel<=0 || parcel>32768)return;
+    uint32_t line[84],*out=line;
+    copy_count(&out,width); *out++=0xd7;copy_count(&out,height);
+    copy_text(&out,U"  →  ");copy_count(&out,width+(side<=2?parcel:0));*out++=0xd7;
+    copy_count(&out,height+(side>2?parcel:0));*out=0;
+    const Rect row=field_row(l,0),footer=button_row(l);
+    const int32_t y=row.y+row.height+(l.detail.width<340?25:5);
+    if (y+20<=footer.y-24) fit_label((Rect){row.x,y,row.width,20},line,AccentInk,13,false);
+}
+
 static void draw_detail(SuiteLayout layout) {
     const uint32_t id = CheatPanelState.action;
     const Action *action = &actions[id - 1];
     const Rect pane = layout.detail;
-    fit_label((Rect){pane.x, pane.y, pane.width, 25},
-              needs_action(id) ? (chinese() ? U"人员需求" : U"People's needs") :
-              catalog_title(id, caption(&action->title)), Ink, 17, true);
+    draw_classic_title((Rect){pane.x,pane.y,pane.width,25},catalog_title(id,caption(&action->title)));
     const bool picked = id == 17 && CheatPanelState.inmate != UINT64_MAX;
     if (id == 17) {
         const Rect button = inmate_button(layout);
@@ -1876,7 +2053,7 @@ static void draw_detail(SuiteLayout layout) {
             surface_button(equal_button(tab_row, COUNT(tabs), i), caption(&tabs[i]), tab_id == id,
                            has_cheat(tab_id), false, 13);
         }
-    } else
+    } else if(layout.field_top>=43)
         fit_label((Rect){pane.x, pane.y + 26, pane.width, layout.field_top - 28},
                   action_detail_text(id), MutedInk, 13, true);
 
@@ -1884,14 +2061,47 @@ static void draw_detail(SuiteLayout layout) {
     const uint32_t count = field_list(id, fields);
     for (uint32_t index = 0; index < count; ++index) draw_field(layout, id, fields[index], index);
     if (id == 19) draw_need_checklist(layout);
-    if (id == 10) draw_farm_diagnostics(layout);
+    if (id>=8 && id<=10) draw_farm_diagnostics(layout);
+    if (id==8 || (is_inline_area(id) && CheatAreaHasSelection(id,CheatPanelState.scope)))
+        surface_button(refresh_box(layout),chinese()?U"刷新":U"Refresh",false,true,false,12);
     const bool inline_area = is_inline_area(id);
     if (inline_area) draw_inline_range(layout, id);
 
     const Rect footer = button_row(layout), feedback = {footer.x, footer.y - 24, footer.width, 22};
-    if (CheatPanelSession.restore_selected)
-        fit_label(feedback, id == 11 ? (chinese() ? U"仅恢复与选区一致的植物保护规则" : U"Restore the plant rule matching this exact range") :
-                  (chinese() ? U"应用后仅恢复当前所选范围" : U"Apply to restore only the selected range"), AccentInk, 13, true);
+    const int32_t active=classic_read(id);
+    const ClassicFooter footer_action=classic_footer(id,active);
+    const uint32_t *problem=classic_problem(id);
+    if (classic_switch(id)) {
+        const int32_t top=pane.y+layout.field_top+(id==23?29:0);
+        const int32_t h=feedback.y-top;
+        Rect stripe={pane.x,top+(h>32?(h-32)/2:0),pane.width,h<32?h:32};
+        if (id==3 && h>=56) {
+            const CheatRequest r={58,CheatRead,0,0,-1,-1,-1,-1,UINT64_MAX,0,0};
+            const int32_t m=RunExtendedCheat(&r);
+            stripe.y=top;
+            if(m>=0)fit_label((Rect){pane.x,top+34,pane.width,19},m?(chinese()?U"墙地免材料已开启":U"Free materials on"):(chinese()?U"墙地仍需材料":U"Walls and floors need supplies"),MutedInk,12,true);
+        }
+        if (stripe.height>=16) {
+            quad(stripe,0xff303a42);
+            quad((Rect){stripe.x,stripe.y,3,stripe.height},active>0?GoodInk:MutedInk);
+            fit_label((Rect){stripe.x+9,stripe.y,stripe.width-14,stripe.height},
+                active<0?(chinese()?U"无法读取状态":U"Status unavailable"):active?(chinese()?U"当前已开启":U"Currently on"):
+                (chinese()?U"当前已关闭":U"Currently off"),active>0?GoodInk:MutedInk,14,true);
+        }
+    }
+    if (id==6) draw_expansion_summary(layout);
+    if (id==23) related_draw(weather_links(layout),23);
+    if (classic_confirming(id)) fit_label(feedback,
+        id==6?(chinese()?U"拓展后无法撤销，请核对方向":U"Check direction. Cannot undo"):
+        id==24?(chinese()?U"确认触发这个事件？":U"Start this event now?"):
+        id==15 || id==16?(chinese()?U"确认一次增加这些人员？":U"Add this many people?"):
+        (chinese()?U"将处理全图，请核对目标数":U"Whole map. Check target count"),WarningInk,13,true);
+    else if (problem && (!inline_area || CheatAreaHasSelection(id,CheatPanelState.scope)) &&
+             CheatPanelState.outcome==NoOutcome && !(id==11 && active>0)) fit_label(feedback,problem,WarningInk,13,true);
+    else if ((id==11 || id==22) && active>0 && CheatPanelState.outcome==NoOutcome) {
+        fit_label(feedback,id==11?(chinese()?U"此选区已受保护":U"This area is protected"):
+            (chinese()?U"选区内有门锁规则":U"Door overrides in range"),GoodInk,13,true);
+    }
     else if (id == 17 && death_row_conflict()) fit_label(feedback, caption(&death_row_hint), WarningInk, 13, true);
     else if (CheatPanelState.field == NumberEditing || CheatPanelState.field == NumberReplace)
         fit_label(feedback, caption(&edit), AccentInk, 13, true);
@@ -1907,19 +2117,20 @@ static void draw_detail(SuiteLayout layout) {
         *out = 0;
         fit_label(feedback, text, status == -2 || status > 0 ? GoodInk : MutedInk, 13, true);
     }
+    else if(id==9)fit_label(feedback,chinese()?U"仅补所选品种，作用于全部所选小屋":U"One type · All selected sheds",MutedInk,12,true);
     else if (is_searchable(id)) fit_label(feedback, caption(&search_label), MutedInk, 13, true);
     else if ((action->inputs & SelectArea) && !picked && !inline_area) fit_label(feedback, caption(&ask_scope), MutedInk, 13, true);
 
-    const bool second = (suite_inputs(id) & Switch) || id == 17;
-    surface_button(second ? equal_button(footer, 2, 0) : footer, caption(&apply_label), false,
-                   has_cheat(id) && (id != 17 || (picked && !death_row_conflict())) &&
-                   (!inline_area || CheatAreaHasSelection(id, CheatPanelState.scope)), false, 14);
-    if (second) {
-        const Caption *secondary = id == 17 ? &release_inmate : inline_area ? &restore_range : &clear_all;
-        surface_button(equal_button(footer, 2, 1), caption(secondary), inline_area && CheatPanelSession.restore_selected,
-                       has_cheat(id) && (id != 17 || picked) &&
-                       (!inline_area || CheatAreaHasSelection(id, CheatPanelState.scope)), false, 14);
+    uint32_t start[48],*cursor=start;
+    const uint32_t *primary=footer_action.primary;
+    if(id==10 && CheatPanelSession.inline_preview && CheatAreaCount()) {
+        copy_text(&cursor,chinese()?U"启动 ":U"Start ");copy_count(&cursor,CheatAreaCount());
+        copy_text(&cursor,chinese()?U" 台":U" devices");*cursor=0;primary=start;
     }
+    surface_button(footer_action.split?equal_button(footer,2,0):footer,primary,
+                   classic_confirming(id),footer_action.first!=Blocked,false,14);
+    if(footer_action.split) surface_button(equal_button(footer,2,1),footer_action.secondary,false,
+                   footer_action.second!=Blocked,false,14);
 }
 
 static void draw_release(SuiteLayout layout) {
@@ -1962,14 +2173,14 @@ static void draw_suite(Rect entry) {
     draw_appearance_button(layout);
     surface_button((Rect){box.x + box.width - 42, box.y + 8, 32, 28}, U"×", false, true, false, 18);
     const uint32_t extension = extended_current();
-    surface_button(dock_reset_rect(layout), caption(&reset_entry), false, true, false, 12);
-    if (research_ui_draw(layout)) {}
+    if (!catalog_current_action() || !catalog_detail_ready()) draw_catalog_empty(layout);
+    else if (research_ui_draw(layout)) {}
     else if (personnel_ui_draw(layout)) {}
     else if (grouped_draw(layout)) {}
     else if (extension) draw_extended_detail(layout, extension);
     else draw_detail(layout);
     if (CheatAppearance.open || CheatPanelState.release_confirm || search_active() ||
-        CheatPanelState.field == FixedOpen || CheatPanelSession.category_menu) CheatTextTooltip.title[0] = 0;
+        CheatPanelState.field == FixedOpen || CheatPanelSession.category_menu) CheatCatalogState->tooltip.title[0] = 0;
     if (CheatAppearance.open) draw_appearance_menu(layout);
     else if (CheatPanelState.release_confirm) draw_release(layout);
     else if (search_active()) draw_search(selector_box(layout));
@@ -1980,6 +2191,7 @@ static void draw_suite(Rect entry) {
 #include "search.inc"
 #include "personnel_ui.inc"
 #include "research_ui.inc"
+#include "context.inc"
 
 
 

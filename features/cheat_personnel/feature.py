@@ -36,7 +36,7 @@ SYMBOLS = {
     'NativeIsAttending': 0x6DBAA0,
     'NativeFinishPresentation': 0x6E2150,
 }
-PEOPLE_EXPORTS = ('CheatSelectPeople', 'CheatPeopleCount', 'CheatSelectedPerson', 'CheatApplyPeople', 'CheatPeopleNeeds', 'CheatPeopleNeedsBatch', 'CheatPeopleCourses', 'CheatPeopleNeedActive', 'CheatBatchPeople', 'CheatPickPerson', 'CheatCommitPeopleSelection')
+PEOPLE_EXPORTS = ('CheatSelectPeople', 'CheatPeopleCount', 'CheatSelectedPerson', 'CheatSelectedPeople', 'CheatApplyPeople', 'CheatPeopleNeeds', 'CheatPeopleNeedsBatch', 'CheatPeopleCourses', 'CheatPeopleNeedActive', 'CheatBatchPeople', 'CheatPickPerson', 'CheatCommitPeopleSelection')
 EXPORTS = ('SavePersonnelSettings', 'LoadPersonnelSettings', 'BindPersonnelSettings', 'CheatPersonnel', 'CheatUpdateNeeds', 'CheatCourseGradeScore', 'CheatPickInmate', 'CheatInmateCaption') + PEOPLE_EXPORTS
 
 

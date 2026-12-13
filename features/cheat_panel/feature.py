@@ -35,6 +35,7 @@ NATIVE = {
     "NativeCourseCaption": 0x6E4840,
     "FreeCourseCaption": 0xF3BB0,
     "ReadExtendedStockHover": 0x1CB500,
+    "PanelIsDoor": AREA_NATIVE["IsDoorKind"],
     "CheatTransformerVtable": POWER_NATIVE["TransformerVtable"],
     "CheatNativeFootprint": AREA_NATIVE["CheatNativeFootprint"],
     "WaitForExtendedUpdate": 0x185390,
@@ -70,7 +71,6 @@ def apply(image, area_symbols, add_funds, suite_symbols=None):
         "CheatPanelState": image.add_zeroed_state(128),
         "CheatPanelSession": image.add_zeroed_state(368),
         "CheatCategoryLayout": image.add_zeroed_state(72),
-        "CheatTextTooltip": image.add_zeroed_state(420),
         "CheatExtendedState": image.add_zeroed_state(8),
         "CheatCatalogState": image.add_zeroed_state(8),
         "CheatPersonnelUI": image.add_zeroed_state(8),
@@ -97,11 +97,6 @@ def apply(image, area_symbols, add_funds, suite_symbols=None):
 
 
 if __name__ == "__main__":
-    import argparse
-    from features.multicore_circuits.build_thunks import export
+    from features.multicore_circuits.build_thunks import export_object_cli
 
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("object_file", type=Path)
-    parsed = parser.parse_args()
-    payload = export(parsed.object_file.read_bytes(), PROCEDURES)
-    (HERE / "thunks.json").write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    export_object_cli(__doc__, HERE / "thunks.json", PROCEDURES)

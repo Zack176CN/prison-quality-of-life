@@ -1,10 +1,10 @@
 """Link the verified action backends to the shared native cheat request."""
 
-import argparse
 import importlib
 import json
 from pathlib import Path
 import struct
+import re
 
 
 HERE = Path(__file__).resolve().parent
@@ -36,6 +36,8 @@ def prepare(image, optional_bindings):
     selectors = {}
     rejected = image.add_code(lambda _: b'\x83\xc8\xff\xc3')  # Return -1 to an unavailable backend.
     available = set()
+    extended = {int(code): target for code, target in re.findall(
+        r'^SYSTEM\((\d+),\s*(\w+),', (HERE / "systems.inc").read_text(encoding="utf-8"), re.M)}
     for group, name in (('economy_rules', 'CheatEconomyRule'), ('power', 'CheatPowerRule'),
                         ('people_rules', 'CheatPeopleRule')):
         module = importlib.import_module(f'features.cheat_{group}.feature')
@@ -56,6 +58,10 @@ def prepare(image, optional_bindings):
         else:
             entry, ids = module.prepare(image, exports=selectors), module.AVAILABLE
         kinds = set(ids)
+        for code in kinds - set(owned):
+            if extended.get(code) != name:
+                raise ValueError(f"Unregistered action {code} in {group}")
+        kinds.intersection_update(owned)
         if not kinds or not kinds <= set(owned):
             raise ValueError(f'Invalid available IDs for the {group} cheats')
         bindings[name] = entry
@@ -77,11 +83,7 @@ def prepare(image, optional_bindings):
     return link_payload(image, payload, bindings) | selectors | {'CheatAvailable': bindings['CheatAvailable']}
 
 
-if __name__ == '__main__':
-    from features.multicore_circuits.build_thunks import export
+if __name__ == "__main__":
+    from features.multicore_circuits.build_thunks import export_object_cli
 
-    cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('object_file', type=Path)
-    args = cli.parse_args()
-    payload = export(args.object_file.read_bytes(), (EXPORT, 'RunExtendedCheat'))
-    (HERE / 'services.json').write_text(json.dumps(payload, indent=2) + '\n', encoding='utf-8')
+    export_object_cli(__doc__, HERE / "services.json", (EXPORT, "RunExtendedCheat"))
