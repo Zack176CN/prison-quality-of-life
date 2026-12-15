@@ -1,7 +1,10 @@
-﻿生活与质量更新 1.6.21   |   Prison Quality of Life 1.6.21
+生活与质量更新 1.6.22   |   Prison Quality of Life 1.6.22
 《监狱建筑师》Windows Steam x64 · 10630057
 简体中文在前。按 Ctrl+F 搜索 “ENGLISH GUIDE” 可到英文部分。
 For English, search for “ENGLISH GUIDE” and go to the next match.
+
+图文教程从同目录 Guide/01.png 开始。图中的目录仅为示例。
+Open Guide/01.png beside this file for the illustrated guide. The folder shown is an example.
 
 下载与反馈 / Downloads and support
 Steam Workshop    https://steamcommunity.com/sharedfiles/filedetails/?id=3843268843
@@ -11,7 +14,17 @@ Issues            https://github.com/Zack176CN/prison-quality-of-life/issues
 
 简体中文使用指南
 =====================================================
-1.6.21 的重点是重做游戏内作弊面板。现在可以从地图对象找相关操作，或按 F3 直接查找。23 个系统下有 60 个分区。312 个可搜索的功能名称归入 228 个入口，相关设置会在同一页打开。本文可用 Ctrl+F 按名称查找。
+订阅后还需手动应用。 备份监狱，等待下载完成并退出游戏。打开 Prison QoL.exe，核对目录后勾选功能，点「应用」。只想改善经营时，保留「作弊」关闭。「全选」会包含作弊。
+
+1.6.22 安装状态与诊断
+
+• 顶部区分尚未应用、需要升级、有待应用的改动和已验证。「复查当前目录」从磁盘重读，未应用的勾选会被丢弃。
+• 点「状态与诊断」查看实际写入的功能和备份状态。点「打开管理器目录」找随包指南。导出的文本只保存在本机，不含账号、路径或存档。可先自行查看再决定是否分享。
+• 本版沿用 1.6.21 游戏补丁。管理器版本表示打开的程序版本。已验证且选项不变时可以直接启动。若发现旧补丁，核对选项后重新应用。
+• 验收示例：勾选「地图物件取样」，应用后从 Steam 启动，载入备份监狱，将鼠标移到椅子上按中键。若已修改快捷键，用自定义键。建造栏应定位同款椅子，右键取消。
+• 遇到文件占用时请关闭游戏和其他管理器，等 Steam 完成更新再复查。切换补丁前完成相关施工并等加派车离开。退订前保存退出，点「恢复原文件」，复查应显示未启用。还原不会撤销已保存的游戏操作。
+
+1.6.21 重构的游戏内作弊面板继续可用。现在可以从地图对象找相关操作，或按 F3 直接查找。23 个系统下有 60 个分区。312 个可搜索的功能名称归入 228 个入口，相关设置会在同一页打开。本文可用 Ctrl+F 按名称查找。
 想马上试用时，先保存并退出游戏，打开 Prison QoL.exe，进入「作弊」并勾选「启用游戏内作弊工具」。点击「应用」，成功后从 Steam 启动并载入一份另存的监狱。点击地图下方的「作弊」，按 F3 查找「免费建造」，开启后再提交新的建造工单。
 
 一、获取和安装
@@ -28,7 +41,7 @@ Issues            https://github.com/Zack176CN/prison-quality-of-life/issues
 
 二、升级、兼容与恢复
 =====================================================
-• 保留游戏安装目录内的 Prison QoL Backup。升级时关闭游戏，打开新版程序，核对沿用的选项并重新应用。Steam 验证文件或更新后也应复查。遇到未识别版本或其他程序改动时先暂停，检查路径、构建号和其他补丁。
+• 保留游戏安装目录内的 Prison QoL Backup。升级时关闭游戏，打开新版程序，复查并按提示应用。Steam 验证文件或更新后也应复查。遇到未识别版本或其他程序改动时先暂停，检查路径、构建号和其他补丁。
 • 要停用持续作弊，请在原监狱内解除相关规则并保存。要完全还原，先退出游戏，点击「恢复原文件」，再按需退订。此操作恢复首次应用前的原版或 Tyr 程序。已结算的交易、清除的物件、扩建的地图等需用之前另存的监狱回退。
 • 切换 Tyr 士气功能时，若已经应用本补丁，请先恢复原文件。再用 Tyr 1.5.0 取消 Staff death morale penalty fades 并应用。重开 Prison QoL.exe，选择本补丁的士气衰减与其他需要的功能，重新应用。两个版本的士气衰减不能叠加。
 • 安全软件出现告警时，暂停运行，保留检测名称、文件路径和日志。请勿关闭防护或恢复隔离文件。反馈问题时请提供补丁版本、游戏版本、所选功能和复现步骤，隐去私人路径及个人信息。
@@ -435,7 +448,17 @@ Issues            https://github.com/Zack176CN/prison-quality-of-life/issues
 
 ENGLISH GUIDE
 =====================================================
-Version 1.6.21 rebuilds the in-game Cheats panel. Click a map object to find related commands, or press F3 to search. There are 23 systems and 60 sections. The 312 searchable names lead to 228 entries because related settings share a page. Use Ctrl+F to find any of them in this guide.
+Subscribing alone does not activate patches. Back up your prison, finish downloading and quit the game. Open Prison QoL.exe, check the folder, select features and click Apply. Cheats are optional and off by default. Select all includes cheats.
+
+1.6.22 installation status and diagnostics
+
+• The header distinguishes clean, outdated, pending and verified installations. Recheck current folder reads the game from disk and discards unsaved selections.
+• Open Status & report to see installed features and backup status. Manager folder opens the directory containing this guide. Save report writes a local text file without paths, accounts or saves. Review it before sharing.
+• This version uses the same game patches as 1.6.21. The number identifies the manager you opened. Launch directly if verified and unchanged. When prompted to upgrade, review the detected options and apply again.
+• Try Map object picker. Apply it and launch through Steam. Load a spare prison, hover over an installed chair and press the middle mouse button or your custom key. The build menu should select that chair. Right-click to cancel.
+• File in use? Close the game and other managers, wait for Steam updates and recheck. Finish affected jobs and let extra trucks leave before disabling their patches. Before unsubscribing, save, quit and use Restore original. Recheck for no active patches. Changes already saved in your prison remain.
+
+The redesigned 1.6.21 Cheats panel remains available. Click a map object to find related commands, or press F3 to search. There are 23 systems and 60 sections. The 312 searchable names lead to 228 entries because related settings share a page. Use Ctrl+F to find any of them in this guide.
 To try it now, save and quit the game. Open Prison QoL.exe, go to Cheats, select Enable in-game cheat tools and click Apply. Once confirmed, start the game through Steam and load a copy of a prison. Click Cheats at the bottom of the map, press F3, search for Free construction and enable it before placing a new order.
 
 1. Download and install
@@ -452,7 +475,7 @@ If you already see Prison QoL.exe beside this guide, start at step 1.
 
 2. Updates, compatibility and recovery
 =====================================================
-• Keep Prison QoL Backup in the game folder. To upgrade, close the game, open the new manager, review inherited choices and apply again. Recheck after a Steam update or file verification. If the build or an external change is unrecognized, stop and check the path, build number and other patches.
+• Keep Prison QoL Backup in the game folder. To upgrade, close the game, open the new manager, recheck and apply when prompted. Recheck after a Steam update or file verification. If the build or an external change is unrecognized, stop and check the path, build number and other patches.
 • To stop ongoing cheats, clear the relevant rules in that prison and save. For a full uninstall, quit the game, click Restore original file and then unsubscribe if desired. This restores the original stock or Tyr executable. To undo transactions, removals or land changes that already happened, load your earlier prison copy.
 • To switch morale fixes, first restore the original file if QoL is installed. In Tyr 1.5.0 uncheck Staff death morale penalty fades and apply. Reopen Prison QoL.exe, select the QoL morale option and your other features, then apply again. Only one morale fix can be active.
 • If security software raises an alert, stop and keep the detection name, path and log. Leave protection on and quarantined files in quarantine. For support, include the patch version, game build, enabled features and steps to reproduce. Redact private paths and personal information.

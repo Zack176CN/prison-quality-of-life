@@ -106,10 +106,11 @@ namespace PrisonQoL
                 Text = PatchTitle, ForeColor = Ink, Font = new Font(Font.FontFamily, 18F, FontStyle.Bold),
                 Location = new Point(0, 0), AutoSize = true
             });
-            headingText.Controls.Add(new Label {
-                Text = "勾选功能并应用，之后可直接从 Steam 启动游戏。", ForeColor = Muted,
-                Location = new Point(1, 34), AutoSize = true
-            });
+            setupHint = new Label {
+                ForeColor = Accent, AutoEllipsis = true, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                Location = new Point(1, 34), Size = new Size(headingText.ClientSize.Width - 2, 26)
+            };
+            headingText.Controls.Add(setupHint);
             heading.Controls.Add(headingText, 1, 0);
             languageButton = CreateButton("English", false, "globe");
             languageButton.AccessibleName = "切换语言";
@@ -183,11 +184,18 @@ namespace PrisonQoL
                 Margin = new Padding(1, 4, 1, 2)
             };
             var guidance = new TableLayoutPanel {
-                ColumnCount = 2, RowCount = 1, Dock = DockStyle.Fill, Margin = Padding.Empty
+                ColumnCount = 3, RowCount = 1, Dock = DockStyle.Fill, Margin = Padding.Empty
             };
             guidance.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             guidance.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 112F));
+            guidance.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130F));
             guidance.Controls.Add(note, 0, 0);
+            setupButton = CreateButton(String.Empty, false);
+            setupButton.Name = "setup-status";
+            setupButton.Margin = new Padding(5, 6, 0, 6);
+            setupButton.Dock = DockStyle.Fill;
+            setupButton.Click += (sender, args) => ShowSetupStatus();
+            guidance.Controls.Add(setupButton, 2, 0);
             var installHelp = CreateDetailsButton("install", () => ManagerLanguage.Translate("安装说明"), "安装说明");
             installHelp.Margin = new Padding(0, 6, 0, 6);
             guidance.Controls.Add(installHelp, 1, 0);
@@ -281,6 +289,7 @@ namespace PrisonQoL
                 LocalizeOptions(capacityPicker, fixedCapacityModes.Select(DescribeCapacityMode));
                 UpdateStaffMoraleHelp();
                 UpdateStatusText();
+                UpdateSetup();
             }
             finally
             {
@@ -1225,10 +1234,12 @@ namespace PrisonQoL
             applyButton.FlatAppearance.BorderColor = applyButton.BackColor;
             restoreButton.Enabled = ready && currentStatus.HasBackup &&
                 (currentStatus.Enabled.Count > 0 || currentStatus.RequiresUpgrade);
+            UpdateSetup();
         }
 
         private void SetStatus(string message, bool error, params object[] arguments)
         {
+            lastFailure = null;
             statusMessage = message;
             statusArguments = arguments;
             statusLabel.ForeColor = error ? Error : Muted;
@@ -1239,13 +1250,21 @@ namespace PrisonQoL
         {
             var translatedArguments = statusArguments.Select(value => value is string
                 ? ManagerLanguage.Translate((string)value) : value).ToArray();
-            statusLabel.Text = ManagerLanguage.Translate(statusMessage, translatedArguments);
+            statusLabel.Text = statusMessage == LockedFileMessage && ManagerLanguage.IsEnglish
+                ? "File in use. Close the game and other managers, wait for Steam updates to finish, then recheck before retrying."
+                : ManagerLanguage.Translate(statusMessage, translatedArguments);
+            if (applyButton != null && SetupCode() == "pending")
+                statusLabel.Text = Local("点击「应用」保存更改，或复查以撤销未应用的更改。", "Apply to save changes, or recheck to discard edits.");
             statusLabel.AccessibleDescription = statusLabel.Text;
         }
 
         private void ShowProblem(Exception exception, bool showDialog)
         {
-            SetStatus(exception.Message, true);
+            int code = exception.HResult & 0xffff;
+            bool locked = exception is IOException && (code == 32 || code == 33);
+            SetStatus(locked ? LockedFileMessage : exception.Message, true);
+            lastFailure = exception.GetType().Name + " 0x" + exception.HResult.ToString("X8");
+            UpdateSetup();
             if (showDialog)
                 MessageBox.Show(this, statusLabel.Text, ManagerLanguage.Translate("补丁操作未完成"),
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);

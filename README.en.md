@@ -1,4 +1,4 @@
-# Prison Quality of Life 1.6.21
+# Prison Quality of Life 1.6.22
 
 [简体中文](README.md) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3843268843) · [Installation and upgrades](#installation-and-upgrades) · [Panel guide](docs/engineering/cheat-panel-1.6.21.md#english)
 
@@ -6,11 +6,19 @@ For the first **Prison Architect** on **Windows, Steam x64 build 10630057**. Cho
 
 **[All features and how to use them](docs/Features.en.md)** · [All manager options](#complete-manager-option-and-sub-option-index) · [Try the cheat panel](#try-the-cheat-panel) · [Original 106 fields](#searchable-cheat-index) · [Expansion index](docs/engineering/cheat-expansion.md#english-search-terms) · [Source build guide](docs/SourceBuild.md)
 
-**Get the 1.6.21 manager from Steam Workshop.** GitHub provides the source and documentation for this version. The historical GitHub Releases do not include the 1.6.21 manager.
+**Get the 1.6.22 manager from Steam Workshop.** GitHub provides the source and documentation for this version. The historical GitHub Releases do not include the 1.6.22 manager.
 
-## What changed in 1.6.21
+**Subscribing alone does not activate patches.** Back up your prison, finish downloading and quit the game. Open Prison QoL.exe, check the folder, select features and click Apply. Cheats are optional and off by default. Select all includes cheats.
 
-This release redesigns the in-game cheat panel. Players upgrading from 1.6.17 can keep the rules already saved with their prisons. **Click Apply in the new manager after upgrading.** Downloading an update alone leaves the installed patches unchanged.
+### 1.6.22 installation status and diagnostics
+
+- The header distinguishes clean, outdated, pending and verified installations. Recheck current folder reads the game from disk and discards unsaved selections.
+- Open Status & report to see installed features and backup status. Manager folder opens the directory containing this guide. Save report writes a local text file without paths, accounts or saves. Review it before sharing.
+- This version uses the same game patches as 1.6.21. The number identifies the manager you opened. Launch directly if verified and unchanged. When prompted to upgrade, review the detected options and apply again.
+- Try Map object picker. Apply it and launch through Steam. Load a spare prison, hover over an installed chair and press the middle mouse button or your custom key. The build menu should select that chair. Right-click to cancel.
+- File in use? Close the game and other managers, wait for Steam updates and recheck. Finish affected jobs and let extra trucks leave before disabling their patches. Before unsubscribing, save, quit and use Restore original. Recheck for no active patches. Changes already saved in your prison remain.
+
+## In-game Cheats panel
 
 - **Find a specific control.** Browse **23 categories and 228 entries** across 60 sections. Press **F3** to search 312 individual fields. Related settings share an editor. Searching for “electricity sale” takes you to the power sales field under Income multipliers.
 - **Check the result before committing.** Compare live and draft values, inspect each shed in a selection and review the scope before clearing a whole map or expanding it. In a grouped editor, you can retry the changes that did not go through.
@@ -41,7 +49,7 @@ This release redesigns the in-game cheat panel. Players upgrading from 1.6.17 ca
 
 ### Upgrade or restore
 
-- **Upgrade.** Save and quit the game completely. Keep `Prison QoL Backup`. Open the new manager, review the selections it has detected and click **Apply**. The old shared power exemption for farm equipment migrates to four separate settings. After a Steam update or file verification, choose **Recheck current folder** to see the current patch status.
+- **Upgrade.** Save and quit the game completely. Keep `Prison QoL Backup`. Open the new manager, recheck and click **Apply** if prompted. The old shared power exemption for farm equipment migrates to four separate settings. After a Steam update or file verification, choose **Recheck current folder** to see the current patch status.
 - **Disable or restore.** Finish or cancel affected construction work and let dispatched trucks leave the map before disabling those features. Save and quit. Clear individual checkboxes and click **Apply** to keep the remaining options. **Restore original** restores the stock or Tyr executable from before the first application. Transactions, expansion and harvests already saved in a prison remain part of that save.
 
 ## Try the cheat panel
@@ -80,7 +88,7 @@ The bilingual guide includes step-by-step controls, option limits, migration fro
 
 ## Build from source
 
-This GitHub update provides source and documentation only. The manager lives in `app/` and native modules live in `features/`. Use the [build guide](docs/SourceBuild.md) to rebuild the manager in an isolated folder with verified resources from the 1.6.21 Steam Workshop executable. Older resources in this repository belong to earlier builds. Native changes require a separate compilation step. The navigation compatibility test needs a full Git clone with the `v1.6.17` tag.
+This GitHub update provides source and documentation only. The manager lives in `app/` and native modules live in `features/`. Use the [build guide](docs/SourceBuild.md) to rebuild the manager in an isolated folder with verified resources from the 1.6.22 Steam Workshop executable. Older resources in this repository belong to earlier builds. Native changes require a separate compilation step. The navigation compatibility test needs a full Git clone with the `v1.6.17` tag.
 
 ## Feedback and credits
 
