@@ -32,6 +32,8 @@ SYMBOLS = {
     "Game": 0xD57900,
     "ObjectDefinitions": 0xDECCA0,
     "ObjectDefinitionCount": 0xE085CC,
+    "Font": 0xD57898,
+    "MeasureNativeLabel": 0x13DF60,
     "GameLanguage": 0xDBF968,
     "PrisonersName": 0xAD34D0,
     "GuardsName": 0xAC2218,
@@ -43,6 +45,9 @@ SYMBOLS = {
 
 
 def apply(image):
+    signature = bytes.fromhex("40 53 48 83 EC 40 48 83 7A 18 04")
+    if image.read(SYMBOLS["MeasureNativeLabel"], len(signature)) != signature:
+        raise ValueError(f"{image.build}: unexpected staff label measurement routine")
     payload = json.loads((HERE / "thunks.json").read_text(encoding="utf-8"))
     helpers, hooks = payload["helpers"], payload["hooks"]
     cache = image.add_zeroed_state(CACHE_BYTES)

@@ -352,87 +352,129 @@ static uint32_t *put_text(uint32_t *tail, const uint32_t *input, const uint32_t 
     return tail;
 }
 
-static uint32_t *put_count(uint32_t *tail, uint32_t count) {
-    *tail++ = ':';
-    *tail++ = ' ';
-    uint32_t digits[10];
-    size_t digit_count = 0;
-    do {
-        digits[digit_count++] = '0' + count % 10;
-        count /= 10;
-    } while (count);
-    while (digit_count) *tail++ = digits[--digit_count];
-    return tail;
+/* Pad to pixel positions, not character counts. The stock tooltip renderer
+   uses a proportional font and an independently scaled text size. */
+extern void *Font;
+extern float MeasureNativeLabel(void *font, const WideStringView *line, float size);
+enum { COLUMNS = 6, ROW_SIZE = 16 };
+typedef struct {
+    float start[COLUMNS], space;
+    unsigned columns;
+} Grid;
+
+static size_t length_of(const uint32_t *s) {
+    size_t n = 0;
+    while (s[n]) ++n;
+    return n;
 }
 
-static void add_line(void *tooltip, const uint32_t *text, size_t length, uint32_t rgba, float size) {
-    const WideStringView line = {text, 0, length, LINE_CAPACITY - 1};
+static float width_of(const uint32_t *s, size_t n) {
+    if (!n) return 0;
+    const WideStringView label = {s, 0, n, n < 4 ? 4 : n};
+    return Font ? MeasureNativeLabel(Font, &label, ROW_SIZE) : (float)n * 8;
+}
+
+static void add_line(void *tooltip, const uint32_t *text, uint32_t rgba, float size) {
+    const WideStringView line = {text, 0, length_of(text), LINE_CAPACITY - 1};
     AppendTooltipLine(tooltip, &line, rgba, size);
 }
 
-static void add_count(void *tooltip, const uint32_t *caption, uint32_t count, uint32_t rgba, float size) {
+static uint32_t *digits(uint32_t *p, uint32_t n) {
+    uint32_t reversed[10];
+    size_t len = 0;
+    do { reversed[len++] = '0' + n % 10; n /= 10; } while (n);
+    while (len) *p++ = reversed[--len];
+    *p = 0;
+    return p;
+}
+
+static void count_line(void *tooltip, const uint32_t *label, uint32_t n, uint32_t color, float size) {
     uint32_t text[LINE_CAPACITY];
-    uint32_t *tail = put_text(text, caption, text + LINE_CAPACITY - 13);
-    tail = put_count(tail, count);
-    *tail = 0;
-    add_line(tooltip, text, (size_t)(tail - text), rgba, size);
+    uint32_t *p = put_text(text, label, text + LINE_CAPACITY - 13);
+    *p++ = ' '; *p++ = ' ';
+    digits(p, n);
+    add_line(tooltip, text, color, size);
 }
 
-static void add_heading(void *tooltip, const uint32_t *caption) {
-    size_t length = 0;
-    while (caption[length]) ++length;
-    add_line(tooltip, caption, length, 0xff00ffff, 17.0f);
-}
-
-static uint32_t *put_stat(uint32_t *tail, const uint32_t *name, uint32_t count, const uint32_t *end) {
-    return put_count(put_text(tail, name, end), count);
-}
-
-static void add_activity_line(void *tooltip, const uint32_t *name, uint32_t total, const RoleActivity *role, bool chinese) {
-    uint32_t text[LINE_CAPACITY];
-    const uint32_t *const end = text + LINE_CAPACITY;
-    const uint32_t *const separator = U"  |  ";
-    /* Role name, five 32-bit counts, four separators and the actual labels. */
-    _Static_assert(LINE_CAPACITY >= 16 + 5 * 12 + 4 * 5 + 4 + 13 + 7 + 10 + 1, "Staff activity row size");
-    uint32_t *tail = text;
-    if (name) {
-        tail = put_stat(tail, name, total, end);
-        tail = put_text(tail, separator, end);
+static void grid_line(void *tooltip, const Grid *grid, const uint32_t *const cells[], uint32_t color) {
+    uint32_t line[LINE_CAPACITY];
+    uint32_t *tail = line;
+    float x = 0;
+    for (unsigned i = 0; i < grid->columns; ++i) {
+        const size_t n = length_of(cells[i]);
+        if (i) {
+            /* Reserve room for all remaining labels even with a custom font. */
+            size_t remaining = n + grid->columns - i;
+            for (unsigned j = i + 1; j < grid->columns; ++j) remaining += length_of(cells[j]);
+            const uint32_t *stop = line + LINE_CAPACITY - remaining;
+            do {
+                *tail++ = ' ';
+                x += grid->space;
+            } while (tail < stop && x + grid->space * 0.5f < grid->start[i]);
+        }
+        tail = put_text(tail, cells[i], line + LINE_CAPACITY - 1);
+        x += width_of(cells[i], n);
     }
-    tail = put_stat(tail, activity_names[BUSY][chinese], role->busy, end);
-    if (name) {
-        tail = put_text(tail, separator, end);
-        tail = put_stat(tail, activity_names[NEEDS_BREAK][chinese], role->needs_break, end);
-    }
-    tail = put_text(tail, separator, end);
-    tail = put_stat(tail, activity_names[RESTING][chinese], role->resting, end);
-    tail = put_text(tail, separator, end);
-    tail = put_stat(tail, activity_names[AVAILABLE][chinese], role->available, end);
     *tail = 0;
-    add_line(tooltip, text, (size_t)(tail - text), 0xffffffff, 16.0f);
+    add_line(tooltip, line, color, ROW_SIZE);
+}
+
+static void row(void *tooltip, const Grid *grid, const uint32_t *name, uint32_t total,
+                const RoleActivity *a, uint32_t color) {
+    uint32_t numbers[5][11];
+    const uint32_t *cells[] = {name, numbers[0], numbers[1], numbers[2], numbers[3], numbers[4]};
+    digits(numbers[0], total);
+    digits(numbers[1], a->available);
+    digits(numbers[2], a->busy);
+    digits(numbers[3], a->resting);
+    digits(numbers[4], a->needs_break);
+    grid_line(tooltip, grid, cells, color);
 }
 
 void ShowStaffTooltip(void *tooltip) {
-    const StaffHudSnapshot *snapshot = &StaffHudCache;
-    const bool chinese = simplified_chinese();
-    add_count(tooltip, chinese ? U"其他员工" : U"Other staff", snapshot->world ? snapshot->total : 0, 0xff00ffff, 20.0f);
-    if (!snapshot->world) return;
-
-    const uint32_t *status = snapshot->activity.status;
-    const RoleActivity summary = {status[BUSY], status[NEEDS_BREAK], status[RESTING], status[AVAILABLE]};
-    add_activity_line(tooltip, NULL, 0, &summary, chinese);
-    add_count(tooltip, activity_names[NEEDS_BREAK][chinese], summary.needs_break,
-              summary.needs_break ? 0xff00ffff : 0xffffffff, 15.0f);
-    for (enum Activity state = INCAPACITATED; state <= ON_STRIKE; ++state) {
-        if (status[state]) add_count(tooltip, activity_names[state][chinese], status[state], 0xffffffff, 15.0f);
+    const StaffHudSnapshot *s = &StaffHudCache;
+    const bool zh = simplified_chinese();
+    const uint32_t *title = zh ? U"其他员工" : U"Other staff";
+    if (!s->world || !s->total) {
+        count_line(tooltip, title, 0, 0xff00ffff, 20.0f);
+        return;
     }
-
-    add_heading(tooltip, chinese ? U"按岗位统计" : U"By role");
-    for (size_t index = 0; index < sizeof(roles) / sizeof(*roles); ++index) {
-        const Role *role = &roles[index];
-        const uint32_t count = snapshot->role_totals[index];
-        if (count) {
-            add_activity_line(tooltip, chinese ? role->chinese : role->english, count, &snapshot->activity.by_role[index], chinese);
-        }
+    const uint32_t *names[] = {zh ? U"岗位" : U"Role", zh ? U"总数" : U"Total",
+        zh ? U"待命" : U"Idle", zh ? U"忙碌" : U"Busy", zh ? U"休息中" : U"Resting",
+        zh ? U"需休息" : U"Tired"};
+    Grid grid = {{0}, width_of(U"    ", 4) * 0.25f, s->staff_needs ? 6u : 5u};
+    if (!(grid.space >= 1 && grid.space <= 32)) grid.space = 5;
+    float first = width_of(names[0], length_of(names[0]));
+    uint32_t biggest = s->total;
+    for (size_t i = 0; i < sizeof(roles) / sizeof(*roles); ++i) {
+        if (!s->role_totals[i]) continue;
+        const uint32_t *name = zh ? roles[i].chinese : roles[i].english;
+        float width = width_of(name, length_of(name));
+        if (width > first) first = width;
     }
+    uint32_t sample[11];
+    size_t n = (size_t)(digits(sample, biggest) - sample);
+    if (n < 3) n = 3;
+    float minimum = width_of(U"8888888888", n);
+    grid.start[1] = first + 3 * grid.space;
+    for (unsigned i = 1; i + 1 < grid.columns; ++i) {
+        float width = width_of(names[i], length_of(names[i]));
+        grid.start[i + 1] = grid.start[i] + (width > minimum ? width : minimum) + 3 * grid.space;
+    }
+    add_line(tooltip, title, 0xff00ffff, 20.0f);
+    grid_line(tooltip, &grid, names, 0xffdddddd);
+    const uint32_t *status = s->activity.status;
+    const RoleActivity total = {status[BUSY], status[NEEDS_BREAK], status[RESTING], status[AVAILABLE]};
+    row(tooltip, &grid, zh ? U"合计" : U"All staff", s->total, &total, 0xff93e9ff);
+    unsigned visible = 0;
+    for (size_t i = 0; i < sizeof(roles) / sizeof(*roles); ++i) {
+        if (!s->role_totals[i]) continue;
+        row(tooltip, &grid, zh ? roles[i].chinese : roles[i].english, s->role_totals[i],
+            &s->activity.by_role[i], visible++ % 2 ? 0xffecd9c1 : 0xffffffff);
+    }
+    for (enum Activity i = INCAPACITATED; i <= ON_STRIKE; ++i)
+        if (status[i]) count_line(tooltip, activity_names[i][zh], status[i], 0xff93e9ff, 15.0f);
+    if (s->staff_needs)
+        add_line(tooltip, zh ? U"需休息的人已计入待命或忙碌。" : U"Tired staff also count as idle or busy.",
+                 0xffd0d0d0, 14.0f);
 }

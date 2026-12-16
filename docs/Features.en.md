@@ -1,4 +1,4 @@
-# Prison Quality of Life 1.6.22 · All features and controls
+# Prison Quality of Life 1.6.23 · All features and controls
 
 [简体中文](Features.zh-CN.md) · [Overview](../README.en.md) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3843268843&l=english) · [Issues](https://github.com/Zack176CN/prison-quality-of-life/issues)
 
@@ -14,19 +14,15 @@
 
 [21  Time](#system-21) · [22  Weather](#system-22) · [23  Events](#system-23)
 
-**Subscribing alone does not activate patches.** Back up your prison, finish downloading and quit the game. Open Prison QoL.exe, check the folder, select features and click Apply. Cheats are optional and off by default. Select all includes cheats.
+### 1.6.23 · Find the manager in the game
 
-### 1.6.22 installation status and diagnostics
+Go to **Extras → Mods**, tick **Prison QoL Manager** and click **Apply**. Reopen Mods and click **Open Mods Folder** at the bottom left. Open **-451698453** to find **Prison QoL.exe**.
 
-- The header distinguishes clean, outdated, pending and verified installations. Recheck current folder reads the game from disk and discards unsaved selections.
-- Open Status & report to see installed features and backup status. Manager folder opens the directory containing this guide. Save report writes a local text file without paths, accounts or saves. Review it before sharing.
-- This version uses the same game patches as 1.6.21. The number identifies the manager you opened. Launch directly if verified and unchanged. When prompted to upgrade, review the detected options and apply again.
-- Try Map object picker. Apply it and launch through Steam. Load a spare prison, hover over an installed chair and press the middle mouse button or your custom key. The build menu should select that chair. Right-click to cancel.
-- File in use? Close the game and other managers, wait for Steam updates and recheck. Finish affected jobs and let extra trucks leave before disabling their patches. Before unsubscribing, save, quit and use Restore original. Recheck for no active patches. Changes already saved in your prison remain.
+**Apply on the Mods screen adds the folder button.** Back up your prison, save and quit the game, then run the manager. Check the game folder, choose your patches and click **Apply** in the manager. Start the game from Steam as usual.
 
-The redesigned 1.6.21 Cheats panel remains available. Click a map object to find related commands, or press F3 to search. There are 23 systems and 60 sections. The 312 searchable names lead to 228 entries because related settings share a page. Use Ctrl+F to find any of them in this guide.
+The staff tooltip now has one row per job. Hover over the hard hat to compare idle, busy and resting staff. The manager starts in your game language and falls back to the Windows display language. Use the top-right button to switch. Your choice carries over to the next launch.
 
-To try it now, save and quit the game. Open Prison QoL.exe, go to Cheats, select Enable in-game cheat tools and click Apply. Once confirmed, start the game through Steam and load a copy of a prison. Click Cheats at the bottom of the map, press F3, search for Free construction and enable it before placing a new order.
+Keep **Prison QoL Backup** when upgrading. Review your settings in the new manager and reapply if prompted. **Status & report** shows installed patches and backup status. Cheats and performance options start off. **Select all** includes both.
 
 <a id="part-1"></a>
 
@@ -34,14 +30,18 @@ To try it now, save and quit the game. Open Prison QoL.exe, go to Cheats, select
 
 Use the 64-bit Steam build 10630057 on Windows. Supported installations include the stock game, Tyr 1.5.0 with its default fixes, and those fixes with Tyr’s staff-death morale tweak. Select the supported Prison Architect64.exe installation, not the launcher.
 
-If you already see Prison QoL.exe beside this guide, start at step 1.
-- **Steam Workshop** Subscribe using the Workshop link above. Launch the game once, let the download finish, then save and quit. Press Win+E, paste the next line in the File Explorer address bar and press Enter.
+1. [Subscribe to Prison QoL Manager](https://steamcommunity.com/sharedfiles/filedetails/?id=3843268843&l=english), start the game and wait for the download.
+2. Open **Extras → Mods**, tick **Prison QoL Manager** and click **Apply**. Once the interface reloads, reopen Mods and click **Open Mods Folder** at the bottom left.
+3. Inside mods, open **-451698453**. Save and quit the game before running **Prison QoL.exe** beside manifest.txt.
+
+If the button is missing or another mod changes the Mods screen, press **Win + E** and paste the following path into the address bar. Both routes lead to the same folder.
 
 ~~~text
-%LOCALAPPDATA%\Introversion\Prison Architect\mods\-451698453\data\prisonqol
+%LOCALAPPDATA%\Introversion\Prison Architect\mods\-451698453
 ~~~
 
-If the folder is missing, search the parent mods folder for Prison QoL.exe and check your subscription and download status. Subscribing or selecting an entry in Mods alone does not apply the patch.
+If the folder is missing, check the subscription and download status, then search the parent mods folder for Prison QoL.exe.
+
 1. Save a separate copy of your prison and exit the game completely. Double-click Prison QoL.exe. Switch between English and Simplified Chinese at the top right. Open Setup guide for the steps or Details for an option’s requirements.
 2. Check the detected path and version. With multiple Steam libraries, right-click Prison Architect in the Steam Library → Manage → Browse local files. Use Choose folder to select the folder containing Prison Architect64.exe, or drag that folder or file into the manager. Auto-detect searches again. Recheck reads the current folder only.
 3. Choose your features. On first use, Dispatch, its console and Balanced pickups are selected with Preferred capacity. Performance options and Cheats start off. Select all includes compatible performance options and the Cheats panel while keeping the capacity mode. You still choose individual cheats in the game.
@@ -78,7 +78,7 @@ If the folder is missing, search the parent mods folder for Prison QoL.exe and c
 - **Pick map object** Point at an object, door, wall, fence or floor and press Middle Mouse to open the matching build menu and locate it. Other bindings are I, J, K, L, M, N, U, V and Y. Objects take priority over floors. Research and content requirements still apply.
 - **Pinyin search** In Objects, Rooms, Walls and Doors, Floors or Quick Build, try Chinese names, toneless Pinyin or initials. For 跪垫, try guidian or gd. Type v for ü.
 - **Right-click to deselect** A map right-click processes normal job cancellation first, then clears the build preview and highlight. Menus and filters stay open. Dragging, moving objects and utility connections retain normal controls.
-- **Staff overview** The top bar shows standby and total staff excluding guards. Hover for each role’s tired, resting and standby counts.
+- **Staff overview** The hard hat shows idle staff out of the total, excluding guards. Hover for totals and a row per job. With staff needs enabled, Tired counts people already listed as idle or busy.
 - **Gang deployment categories** Unlock Deployment, choose a gang or All gangs, then left-click a sector. Right-click to clear its gang restriction. Custom sectors can require both security level and gang. Gang filters also appear in relevant emergencies, scheduled searches and program scheduling. Cell and meal assignments retain normal requirements.
 
 ### Dispatch

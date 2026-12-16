@@ -515,6 +515,7 @@ def main() -> None:
     previous_collector_reentry = load_legacy_catalog("legacy_before_collector_reentry.json")
     previous_shared_needs = load_legacy_catalog("legacy_before_shared_needs.json")
     previous_needs_columns_utilities = load_legacy_catalog("legacy_before_needs_columns_utilities.json")
+    previous_qol_1622 = load_legacy_catalog("legacy_before_qol_1623.json")
     previous_qol_1620 = load_legacy_catalog("legacy_before_qol_1621.json")
     previous_qol_1619 = load_legacy_catalog("legacy_before_qol_1620.json")
     previous_systems = load_legacy_catalog("legacy_before_systems.json")
@@ -559,7 +560,7 @@ def main() -> None:
         source = sources[build]
         record = generate_build(build, source, features)
         # A digest names an ordered selection of IDs in this catalog. Store indices
-        # once per selected feature. Keep all fingerprints and the 128 MiB bound.
+        # once per selected feature. Keep all fingerprints and the 144 MiB bound.
         record["legacyOutputIndices"] = {
             digest: [feature_order.index(id) for id in selection if id in available]
             for digest, selection in legacy_outputs.get(record["sourceSha256"], {}).items()
@@ -576,6 +577,7 @@ def main() -> None:
             sprinkler_feature=True, fertilizer_capacity=True, crop_logistics=True, enhancements=enhancements)
         source_hash = record["sourceSha256"]
         record["previousNativeEnhancementLayouts"] = [
+            previous_qol_1622[source_hash],
             previous_qol_1620[source_hash],
             previous_qol_1619[source_hash],
             previous_systems[source_hash],
@@ -663,7 +665,7 @@ def main() -> None:
                     distinct.append(layout)
             build[key] = distinct
     payload = json.dumps(catalog, separators=(",", ":")) + "\n"
-    if len(payload) > 128 * 1024 * 1024:
+    if len(payload) > 144 * 1024 * 1024:
         raise ValueError("Catalog exceeds the bounded application decoder")
     args.output.write_bytes(payload.encode("ascii"))
 

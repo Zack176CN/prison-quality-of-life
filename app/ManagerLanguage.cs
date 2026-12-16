@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Globalization;
 
 namespace PrisonQoL
 {
@@ -68,8 +69,8 @@ namespace PrisonQoL
             { "默认关闭。排课时先排除类型不符的物件，沿用原版讲师选择和查找顺序。大型施工档重排峰值缩短约 30–35 毫秒。",
                 "Off by default. Filters out unrelated object types early while preserving instructor choices and lookup order. The rescheduling spike was 30–35 ms shorter in the large construction save." },
             { "员工信息栏", "Staff overview" },
-            { "默认关闭。顶部显示其他员工的待命人数／总人数。悬停查看各岗位的忙碌、需要休息、休息中和待命人数。",
-                "Off by default. Shows other staff on standby and total. Hover for busy, break needed, resting, and standby counts by role." },
+            { "默认关闭。工人图标旁显示待命人数／总人数。悬停可按岗位查看待命、忙碌和休息人数。开启员工需求后还会显示有多少人需要休息。",
+                "Off by default. The workman icon shows idle staff out of the total. Hover to compare idle, busy and resting staff by role. Enable staff needs to see who needs a break." },
             { "帮派囚犯分类", "Prisoner gang categories" },
             { "默认关闭。部署、自由开火等紧急命令、定时搜查和课程调度器支持三帮及「所有帮派」。",
                 "Off by default. Adds the three gangs and All Gangs to Deployment, emergency commands including Freefire, scheduled searches, and the Program Scheduler." },
@@ -213,13 +214,40 @@ namespace PrisonQoL
             return String.IsNullOrEmpty(localData) ? null : Path.Combine(localData, "PrisonQoL", "manager-language.txt");
         }
 
+        internal static bool ResolveLanguage(string saved, string game, string system)
+        {
+            if (String.Equals(saved, "en", StringComparison.OrdinalIgnoreCase)) return true;
+            if (String.Equals(saved, "zh-CN", StringComparison.OrdinalIgnoreCase)) return false;
+            if (!String.IsNullOrWhiteSpace(game) && game != "(empty)")
+                return game.IndexOf("chinese", StringComparison.OrdinalIgnoreCase) < 0 &&
+                       !game.StartsWith("zh", StringComparison.OrdinalIgnoreCase);
+            return String.IsNullOrEmpty(system) || !system.StartsWith("zh", StringComparison.OrdinalIgnoreCase);
+        }
+
         private static bool LoadPreference()
         {
-            if (PreferencePath == null)
-                return false;
-            try { return String.Equals(File.ReadAllText(PreferencePath).Trim(), "en", StringComparison.OrdinalIgnoreCase); }
-            catch (IOException) { return false; }
-            catch (UnauthorizedAccessException) { return false; }
+            string saved = null, game = null;
+            if (PreferencePath != null)
+            {
+                try { saved = File.ReadAllText(PreferencePath).Trim(); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+                try
+                {
+                    var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                                            "Introversion", "Prison Architect", "preferences.txt");
+                    foreach (var line in File.ReadLines(path))
+                    {
+                        var fields = line.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+                        if (fields.Length != 2 || !String.Equals(fields[0], "Language", StringComparison.OrdinalIgnoreCase)) continue;
+                        game = fields[1].Trim('"');
+                        break;
+                    }
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+            return ResolveLanguage(saved, game, CultureInfo.CurrentUICulture.Name);
         }
     }
 }

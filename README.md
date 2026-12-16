@@ -1,22 +1,22 @@
-# 生活与质量更新 · Prison Quality of Life 1.6.22
+# 生活与质量更新 1.6.23
 
-[English](README.en.md) · [Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3843268843) · [安装与升级](#安装与升级) · [面板使用指南](docs/engineering/cheat-panel-1.6.21.md)
+[English](README.en.md) · [Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3843268843&l=schinese) · [安装与升级](#安装与升级) · [面板使用指南](docs/engineering/cheat-panel-1.6.21.md)
 
 适用于《监狱建筑师》第一代 **Windows Steam 64 位版，构建 10630057**。可以只用建造、农业、物流或性能补丁，也可以单独启用游戏内作弊工具。用 **Prison QoL.exe** 选择功能并应用，以后从 Steam 正常启动，无需让管理器保持运行。
 
 **[全部功能和使用方法](docs/Features.zh-CN.md)** · [管理器全部选项](#管理器全部选项与子选项索引) · [作弊面板上手](#作弊面板上手) · [原有 106 个字段](#游戏内作弊功能索引) · [扩展功能与使用条件](docs/engineering/cheat-expansion.md) · [源码构建说明](docs/SourceBuild.md)
 
-**1.6.22 管理器从 Steam 创意工坊获取。** GitHub 本次只提供源码和说明。历史 Releases 中没有 1.6.22 安装包。
+**订阅后还要手动应用补丁。** 请从 Steam 创意工坊获取 1.6.23 管理器。GitHub 提供源码和说明。
 
-**订阅后还需手动应用。** 备份监狱，等待下载完成并退出游戏。打开 Prison QoL.exe，核对目录后勾选功能，点「应用」。只想改善经营时，保留「作弊」关闭。「全选」会包含作弊。
+### 1.6.23 从游戏里找到管理器
 
-### 1.6.22 安装状态与诊断
+在「附加功能 → 模组」里勾选 **Prison QoL Manager**，点「应用」，重新进入模组页。点左下角的「打开模组文件夹」，进入 **-451698453**，就能看见 **Prison QoL.exe**。
 
-- 顶部区分尚未应用、需要升级、有待应用的改动和已验证。「复查当前目录」从磁盘重读，未应用的勾选会被丢弃。
-- 点「状态与诊断」查看实际写入的功能和备份状态。点「打开管理器目录」找随包指南。导出的文本只保存在本机，不含账号、路径或存档。可先自行查看再决定是否分享。
-- 本版沿用 1.6.21 游戏补丁。管理器版本表示打开的程序版本。已验证且选项不变时可以直接启动。若发现旧补丁，核对选项后重新应用。
-- 验收示例：勾选「地图物件取样」，应用后从 Steam 启动，载入备份监狱，将鼠标移到椅子上按中键。若已修改快捷键，用自定义键。建造栏应定位同款椅子，右键取消。
-- 遇到文件占用时请关闭游戏和其他管理器，等 Steam 完成更新再复查。切换补丁前完成相关施工并等加派车离开。退订前保存退出，点「恢复原文件」，复查应显示未启用。还原不会撤销已保存的游戏操作。
+**游戏里的「应用」只添加打开文件夹的按钮。** 请先备份存档，保存并退出游戏，再运行管理器。核对游戏目录，勾选需要的功能，点管理器里的「应用」。之后照常从 Steam 启动。
+
+员工表现在每行只放一个岗位。把鼠标移到顶部的工人图标上，就能比较各岗位的待命、忙碌和休息人数。管理器首次打开会跟随游戏语言，读不到时使用 Windows 显示语言。右上角可以手动切换，选择会保存。
+
+升级时保留 **Prison QoL Backup**。打开新版管理器，核对已选功能，按提示重新应用。点「状态与诊断」可查安装结果和备份。游戏内作弊和性能选项默认关闭，「全选」会选中这两类。
 
 ## 游戏内作弊面板
 
@@ -31,21 +31,24 @@
 
 ### 从 Steam 创意工坊获取管理器
 
-1. [订阅「生活与质量更新」](https://steamcommunity.com/sharedfiles/filedetails/?id=3843268843)，启动游戏一次，等下载和同步完成，保存并完全退出。
-2. 按 **Win + E** 打开资源管理器，把下方目录粘贴到地址栏，按回车。
+1. [订阅 Prison QoL Manager](https://steamcommunity.com/sharedfiles/filedetails/?id=3843268843&l=schinese)，启动游戏，等下载完成。
+2. 打开「附加功能 → 模组」，勾选 **Prison QoL Manager**，点「应用」。等界面重新载入，再进模组页，点左下角的「打开模组文件夹」。
+3. 在打开的 mods 文件夹进入 **-451698453**。双击之前先保存并退出游戏。用与 manifest.txt 放在一起的 **Prison QoL.exe**。
 
-   ```text
-   %LOCALAPPDATA%\Introversion\Prison Architect\mods\-451698453\data\prisonqol
-   ```
+若看不到按钮，或有其他模组修改了模组页，按 **Win + E**，把这一行粘贴到地址栏并回车。两种方法打开的是同一目录。
 
-3. 双击 **Prison QoL.exe**。如果目录没有出现，先确认工坊下载已完成，再到 `%LOCALAPPDATA%\Introversion\Prison Architect\mods` 搜索该程序。工坊负责分发管理器，玩家无需在模组列表里启用脚本，也无需安装开发工具。
+~~~text
+%LOCALAPPDATA%\Introversion\Prison Architect\mods\-451698453
+~~~
+
+如果没有这个目录，先核对订阅和下载状态，再到上级 mods 目录搜索 Prison QoL.exe。
 
 ### 首次应用
 
 1. 核对管理器显示的游戏目录和构建号。若安装了多个 Steam 库，可点「自动检测」。手选时，在 Steam 库右键游戏 →「管理」→「浏览本地文件」，再点管理器的「选择目录」，选中包含 `Prison Architect64.exe` 的文件夹。也可把文件夹或该程序拖进管理器。
 2. 在「常用功能」「出货调度」「作物管理」「性能优化」「补丁修复」「作弊」中勾选所需项目。首次使用时，作弊及独立性能选项默认关闭。**「全选」也会勾选作弊工具**。只想使用普通补丁时请留意这个选项。
 3. 点击「应用」。管理器校验游戏文件，把应用前的程序保存在游戏目录中的 `Prison QoL Backup`。看到成功提示后关闭管理器，从 Steam 启动。首次使用「出货调度」时，默认选择调度台、均衡取货和首选车长方案，调度台从 8 格开始。
-4. 管理器右上角可切换简体中文与 English。「安装说明」介绍操作步骤，各项「详情」说明生效条件。程序同目录有[双语指南](docs/README%20-%20Prison%20QoL.txt) `README - Prison QoL.txt`。
+4. 同目录的 Guide.html 可以切换语言。也可直接查看[中文使用指南](docs/README.zh-CN.txt)。
 
 ### 升级和恢复
 
@@ -94,7 +97,7 @@
 
 关闭施工补丁或恢复应用前版本前，请先完成或取消相关施工任务。继续进行跨存档的施工时，请保持相应补丁开启。
 
-### 地图物件取样 / Pick Map Object
+### 地图物件取样
 
 此选项默认关闭。退出游戏，在管理器勾选「地图物件取样」，按需在下方选择鼠标中键或 `I`、`J`、`K`、`L`、`M`、`N`、`U`、`V`、`Y`，点击「应用」后从 Steam 启动。
 
@@ -102,29 +105,19 @@
 
 取样后，建造栏会滚动到所选条目并高亮显示。筛选条件与目标冲突时，先调整物件类型或内容包筛选，目标仍被搜索词隐藏时再清空搜索词。使用自定义键时，在搜索框里输入文字仍按原来的方式操作。
 
-**Pick Map Object** is off by default. With the game closed, enable it in the manager and choose Middle Mouse or `I`, `J`, `K`, `L`, `M`, `N`, `U`, `V`, or `Y`. Click Apply, then start the game through Steam.
+### 右键取消选中物品
 
-Point at a placed object, finished wall, or floor tile and press the shortcut. The game selects it and opens Objects, Walls & Doors, Flooring, or Utilities, even from another menu such as Foundations or Staff or with all build menus closed. A buildable object under the pointer takes precedence over the floor. Move to a valid tile to see the preview, then rotate and place it with the stock controls. The game's research unlocks and content restrictions still apply. Middle Mouse retains its stock action where there is no eligible target.
+退出游戏，在管理器的「体验优化」中勾选「右键取消选中物品」并点击「应用」。在建造栏选中物品或使用地图取样后，在地图上右键单击即可取消预览和高亮。原版同一次右键触发的任务取消先执行，随后清除建造选中。当前建造栏、标签页和搜索条件会保留。墙壁、门、地板和普通公用设施也可以这样取消。按住右键拖动、搬动物件和公用设施连线工具仍按原版操作。
 
-The build menu scrolls to and highlights the selected entry. It adjusts incompatible object-type or content-pack filters first and clears the search only if the entry is still hidden. Custom keys still type normally in the search box.
-
-### 右键取消选中物品 / Right-click to Deselect Build Item
-
-退出游戏，在管理器的「常用功能」中勾选「右键取消选中物品」并点击「应用」。在建造栏选中物品或使用地图取样后，在地图上右键单击即可取消预览和高亮。原版同一次右键触发的任务取消先执行，随后清除建造选中。当前建造栏、标签页和搜索条件会保留。墙壁、门、地板和普通公用设施也可以这样取消。按住右键拖动、搬动物件和公用设施连线工具仍按原版操作。
-
-Close the game, enable **Right-click to deselect build item** under **General**, and click **Apply**. After selecting an item in a build menu or picking one from the map, right-click the map to clear its preview and highlight. Any stock task cancellation triggered by the click runs first. The build menu, tab, and search stay open. This also works for walls, doors, flooring, and ordinary utilities. Right-button dragging, moving objects, and utilities connection tools keep their stock controls.
-
-### 拼音搜索 / Pinyin Search
+### 拼音搜索
 
 退出游戏，在管理器勾选「拼音搜索」并点击「应用」。从 Steam 启动后，在物品、房间、墙壁、地板或快速建造栏的原版搜索框里输入中文名称、无声调拼音或拼音首字母。用 `guidian` 或 `gd` 可以找到「跪垫」，用 `xing xing shi` 或 `xxs` 可以找到「行刑室」。拼音不区分大小写，`ü` 也可以写成 `v`。首字母可能匹配多个条目，原版分类筛选、研究和 DLC 限制照常生效。
 
-Close the game, enable **Pinyin search** in the manager, and click **Apply**. Launch through Steam and use the existing search box in Objects, Rooms, Walls, Flooring, or Quick Builds. Search by the displayed name, toneless Pinyin, or Pinyin initials. For example, `guidian` or `gd` finds 跪垫 (Prayer Mat), and `xing xing shi` or `xxs` finds 行刑室 (Execution). Matching ignores case, and `v` can stand for `ü`. Initials may match several entries. The game's category filters, research requirements, and DLC restrictions still apply.
+拼音数据随补丁离线提供，采用 Unicode 17.0.0 Unihan。[Unicode 许可](features/pinyin_search/LICENSE-UNICODE.txt)
 
-拼音数据随补丁离线提供，采用 Unicode 17.0.0 Unihan。 / The patch bundles offline pronunciation data from Unicode 17.0.0 Unihan. [Unicode license](features/pinyin_search/LICENSE-UNICODE.txt)
+### 帮派囚犯分类
 
-### 帮派囚犯分类 / Prisoner Gang Categories
-
-退出游戏，在管理器的「常用功能」中勾选「帮派囚犯分类」并应用。经典模式显示红帮、绿帮和蓝帮。新版帮派模式显示毒蛇帮、碎骨帮和豺狼帮。两种模式都可选择「所有帮派」，涵盖三个帮派的成员。
+退出游戏，在管理器的「体验优化」中勾选「帮派囚犯分类」并应用。经典模式显示红帮、绿帮和蓝帮。新版帮派模式显示毒蛇帮、碎骨帮和豺狼帮。两种模式都可选择「所有帮派」，涵盖三个帮派的成员。
 
 - **部署分区**。解锁部署后，在原版囚犯分类旁选择帮派图标，再左键点击目标分区来设置通行范围。右键点击分区清除帮派限制。刑级和帮派限制分别保存。巡逻页使用原版巡逻工具。
 - **自定义区块**。在「部署 → 自定义区块」里同时选择允许通行的刑级和帮派，再点击地图区块。两组条件都设定时，进入的囚犯需要同时符合。勾选「所有帮派」会选中三个帮派。
@@ -134,51 +127,31 @@ Close the game, enable **Pinyin search** in the manager, and click **Apply**. La
 - **定时搜查**。在支持定时搜查的搜查命令里，点「自定义日程表」，用「目标区域」选择一个帮派或「所有帮派」，再设开始时间和频率并保存。监狱存档会保留这些日程。
 - **改造方案日程表**。从报告打开方案调度器，在原版分区下拉框内按帮派分区查看课程。选「所有帮派」时，共属多个帮派的房间只列一次。
 
-Close the game, enable **Prisoner gang categories** under **General**, and apply the patch. Legacy mode shows Red, Green and Blue. Enhanced modes show the Vipers, the Bone Breakers and the Jackals. Both modes include **All Gangs**, which targets members of all three.
-
-- **Deployment sectors**. With Deployment unlocked, choose a gang icon beside the standard prisoner categories and left-click a sector to assign access. Right-click to clear the gang restriction. The prison keeps security designations and gang access separately. Patrol uses the stock patrol tools.
-- **Custom Sector**. Under **Deployment → Custom Sector**, select the allowed security levels and gangs, then click a sector. When both filters are set, prisoners must meet both. All Gangs selects all three gangs.
-- **Cell allocation**. The game's normal housing review checks existing gang designations. Current occupants can move to suitable gang cells subject to the stock security, room, capacity, and access checks. Guards use the normal escort jobs.
-- **Canteen allocation**. Automatic links require a canteen to admit every gang permitted in the cell block. Shared canteens remain eligible. Kitchen supply, laundry delivery, and manual logistics links use the stock systems.
-- **Emergency commands**. Freefire, searches, Lockdown, Roll Call, and Bangup use the same gang emblems as Deployment. Mark gang sectors in Deployment before issuing a scoped Freefire or Lockdown order. Freefire checks the target prisoner's current sector, and Lockdown closes doors in the selected sectors. Searches, Roll Call, and Bangup target gang members.
-- **Scheduled searches**. Open the custom schedule from a search command that supports scheduling. Choose a gang or All Gangs under **Targeted Area**, set the start time and frequency, and save. These schedules are stored in the prison save.
-- **Program Scheduler**. Open the Scheduler under Reports and use its sector dropdown to filter programs by gang sector. All Gangs lists rooms shared by multiple gangs once.
-
-### 逻辑桥信号传播优化 / Logic Bridge Signal Propagation
+### 逻辑桥信号传播优化
 
 这项优化适用于使用逻辑桥连接较长线路或大片连通电路的监狱。每次传播达到 32 个已访问格后，才尝试为本次调用启用位图。地图超过 262,144 格、无法分配位图或尺寸不符时沿用原版查找。勾选和取消都应在游戏退出后点击「应用」。
 
-This option is off by default. Close the game, select **逻辑桥信号传播优化** (Logic Bridge Signal Propagation), click Apply, and start through Steam. The per-call bitmap becomes eligible after the first 32 visited tiles. Maps above 262,144 tiles and calls with an unavailable bitmap use the stock lookup. The option preserves the signal write order and the save format.
+[隔离存档测试结果](性能分析/10630057/logic-bridge-live-ab.md)
 
-[隔离存档测试结果 / Isolated-save test results](性能分析/10630057/logic-bridge-live-ab.md)
+[性能复核与开关调整](性能分析/10630057/performance-review.md)
 
-[性能复核与开关调整 / Performance review](性能分析/10630057/performance-review.md)
-
-### 自动保存、课程重排与员工栏 / Autosave, Reform Scheduling, and Staff Overview
+### 自动保存、课程重排与员工栏
 
 保存并退出游戏。打开 **Prison QoL.exe**，在「性能优化」选择自动保存和讲师查找选项，在「常用功能」选择员工信息栏。点击「应用」后从 Steam 启动游戏。
 
 - **自动保存文本写入优化**位于「性能优化」，默认关闭。它合并存档格式化时重复写出的空格，缩短大型存档保存时的卡顿。启用后，自动保存仍沿用游戏设置中的间隔。
 - **改造课程讲师查找优化**位于「性能优化」，默认关闭。排课时提前排除类型不匹配的物件，保留原版讲师选择。收益集中在大型监狱重排课程的那几帧。
-- **员工信息栏**默认关闭。进入存档后，在顶部警卫与囚犯计数之间查看其他员工的「待命人数／总人数」。悬停可查看整体状态，以及各岗位的总数、忙碌、需要休息、休息中和待命人数。处理工单和定点安排均计入忙碌。「需要休息」可与忙碌或待命重叠。
+- **员工信息栏** 顶部的工人图标显示警卫以外员工的待命人数／总人数。悬停查看合计和每个岗位的待命、忙碌、休息中人数。开启员工需求后，「需休息」列会标出待命或忙碌中需要休息的人数，不要重复相加。
 
-Save and quit. In **Prison QoL.exe** choose autosave and instructor lookup under **Performance**, and the staff overview under **General**. Click **Apply** and launch through Steam.
-
-- **Autosave text writing optimization** is under **Performance** and off by default. It batches repeated padding written during save formatting to shorten the stall on large saves. The game keeps its configured autosave interval.
-- **Reform program instructor lookup optimization** is under **Performance** and off by default. It skips unrelated object types early and preserves stock instructor choices. The benefit is concentrated in frames where a large prison reschedules its programs.
-- **Staff overview** is off by default. The counter between guards and prisoners shows other employees on standby and the total employed. Hover for overall totals and each role’s busy, break needed, resting, and standby counts. Busy includes current jobs and area assignments. Staff who need a break can also be busy or on standby.
-
-### 修复批量复制建造后持续掉帧 / Fix Sustained FPS Loss After Bulk Cloning
+### 修复批量复制建造后持续掉帧
 
 保存并退出游戏，打开 **Prison QoL.exe**，在「补丁修复」中确认该项已勾选，然后点「应用」，从 Steam 启动。启用后，游戏每次绘制复制建造的施工标记都会释放用过的 OpenGL 缓冲。原有存档可以继续玩。取消勾选并应用后，管理器会记住关闭设置。
 
-Save and close the game, then open the local **Prison QoL.exe**. Under **Bug fixes**, leave **Fix sustained FPS loss after bulk cloning** checked, click **Apply**, and start the game through Steam. The fix releases temporary OpenGL buffers after drawing Clone construction markers. Existing saves remain usable. To turn it off, uncheck the option and click **Apply**. The manager remembers this choice.
+[3× 隔离长测与施工复核](性能分析/10630057/construction-marker-buffer-cleanup-3x-20261125.md)
 
-[3× 隔离长测与施工复核 / 3× isolated run and construction checks](性能分析/10630057/construction-marker-buffer-cleanup-3x-20261125.md)
+### 作物管理
 
-### 作物管理 / Crop Management
-
-保存并退出游戏，打开 **Prison QoL.exe**。打开「作物管理」总开关，再勾选所需子项，点击「应用」，从 Steam 启动。关闭总开关会停用全部九项子功能，并记住勾选和容量设置。自动施肥、自动补种和搜查保护默认勾选。肥料订购、小屋容量和自动收集器箱位扩容默认关闭。
+保存并退出游戏，打开 **Prison QoL.exe**。在「体验优化」打开「作物管理」总开关，再勾选所需子项，点击「应用」，从 Steam 启动。关闭总开关会停用全部九项子功能，并记住勾选和容量设置。自动施肥、自动补种和搜查保护默认勾选。肥料订购、小屋容量和自动收集器箱位扩容默认关闭。
 
 - **农作物喷洒装置自动施肥**。在「房间」划出农田或菜园，用「物品」放置小屋和农作物喷洒装置，再用「公用设施」接通供水。在「报告 → 政策 → 农业政策」通过「不间断施肥」选择肥料类型，可用「肥料自动补货」补充小屋库存。原版施肥工单仍能运送和使用其他来源的肥料。喷洒装置浇水时会为范围内符合条件且尚未施肥的作物施肥。每成功施肥一格消耗一袋，同一区域的多台装置共用库存。没有可用的所选肥料时只喷水。
 - **调整小屋肥料和种子容量**。在三个输入框分别填写肥料、果实种子和农作物种子每种的容量。默认值为 2,000 袋、200 粒和 500 粒，每项可设 1–5,000。堆肥和优质肥料各自使用肥料上限，每种种子也各自计数。花卉种子使用农作物种子的上限。启用后每间小屋有六个共用箱位，可同时存放四种种子和两种肥料。已入库物资仍可使用并随存档保存，后续入库和采购按新上限判断。
@@ -191,7 +164,7 @@ Save and close the game, then open the local **Prison QoL.exe**. Under **Bug fix
 - **扩充农作物自动收集器箱位**。初级和高级收集器原版各有 5 个箱位，可统一改成 2×、3× 或 4×，分别为 10、15、20 个真实箱位。每箱容量沿用原版。20 是原版存档可记录的箱位数。调低倍率前可以先清空收集器。
 - **自动装置频率**。在管理器中开启这一项，再到「报告 → 政策 → 农业政策」打开同名下拉框。选「原版」、每 30 游戏分钟或每 1 至 24 游戏小时中的一个整小时。设置适用于农作物喷洒装置、自动收割类装置和初级／高级自动收集器，随监狱存档保存。装置仍需满足原版启动条件。
 - **农业自动化优先**。勾选后，只有满足运行条件、覆盖目标的农业装置才会优先接手。喷洒装置会按可用水源和下一轮时间安排浇水，作物等不到下一轮时交给农民。自动收割沿用原版可收割范围和成熟判定。自动收集器可以在自身有空间时优先收起范围内的作物，容量和收集对象沿用原版规则。施肥和播种分别还需要启用对应功能。员工已接手的工单继续执行。
-- **喷洒播种与自动购种**。在管理器的「作物管理」勾选此项并应用，管理器会一并勾选自动补种。在游戏的「报告 → 政策 → 农业政策」开启「不间断种植」。把小屋和农作物喷洒装置放在种植区内并为装置接通水源。覆盖内有品种记录且同区小屋有对应种子的空地，优先交给喷洒装置。每成功播种一格消耗一粒。没有品种记录的空地会保持原样。缺种、无法喷洒或本轮未能播种时，农民可按原流程补位。已有员工接手的种植工单继续执行。
+- **喷洒播种与自动购种**。在管理器的「体验优化 → 作物管理」勾选此项并应用，管理器会一并勾选自动补种。在游戏的「报告 → 政策 → 农业政策」开启「不间断种植」。把小屋和农作物喷洒装置放在种植区内并为装置接通水源。覆盖内有品种记录且同区小屋有对应种子的空地，优先交给喷洒装置。每成功播种一格消耗一粒。没有品种记录的空地会保持原样。缺种、无法喷洒或本轮未能播种时，农民可按原流程补位。已有员工接手的种植工单继续执行。
 - **收割后补喷**。上述播种设置也适用于自动镰刀和移动收割装置。收获结算并清理旧苗后，供水正常的喷洒装置对覆盖内的收割格补做一次播种和浇水。成功补种每格消耗同区小屋的一粒对应种子。开启自动施肥且有政策指定的肥料时，每格再消耗一袋。供水、覆盖、库存和地块须满足原有条件。正常喷洒周期照旧。
 - **自动购买种子**。在同一页拖动标尺，选择每间小屋每种 1 至 100 粒，最左端关闭采购。「种子购买频率」可选每 30 游戏分钟或每 1 至 24 个游戏小时，默认每 2 小时。每间小屋按本区现有植株、待补种记录和原版种植工单确定品种，优先补充有待补种且缺货的品种。购买量受当前剩余容量、箱位和资金限制，成功买到的种子立即计入该小屋库存。购买量、频率和库存随存档保存。
 - **作物、花卉和果树损坏后自动补种**。在「报告 → 政策 → 农业政策」开启「不间断种植」。果园、花园、农田和菜园的植株失效时，补丁在清运前记下原地块和品种。农田和菜园正常收获后同样保留接续种植记录。即使缺种、缺钱或已有冲突工单，待补种记录也会随监狱存档保存。条件恢复后按原版种子采购和施工流程补种，新植株种下后清除记录。主动清除、改划区域或安排其他品种可结束该格的自动补种。更新前已失去品种记录的空地需要手动选种。
@@ -199,48 +172,19 @@ Save and close the game, then open the local **Prison QoL.exe**. Under **Bug fix
 
 施肥、播种和农民派工共用「自动装置频率」的喷洒周期。一台装置的覆盖范围可跨多个种植区，每格使用其所属种植区的小屋库存。一个区域缺料时，装置仍可为其他有料的区域作业。装置使用「不间断施肥」选中的肥料，缺少该类型或关闭施肥时继续喷水。启用「农业自动化优先」后，设备为下一轮符合条件的工单预留物资。已启用自动补货且尚无人接单时，预先关联了其他区域料箱的施肥工单也可用本区库存完成。断水、缺料或错过喷洒时，员工可接手。员工已经接下的工单和手动提高优先级的工单照常执行。
 
-Save and close the game, then open the local **Prison QoL.exe**. Open **Crops** and turn on **Crop Management**, select the options you want, click **Apply**, and launch through Steam. Turning off the group deactivates its nine options and keeps your selections and capacities. Sprinkler fertilization, replanting, and search protection are on by default. Fertilizer orders, shed capacity, and auto-gatherer box slots are separate opt-ins.
-
-- **Crop sprinkler auto-fertilization**. Zone a Farming Field or Vegetable Allotment, place a Shed and Crop Sprinkler from Objects, and connect the water supply through Utilities. Choose the fertilizer type under **Reports → Policy → Farming Policy → Continuous Fertilizer**. Use **Automatic fertilizer restocking** to supply the shed, or use native fertilizer jobs for supplies from other sources. During watering, the sprinkler fertilizes eligible crops in range, spending one bag per successfully fertilized tile from the area's shared stock. It keeps watering when the selected fertilizer runs out.
-- **Adjust shed fertilizer and seed capacity**. Enter a per-type limit for fertilizer, fruit seeds, and crop seeds, from 1 to 5,000. The defaults are 2,000 bags, 200 seeds, and 500 seeds. Compost and high-quality fertilizer each get the same separate limit. Each seed variety has its own limit, and flower seeds use the crop seed setting. This option gives each shed six shared slots, enough for four seed varieties and both fertilizer types. Lower limits apply to new intake and purchases. Stock already in the shed remains usable and saves with the prison.
-- **Automatic fertilizer restocking**. Enable the option in the manager, then open **Reports → Policy → Farming Policy** in the game. Select compost or high-quality fertilizer in **Continuous Fertilizer**. Drag **Fertilizer per order** to set the requested amount per shed from 100 to 2,000 bags in steps of 10. The far-left position turns it off. Each check buys for sheds in valid growing areas, within the spare capacity for that type, available box slots, and funds. With a capacity and purchase limit of 2,000 bags and 300 bags of compost in stock, that shed can buy up to 1,700 bags of compost.
-- **Direct shed purchases**. Auto-bought fertilizer and seeds go directly into the purchasing shed. Only the amount successfully stored is charged. A shed that cannot take stock incurs no charge. Supplies are usable immediately, without waiting for a truck or staff hauling. Normal delivery and hauling handle other supplies.
-- **Shed reserves for staff**. In **Reports → Policy → Farming Policy**, **Automatic fertilizer restocking** enables the **Manual fertilizer reserve** ruler and **Sprinkler sowing and seed orders** enables **Seed reserve per type**. Set each from 0 to 100. The defaults are 100 bags for each fertilizer type and 10 seeds for each variety at each eligible shed. Open an individual shed’s options to inherit policy or select 0, 10, 25, 50, or 100. The two shares use the same shed slots. Each staff job receives one matching unit. Issued and returning supplies count toward restocking until consumed. With expanded shed capacity enabled, hovering shows the amounts for devices, staff, and outstanding withdrawals. The prison saves settings and outstanding withdrawals.
-- **When a shed has no free box slots**. Fertilizer types and seed varieties have separate quantity limits and share the shed's physical slots. New supplies need room in matching stock or a free slot. A shed filled with distinct supplies needs to free a slot before it can receive a different type.
-- **Fertilizer restock frequency**. Choose every 30 in-game minutes, every 1, 2, 4, 8 or 12 in-game hours, or every 1, 2, 3, 5 or 7 in-game days. The default is every 2 hours. The amount and frequency are stored with the prison. An enabled stock threshold from an older save starts at 100 bags per order. You can set a new amount from Farming Policy.
-- **Read shed stock**. Enable custom capacity and hover over a shed to see stock and capacity by fertilizer type and seed variety. Compost at 410/2000 leaves room for 1,590 bags.
-- **Expand crop auto-gatherer box slots**. Basic and advanced auto-gatherers start with five slots each. Choose 2×, 3×, or 4× for 10, 15, or 20 actual box slots. Each box retains its original capacity. The stock save format records up to 20 slots. Empty the gatherers before selecting a lower multiplier if you use the box controls to retrieve items.
-- **Farm automation interval**. Enable this option in the manager and open the **Automation Interval** dropdown under **Reports → Policy → Farming Policy**. Choose **Original timing**, 30 in-game minutes, or a whole-hour interval from 1 to 24 in-game hours. This setting applies to crop sprinklers, automatic harvesting equipment, and basic and advanced auto-gatherers. It is saved per prison. Devices still require their normal operating conditions.
-- **Prioritize farm automation**. Machines get the first chance when they can operate and reach the target. Crop sprinklers check water supply and the next cycle before taking priority. Farmers can water crops that cannot wait. Automatic harvesting uses stock maturity and coverage rules. Auto-gatherers get first chance on eligible produce in range when they have storage space. Enable the separate sprinkler options for fertilizer and sowing. Staff continue jobs they have accepted.
-- **Sprinkler sowing and seed orders**. Enable and apply this option under **Crops**. The manager also enables automatic replanting. Turn on **Continuous Planting** under **Reports → Policy → Farming Policy**. Place a Shed and a Crop Sprinkler in the growing area, then connect the water supply. Working sprinklers get priority on recorded empty tiles in range when a shed in that area has a seed of the right species. Each successful planting uses one seed. Tiles without a record stay empty. Farmers can handle eligible tiles if the sprinkler cannot reach them, runs out of seeds, or misses its cycle. Staff continue jobs they have already accepted.
-- **Post-harvest sprinkler pass**. The same sowing options apply to the automatic scythe and mobile harvester. Once the harvest is complete and the old crop has been cleared, a watered sprinkler makes one extra pass to sow and water the harvested tile in range. Each successful tile uses one matching seed from a shed in the same area. It also uses one bag of the selected fertilizer when auto-fertilization is enabled and stock is available. The usual water, coverage, stock, and tile checks apply. Regular sprinkler cycles continue as before.
-- **Auto-buy seeds**. On the same page, set the ruler to 1–100 seeds per variety per shed, or move it to the far left to turn off purchasing. Set **Seed purchase frequency** to 30 in-game minutes or a whole-hour interval from 1 to 24 in-game hours. The default is 2 hours. Each shed buys for planted crops, replanting records, and native planting plans in its area. Varieties awaiting replanting with no stock take priority. The amount is capped by the shed's current storage space and the prison's funds. Successful purchases go directly into that shed. The amount, frequency, and stock are saved with the prison.
-- **Replant damaged crops, flowers and fruit trees**. Enable **Continuous Planting** in **Reports → Policy → Farming Policy**. When plants are lost in an orchard, flower garden, field or allotment, the patch records the tile and original species before removal. It also records the next planting after normal field and allotment harvests. Pending replacements save with the prison even when seeds, funds or a clear tile are unavailable. The pending entry stays until the replacement is planted through the stock seed and construction workflow. Clearing or rezoning a plot, or planting another species, ends its pending replacement. Plots whose former species was already lost before the update require manual planting.
-- **Protect plants during searches**. Field crops, vegetable allotment crops, flowers, and fruit trees are separate choices. Protected plants skip the random damage roll. Other plants keep the original damage probability. Searches and contraband confiscation still run. Turning off protection retains the selected categories for later use.
-
-Fertilization, planting, and farmer scheduling share the sprinkler interval. One sprinkler can cover multiple growing areas. Each tile uses the shed in its own growing area, and a shortage in one area leaves the others eligible. Sprinklers use the type selected under **Continuous Fertilizer** and keep watering when that type runs out or fertilizing is disabled. With **Prioritize farm automation** on, sprinklers reserve supplies for jobs they can finish in the next cycle. If automatic restocking is enabled, an unclaimed fertilizer job can use local stock even if the game has linked it to a crate in another area. Staff can take over if water or supplies run out or the sprinkler misses its cycle. Staff keep jobs they have accepted or that the player has prioritized.
-
-### 自动替换已安装的旧门 / Replace Installed Doors
+### 自动替换已安装的旧门
 
 应用「自动替换已安装的旧门」后，选择另一种单格门或双格门，单击旧门占用的任一格。用墙替换时，选择墙壁工具后单击或拖动。双格旧门是一个物件，换成单格门或只砌一格墙时，另一格会留空。需要用墙封住整个门洞时，拖过两格。新门和墙壁仍需通过游戏的原有建造检查。公路闸门等占用两格以上的门沿用原有操作。
 
 新门或对应墙格完工后，旧门会打包一次，供工人按原版规则搬运和重新安装。双格旧门仍只回收一件。拖建墙体时，预览会保留对可替换旧门的判定，真正阻挡施工的格子仍显示红色。
 
-Apply **Replace Installed Doors**, choose a different one- or two-tile door, and click either tile occupied by the old door. To build wall there, select the wall tool and click or drag. Replacing a two-tile door with a one-tile door or a single wall tile leaves the other tile open. Drag the wall tool across both tiles to close the entire doorway with wall. The game still validates the new construction. Doors wider than two tiles, such as road gates, use the standard workflow.
-
-The old door is boxed once after the new door or its wall tile is built. Workers can haul and reinstall it through the stock workflow. A two-tile door yields one boxed item. The wall preview keeps eligible old doors marked as buildable and shows genuine obstructions in red.
-
-### 建门和墙前自动清理树木 / Clear Trees Before Building
+### 建门和墙前自动清理树木
 
 勾选「建门和墙前自动清理树木」后，可拖墙穿过树木或树桩，也可以在这些格子安排单格门或双格门。无障碍墙格先进入施工队列，有树或树桩的格子随清理进度逐格进入。门会等到整个占地清理完再施工。需要把单格旧门换成双格门时，请确认新门的相邻一格也能施工。
 
-With **Clear Trees Before Building** enabled, drag a wall through trees or stumps, or place a one- or two-tile door over them. Clear wall tiles enter the build queue first. The remaining tiles join the queue as workers clear them. Doors wait for their entire footprint to be clear. When replacing a one-tile door with a two-tile door, the adjacent tile must also be buildable.
-
 重画相同材质的墙线时，已经安排的墙格会从新计划中剔除，新增部分照常计价。旧存档中尚未结算的墙体计划会在派工时扣除跳过的重复格费用，保留原报价中可核对的库存抵扣。
 
-When you redraw a wall using the same material, tiles already scheduled are omitted from the new plan. The game prices the remaining tiles normally. For unsettled wall plans in older saves, skipped duplicate tiles are removed from the bill at dispatch while stock discounts that can be recovered from the saved quote still apply.
-
-### 修复改造计划进度保存 / Retain Reform Program Progress
+### 修复改造计划进度保存
 
 1. 退出游戏。打开 **Prison QoL.exe**，勾选「修复改造计划进度保存」并点击「应用」。此选项默认关闭。
 2. 从 Steam 启动游戏，加载存档并照常开设「三振出局计划」（Second Chances DLC）或「鲜花疗法」（Going Green DLC）。原版课程没有指定供学员使用的器材，补丁会在刷新名单时采用课程定义中的额定人数。学员照常上课、积累进度并接受原版结业判定。
@@ -248,15 +192,9 @@ When you redraw a wall using the same material, tiles already scheduled are omit
 
 存档中仍有记录的进度可继续积累。已经被游戏清空的进度和已判定的结业结果按现有存档读取。
 
-1. Close the game. Open **Prison QoL.exe**, check **修复改造计划进度保存** (Retain Reform Program Progress), and click **应用** (Apply). The option is off by default.
-2. Start the game through Steam and schedule **Three Strikes Program** (Second Chances DLC) or **Flower Therapy** (Going Green DLC) as usual. The stock definitions specify no student equipment. The patch uses each program’s configured capacity when refreshing its roster. Students earn progress through attendance and complete the course under the original rules.
-3. If you previously installed the Workshop workaround manually, `data/reform_programs_dlc.txt` in the game directory may still require chairs or flowers for participants. To use the stock requirements, close the game, back up that loose override, and move it out of `data`. The game will read its definitions from `main.dat`. The patch manager leaves any existing program files in place.
+感谢 wackypanda 提供[问题报告和修复示例](https://steamcommunity.com/sharedfiles/filedetails/?id=3458434752)。
 
-Students can build on progress still recorded in the save. Previously cleared progress and finalized course results are loaded as saved.
-
-感谢 wackypanda 提供故障报告和可用于对照的修复。 Thanks to wackypanda for reporting the bug and providing a workaround. [Steam 创意工坊原报告 / Original Workshop report](https://steamcommunity.com/sharedfiles/filedetails/?id=3458434752)
-
-## 作弊 / Cheats
+## 作弊
 
 在管理器的「作弊」页勾选「启用游戏内作弊工具」，应用后启动游戏。从地图下方中间打开「作弊」，首次进入「建造」并使用紧凑双栏。顶部分类选择器和左右箭头可访问全部 23 个分类、228 个功能入口。搜索可以定位 312 个细分名称。作弊工具首次使用时默认关闭。管理器的「全选」会一并勾选。
 
@@ -270,94 +208,66 @@ Students can build on progress still recorded in the save. Previously cleared pr
 - **分栏与勾选**。「建造与拆装速度」三行各自编辑 1–10 倍率，取消某行勾选并提交会把该项恢复为 1 倍。全选、清空只编辑草稿。收入倍数（接收、出口、售电、每日补助）、生长和产量各栏独立编辑，仅提交改过的字段，未提交草稿跨分类和窗口布局保留。建筑免伤、禁用违禁品、无限使用按勾选项应用；全选、清空只改草稿。供电和供水分别开关。「取消应用」按当前选区或明确选中字段解除持续规则，不会清除其它栏。倍率和小时单位显示在输入框外。
 - **外观**。点击面板右上方的齿轮，调整字号或输入六位 RGB 十六进制背景色、文字色和选中色。改动立即预览，点击「应用」保存给当前玩家，搜索弹层采用同一外观。「恢复默认」可预览默认值，应用后保存。
 
-Enable **Enable in-game cheat tools** on the manager’s **Cheats** page, apply, and start the game. The launcher starts near the bottom center of the map. The panel initially uses the compact two-column layout in **Construction**. The category selector and its arrows reach all **23 categories and 228 entries**, with **312 searchable action names** that lead to their corresponding settings. It is off on first use; the manager’s **Select all** includes this option.
+### 建造、地图与公用设施示例
 
-- **Layout and navigation**. Two columns show functions and settings by default. Choose the **large-window icon** to manually show systems, functions and settings; the **small-window icon** returns to compact mode. The control is disabled when three columns will not fit, and an active wide layout falls back to two columns when the window shrinks. Changing layouts keeps fields, selections and drafts. Each category remembers its selection and list page. The top search finds functions across every category by English or Chinese name and Pinyin; click it to type, and press Esc to clear it. **Enabled cheats** expands a separate list with its own pages and leaves the ordinary directory visible. A fixed **Active** badge identifies ongoing rules; one-time actions are excluded.
-- **Prison funds**. The optional `+10,000` and `−10,000` shortcuts below the list immediately post a transaction. **Finance** has separate entries for adding, withdrawing, setting, locking and maintaining a minimum balance. Each entry submits its own operation, and locks and minimums have a separate restore action. Deposit and withdraw pages each offer 10,000, 20,000, 50,000 and 100,000 presets. These presets fill the amount field. You can also type a custom amount. Confirm to post the transaction. The current balance preserves its sign and native fractional precision.
-- **Move the launcher**. Hold the left mouse button on **Cheats**, drag it to a convenient spot, then release to save its position. Click to open or close the panel. Choose **Reset dock** from the gear menu to return it to its original position.
-- **Pick an item and quantity**. Click the item, shed supply, staff role, program or event to search. Chinese names also accept full Pinyin and initials. For example, `yzfl` finds 优质肥料 (High Quality Fertilizer) in Simplified Chinese. Click a result or press Enter, then click the number to enter a quantity. You can switch between actions without losing their pending values or map selections. Select map targets again after loading a prison.
-- **Batch actions**. For example, in **Farming → Refill shed fertilizer**, enter 100 units per shed and draw an area around the sheds. The form shows how many sheds qualify, how many units will fit and how many sheds will be skipped. Click **Apply** there. You can check door controls and return to the same sheds and quantity. **Whole map** shows the totals immediately. If targets or available capacity change before you apply, review the updated totals first.
-- **Map selection**. Click **Point** or **Area**, pick on the map and review the preview in the panel. **Whole map** previews immediately. Esc during selection returns to your previous scope. Click **Apply** at the bottom to commit.
-- **Needs and switches**. **Staff** and **Prisoners** each have separate satisfaction and freeze controls. Staff and prisoner satisfaction pages each have one page-wide Keep satisfied switch and one shared hours field. Keep satisfied starts off: Apply satisfies checked needs once. Turn it on and enter 1–720 game hours to give all checked needs in that submission the same duration. Frozen needs have no duration field. Browse needs in three columns; arrows move one column at a time and keep the last group in view. **Select all** and **Clear** edit the current group. **Apply** commits the selection and **Cancel selected** removes rules for checked needs in the selected people, preserving other needs and the other group. Switches such as **Free construction** show their current state in the action list.
-- **Fields and checkboxes**. Construction, dismantling and installation each have their own 1–10 multiplier. Unticking a speed and applying restores that rate to 1×. Select all and Clear edit the draft. Income (intake, exports, power sales and daily grants), growth and yield fields are independent and submit changed fields only. Unsubmitted drafts survive category and layout changes. Building protection, contraband blocking and unlimited use apply checked options only; Select all and Clear edit drafts. Unlimited power and water have independent switches. Cancel applied removes the selected scope or fields without clearing unrelated settings. Multiplier and hour units sit outside numeric inputs.
-- **Appearance**. Use the gear to set the font size and enter six-digit RGB hex values for the background, text and selection colors. The panel previews your edits, and **Apply** saves them for your profile. Search uses the same settings. Use **Defaults** and **Apply** to restore the original settings.
+- 选区施工立即完工。框选已通过放置检查的建造工单，预览并确认。
+- 一键修复设施。选择范围，预览可修理的门、家具和设备，再点击应用。
+- 免费建造。开启后，新提交的建造工单免除建造费用，先前的工单保留原报价。
+- 无限供电免除供电连接要求；无限供水免除供水连接要求。
+- 无房间面积限制。关闭最低面积检查，家具等其他房间要求照常。
+- 地图拓展。选择上、下、左、右其中一个方向，核对尺寸并确认。每次按当前地图尺寸调用原版逻辑向该方向拓展一块地皮。
+- 立即完成研发。按前置条件顺序处理已加入队列的项目。
 
-### 建造、地图与公用设施示例 / Construction, map and utility examples
+### 物流与农业示例
 
-| 功能与操作 | Action and use |
-| --- | --- |
-| 选区施工立即完工。框选已通过放置检查的建造工单，预览并确认。 | Finish eligible construction orders in the selected area. Review the count before applying. |
-| 一键修复设施。选择范围，预览可修理的门、家具和设备，再点击应用。 | Choose a scope and preview the damaged doors, furniture and equipment before repairing them. |
-| 免费建造。开启后，新提交的建造工单免除建造费用，先前的工单保留原报价。 | Waive charges on new construction orders. Existing orders keep their quotes. |
-| 无限供电免除供电连接要求；无限供水免除供水连接要求。 | Unlimited power bypasses power connection requirements; unlimited water bypasses water connection requirements. |
-| 无房间面积限制。关闭最低面积检查，家具等其他房间要求照常。 | Waive minimum room area. Other requirements, including furniture, still apply. |
-| 地图拓展。选择上、下、左、右其中一个方向，核对尺寸并确认。每次按当前地图尺寸调用原版逻辑向该方向拓展一块地皮。 | **Map expansion**. Choose Up, Down, Left or Right, check the dimensions and confirm. The game expands by one native parcel from the current edge on that side. |
-| 立即完成研发。按前置条件顺序处理已加入队列的项目。 | Complete queued research in prerequisite order. |
+- 获取指定物品。选择一种原版可装箱运送的物品，输入数量，货箱直接出现在运载区。
+- 补充小屋物资。选择种子或肥料，输入每间小屋的数量，再点选、框选或选择全图。预览显示小屋数、实际可入库的件数和跳过数。满仓小屋会跳过。
+- 立即运行农业装置。点选、框选或选择全图，每台喷洒器、镰刀、收割器或收集器分别检查覆盖范围、库存和空间。结果显示实际启动和跳过的台数。收集器完成一轮或断电停止后，重新满足供电、箱位和覆盖条件即可再次应用；正在运行的装置不会被重复启动。
+- 作物立即成熟。在「农业」中点选作物、框选范围或选择全地图。核对预览中的株数，再点「应用」催熟。之后由游戏照常收获。
+- 关闭植物枯萎。框选保护区，阻止区内植株因缺水枯萎。收割和搜查照常。选「关闭／恢复」后点「应用」可清除该监狱的保护区域。
+- 立即清运指定区域。框选垃圾区或出货区的可清运货物。出口货物走原版结算，已被运输工单接手的物品照常完成。
 
-### 物流与农业示例 / Logistics and farming examples
+### 员工、囚犯与改造示例
 
-| 功能与操作 | Action and use |
-| --- | --- |
-| 获取指定物品。选择一种原版可装箱运送的物品，输入数量，货箱直接出现在运载区。 | Select a deliverable item and quantity. Crates appear in Deliveries. |
-| 补充小屋物资。选择种子或肥料，输入每间小屋的数量，再点选、框选或选择全图。预览显示小屋数、实际可入库的件数和跳过数。满仓小屋会跳过。 | Choose a seed or fertilizer and enter the amount per shed. Select one shed, an area or the whole map. The preview shows eligible sheds, units that fit and skipped sheds. Full sheds are skipped. |
-| 立即运行农业装置。点选、框选或选择全图，每台喷洒器、镰刀、收割器或收集器分别检查覆盖范围、库存和空间。结果显示实际启动和跳过的台数。收集器完成一轮或断电停止后，重新满足供电、箱位和覆盖条件即可再次应用；正在运行的装置不会被重复启动。 | Select one device, an area or the whole map. Each sprinkler, scythe, harvester or collector uses its normal coverage, supply and space checks. The result shows how many started and how many were skipped. Collectors can be applied again after a completed cycle or a power interruption once their normal power, space and coverage conditions are met; running devices are not restarted. |
-| 作物立即成熟。在「农业」中点选作物、框选范围或选择全地图。核对预览中的株数，再点「应用」催熟。之后由游戏照常收获。 | **Mature crops**. Under **Farming**, select a plant, an area or the whole map. Review the number of plants and click **Apply**. Harvesting follows the usual game rules. |
-| 关闭植物枯萎。框选保护区，阻止区内植株因缺水枯萎。收割和搜查照常。选「关闭／恢复」后点「应用」可清除该监狱的保护区域。 | Protect plants in the selected area from wilting due to dehydration. Harvest and searches continue normally. Select **Off / Restore** and click **Apply** to clear protected areas. |
-| 立即清运指定区域。框选垃圾区或出货区的可清运货物。出口货物走原版结算，已被运输工单接手的物品照常完成。 | Remove eligible loose cargo from selected Garbage or Exports zones. Export accounting is native, and claimed hauling work continues. |
+- 满足员工需求。勾选需求后应用，默认只满足一次；本页统一开启「持续满足」并输入 1–720 游戏小时，本次所选需求共用时长。
+- 满足囚犯需求。使用本页自己的「持续满足」开关和统一小时数，默认只满足一次；与员工页各自记住草稿。
+- 生成员工。选择岗位和人数，点选放置格并确认，生成后不扣款。
+- 生成囚犯接收。选择人数和游戏支持接收的安保类别，在运载区立即接收一批囚犯。入监后可通过「囚犯 → 安保等级」改为保护性拘禁。
+- 调整囚犯。点选囚犯后，在同一表单修改总刑期、已服刑期、安保等级、特质、帮派和职级，一次应用。总刑期可设定、加刑或减刑。正常释放需另行确认。
+- 立即结算课程。选择当前具备结算条件的囚犯改造课程，按正常规则结算，或让到场学员通过。
+- 冻结员工／囚犯需求。按组勾选需要冻结的需求，点击「应用」。勾选是本次提交目标；取消勾选不改变已生效状态。点击「取消所选」只解除当前组中本次勾选的需求，保留未选需求和另一组。
 
-### 员工、囚犯与改造示例 / Staff, prisoner and reform examples
+### 安保、时间、天气与事件示例
 
-| 功能与操作 | Action and use |
-| --- | --- |
-| 满足员工需求。勾选需求后应用，默认只满足一次；本页统一开启「持续满足」并输入 1–720 游戏小时，本次所选需求共用时长。 | Check staff needs and Apply once by default. Enable the page-wide Keep satisfied switch and enter 1–720 game hours to apply one shared duration to this submission. |
-| 满足囚犯需求。使用本页自己的「持续满足」开关和统一小时数，默认只满足一次；与员工页各自记住草稿。 | Prisoner needs have their own page-wide Keep satisfied switch and shared hours field, defaulting to one application. Staff and prisoner pages remember separate drafts. |
-| 生成员工。选择岗位和人数，点选放置格并确认，生成后不扣款。 | Pick a staff role, quantity and placement tile. Hiring is free. |
-| 生成囚犯接收。选择人数和游戏支持接收的安保类别，在运载区立即接收一批囚犯。入监后可通过「囚犯 → 安保等级」改为保护性拘禁。 | Immediately admit a selected number in a security category supported by intake. Use **Prisoners → Security category** for Protective Custody. |
-| 调整囚犯。点选囚犯后，在同一表单修改总刑期、已服刑期、安保等级、特质、帮派和职级，一次应用。总刑期可设定、加刑或减刑。正常释放需另行确认。 | Pick a prisoner to edit their total sentence, time served, security category, trait, gang and rank on one form. You can set, shorten or extend the total sentence. **Apply** submits the edited settings together. Normal release has a separate confirmation. |
-| 立即结算课程。选择当前具备结算条件的囚犯改造课程，按正常规则结算，或让到场学员通过。 | Choose an eligible active prisoner reform class. Settle it normally or pass attendees present in the classroom. |
-| 冻结员工／囚犯需求。按组勾选需要冻结的需求，点击「应用」。勾选是本次提交目标；取消勾选不改变已生效状态。点击「取消所选」只解除当前组中本次勾选的需求，保留未选需求和另一组。 | Tick the needs to freeze for staff or prisoners and choose **Apply**. Checks select this submission; unticking does not remove a live rule. **Cancel selected** clears only checked needs in the current group and preserves unchecked needs and the other group. |
+- 全图可见。临时解除战争迷雾，关闭后恢复游戏的视野设置。
+- 高亮违禁品。在地图上标出已确认的随身和藏匿位置，可照常派人搜查。
+- 批量控制门禁。选择常开或常闭，再点选、框选或选择全图。确认点选、框选或全图范围后，选「恢复所选范围」并点击「应用」，仅还原该范围内门各自的原设置，保留范围外的门。
+- 指定天气。选定天气，可同时勾选锁定。也能保持当前天气。此功能需要当前监狱已启用天气。
+- 控制随机事件。选择暂停可阻止新的随机触发，已发生的事件继续运行。也可从当前存档加载的事件列表中手动触发。
+- 跳到指定时刻。输入四位时分，例如 `0830`，或跳到下一次用餐、睡觉或自由活动。三个作息快捷项读取普通安保类别的时间表。
 
-### 安保、时间、天气与事件示例 / Security, time, weather and event examples
-
-| 功能与操作 | Action and use |
-| --- | --- |
-| 全图可见。临时解除战争迷雾，关闭后恢复游戏的视野设置。 | Temporarily remove fog of war. Turn off to restore normal visibility. |
-| 高亮违禁品。在地图上标出已确认的随身和藏匿位置，可照常派人搜查。 | Highlight confirmed carried and hidden contraband locations; use the normal search tools. |
-| 批量控制门禁。选择常开或常闭，再点选、框选或选择全图。确认点选、框选或全图范围后，选「恢复所选范围」并点击「应用」，仅还原该范围内门各自的原设置，保留范围外的门。 | Choose hold-open or hold-closed, then select a door, an area or the whole map. Confirm the point, area or whole-map scope, select **Restore selected range** and click **Apply** to restore each door in that scope while preserving other doors. |
-| 指定天气。选定天气，可同时勾选锁定。也能保持当前天气。此功能需要当前监狱已启用天气。 | Choose the weather and optionally tick the box to hold it. You can also hold the current weather. The prison must have weather enabled. |
-| 控制随机事件。选择暂停可阻止新的随机触发，已发生的事件继续运行。也可从当前存档加载的事件列表中手动触发。 | Pause new random events while active events continue, or manually trigger an event from the loaded list. |
-| 跳到指定时刻。输入四位时分，例如 `0830`，或跳到下一次用餐、睡觉或自由活动。三个作息快捷项读取普通安保类别的时间表。 | Enter a 24-hour time such as `0830`, or jump to the next meal, sleep or free-time period in the Medium Security timetable. |
-
-### 扩展作弊规则 / Additional cheat rules
+### 扩展作弊规则
 
 [完整功能清单](docs/Features.zh-CN.md)列出每个分类的入口和适用范围。下表说明容易混淆的设置。
 
-See [all features](docs/Features.en.md) for each setting and its scope. The table below compares related controls.
-
-| 游戏内位置 / Category | 功能与用法 / What to change |
+| 游戏内位置 | 功能与用法 |
 | --- | --- |
-| 财政 / Finance | **监狱余额**可增加、减少或设定。可直接锁定当时余额，包括零或欠款，也可单独设置余额保底。**收入倍数**分别设置每日联邦拨款、入监补贴、货物出口收入和售电价格。 / **Prison balance** lets you add, subtract or set funds. Lock the current balance, including zero or debt, or set an independent minimum. **Income multipliers** separately affect the daily federal grant, intake payments, exports and electricity prices. |
-| 建造 / Construction | **建筑免伤**分别勾选墙、门、家具和设备。墙体保护作用于火灾、雷击等环境破坏。**建造与拆装速度**分别调整工人施工、拆除和安装的实际工作进度。 / **Prevent building damage** has separate controls for walls, doors, furniture and equipment. Wall protection covers environmental damage such as fire and lightning. **Work speeds** changes workers’ construction, dismantling and installation rates independently. |
-| 电力 / Power | **发电量倍数**可分别设普通、太阳能、风力、混合和备用发电。**可再生能源恒满功率**可分别选太阳能或风力。**用电需求倍数**可点选、框选或应用全图。**电容器倍数**调整电容贡献。 / **Generator output** sets the rate by generator type. **Maximum renewable output** can be enabled separately for solar and wind. **Power demand** accepts a device, an area or the whole map. **Capacitor multiplier** changes each capacitor’s contribution. |
-| 电力、财政 / Power and Finance | **电池容量倍数**改变同样电量占用的容量比例。**电池电量**可一次设置、锁定或保底。**忽略电网过载**使电站在过载时继续工作。**连通供电网络**让实际接通的普通电站共同供电。**售电价格倍数**调整已售电量的收入。 / **Battery capacity** changes how much energy a full battery stores. **Battery charge** sets, locks or maintains a minimum charge. **Ignore power overload** keeps a station running. **Link power networks** pools physically connected standard stations. **Electricity sale price** changes revenue per unit actually sold. |
-| 电力 · 变压器 / Power · Transformers | **传输上限**可恢复原版 5,000、输入自定义上限或解除上限。**输出增幅**调整输出倍率。**保底供电**设最低输出，可单选零输入时维持。**无线输电**依次点选发送与接收端，再填写传输配额。 / **Transformer limit** offers the stock 5,000, a custom ceiling or unlimited throughput. **Output gain** changes the output rate. **Minimum output** sets a floor, with a separate switch for zero input. For **Wireless power transfer**, pick a sender and a receiver and enter the allocation. |
-| 物资、农业 / Supplies and Farming | **无限物资**可分别用于种子、堆肥、优质肥料、食材和建材，需要先有相应物资。**作物产量**按农田、菜园和果园设置。**生长速度**分别设置作物、果树和普通树木。**保持肥料效果**让所选地块享受指定肥料的生长加成，重叠处采用最后应用的设置。 / **Unlimited supplies** reuses existing seeds, compost, premium fertilizer, ingredients or building materials. **Crop yield** has separate field, allotment and orchard rates. **Growth** has separate crop, fruit-tree and ordinary-tree rates. **Keep fertilizer effect** applies the selected fertilizer bonus in an area. The most recently applied overlapping area takes precedence. |
-| 员工、囚犯、医疗、帮派和改造 / Staff, Prisoners, Medical, Gangs and Reform | **人员免伤与不死**可选全体员工、全体囚犯或指定人物。不死模式仍会受伤。**移动速度**分别设工人、农民、警卫、囚犯。进入**调整囚犯**并选人后，可添加或移除**特质**、更改**帮派与职级**、填写**总刑期与已服刑期**。**课程必过**选择课程类型，学员到正常结业时通过。 / **Immunity and survival** can protect staff, prisoners or one person. Survival allows injury. **Movement speed** has four independent groups. Under **Edit prisoner**, select the prisoner to edit **traits**, **gang and rank**, or **total and served sentence**. Enable **guaranteed course passes** for a course to pass eligible attendees at normal graduation. |
-| 安保 / Security | **危险等级锁定**可设最低、最高或指定值。**违禁品来源**分别控制房间、探访和围墙投掷。**搜查必定发现**在警卫实际搜查到目标时生效。**禁止挖掘地道**阻止新挖和延伸，已存在的地道保留。 / **Danger lock** accepts a minimum, maximum or custom level. **Contraband sources** controls rooms, visits and throw-ins independently. **Guaranteed discovery** acts when a guard actually searches a target. **Block tunnelling** prevents new digging and extension while preserving existing tunnels. |
+| 财政 | **监狱余额**可增加、减少或设定。可直接锁定当时余额，包括零或欠款，也可单独设置余额保底。**收入倍数**分别设置每日联邦拨款、入监补贴、货物出口收入和售电价格。 |
+| 建造 | **建筑免伤**分别勾选墙、门、家具和设备。墙体保护作用于火灾、雷击等环境破坏。**建造与拆装速度**分别调整工人施工、拆除和安装的实际工作进度。 |
+| 电力 | **发电量倍数**可分别设普通、太阳能、风力、混合和备用发电。**可再生能源恒满功率**可分别选太阳能或风力。**用电需求倍数**可点选、框选或应用全图。**电容器倍数**调整电容贡献。 |
+| 电力、财政 | **电池容量倍数**改变同样电量占用的容量比例。**电池电量**可一次设置、锁定或保底。**忽略电网过载**使电站在过载时继续工作。**连通供电网络**让实际接通的普通电站共同供电。**售电价格倍数**调整已售电量的收入。 |
+| 电力 · 变压器 | **传输上限**可恢复原版 5,000、输入自定义上限或解除上限。**输出增幅**调整输出倍率。**保底供电**设最低输出，可单选零输入时维持。**无线输电**依次点选发送与接收端，再填写传输配额。 |
+| 物资、农业 | **无限物资**可分别用于种子、堆肥、优质肥料、食材和建材，需要先有相应物资。**作物产量**按农田、菜园和果园设置。**生长速度**分别设置作物、果树和普通树木。**保持肥料效果**让所选地块享受指定肥料的生长加成，重叠处采用最后应用的设置。 |
+| 员工、囚犯、医疗、帮派和改造 | **人员免伤与不死**可选全体员工、全体囚犯或指定人物。不死模式仍会受伤。**移动速度**分别设工人、农民、警卫、囚犯。进入**调整囚犯**并选人后，可添加或移除**特质**、更改**帮派与职级**、填写**总刑期与已服刑期**。**课程必过**选择课程类型，学员到正常结业时通过。 |
+| 安保 | **危险等级锁定**可设最低、最高或指定值。**违禁品来源**分别控制房间、探访和围墙投掷。**搜查必定发现**在警卫实际搜查到目标时生效。**禁止挖掘地道**阻止新挖和延伸，已存在的地道保留。 |
 
-## 出货调度 / Outbound Dispatch
+## 出货调度
 
-`Prison QoL.exe` 的「出货调度」总开关控制「出货调度台」「均衡取货」和「供给货车容量」。开启后可分别设置。容量的首选方案需要出货调度台，选中时管理器会一并勾选。三个旧物流模组已停止维护，迁移步骤见发布页及随包指南。[创意工坊迁移指南](https://steamcommunity.com/sharedfiles/filedetails/?id=3843268843)
+`Prison QoL.exe` 的「出货调度」总开关控制「出货调度台」「均衡取货」和「供给货车容量」。开启后可分别设置。容量的首选方案需要出货调度台，选中时管理器会一并勾选。三个旧物流模组已停止维护，迁移步骤见发布页及随包指南。[创意工坊迁移指南](https://steamcommunity.com/sharedfiles/filedetails/?id=3843268843&l=schinese)
 
 取消勾选总开关后点击「应用」，管理器会停用该组的所有补丁。点击「应用」前，在同一窗口关闭再开启总开关会保留本次选择。重新打开管理器时，只要该组有已应用的功能，总开关就会显示为开启。
 
-In `Prison QoL.exe`, **Outbound Dispatch** controls **Outbound Dispatch Console**, **Balanced Pickup**, and **Supply Truck Capacity**. Selecting the preferred capacity mode also checks the required console option. The three legacy logistics mods are deprecated. [Workshop migration guide](https://steamcommunity.com/sharedfiles/filedetails/?id=3843268843)
-
-Uncheck **Outbound Dispatch** and click **Apply** to disable the whole group. If you turn it off and back on in the same window before applying, your selections are kept. When you reopen the manager, **Outbound Dispatch** is checked if any feature in the group is applied. **Balanced Pickup** also works with the legacy **Outbound Logistics - Dispatch** mod.
-
-### 供给货车容量 / Supply Truck Capacity
-
-#### 简体中文
+### 供给货车容量
 
 `Prison QoL.exe` 的「出货调度 → 供给货车容量」提供「首选方案」与「备选方案」，每次应用一种。未应用过容量方案时默认选中「首选方案」。已应用的固定 8、12 或 16 格选择会保留。
 
@@ -366,7 +276,7 @@ Uncheck **Outbound Dispatch** and click **Apply** to disable the whole group. If
 | **首选方案** | 出货调度台加派的货车可选择车身和载量。游戏正常派出的送货车辆保持原版车身和 8 格容量。 | 在游戏内点击调度台的「车长」按钮，在标准 8 格、中型 12 格、加长 16 格间切换。 |
 | **备选方案** | 在供给货车定义加载时强制使用选定容量，包括正常送货和调度台加派的供给货车。车身和道路占位沿用原版，画面显示前 8 个货位，完整货量可在提示中查看。 | 退出游戏，在管理器选择「游戏默认（原版 8 格）」「固定容量（12 格）」或「固定容量（16 格）」并应用。 |
 
-##### 原生长车
+#### 调度台选择车长
 
 1. 如已使用旧的 **Outbound Logistics - Dispatch**、12 格或 16 格容量模组，先在游戏中停用相应模组。保存并退出游戏。
 2. 打开 **Prison QoL.exe**，核对检测到的游戏目录和版本。勾选「出货调度」，在「供给货车容量」选择「首选方案」，确认「出货调度台」也已勾选。需要交替处理垃圾和出口货物时，可勾选同组的「均衡取货」。
@@ -380,7 +290,7 @@ Uncheck **Outbound Dispatch** and click **Apply** to disable the whole group. If
 
 车长选择随监狱存档保存，用于首选方案下之后加派的货车。已生成的车保留自己的车型标记。继续使用首选方案时，游戏会按存档中的标记恢复这些车辆的车型和容量。
 
-##### 固定容量与切换模式
+#### 固定容量与切换模式
 
 1. 关闭自动调度并停止提交手动派车请求。等队列处理完、已派车辆离开地图后，保存并退出游戏。若要同时关闭「出货调度台」并继续使用这个存档，先拆除存档中的调度台再保存。
 2. 如果首选方案在你的存档中无法使用，打开管理器并勾选「出货调度」。选择「备选方案」，再从下方列表选 8、12 或 16 格。游戏统一使用这个容量；调度台仍可用于手动或自动加派。
@@ -389,39 +299,7 @@ Uncheck **Outbound Dispatch** and click **Apply** to disable the whole group. If
 
 隔离实机已核对 12 格与 16 格派车。在垃圾区和出货区同时积压的测试中，两辆 16 格车分别装满垃圾和出口货物后离场。长车保存后重载及各种道路布局下的外观仍待验证。
 
-#### English
-
-Under **Outbound Dispatch** (出货调度) → **Supply Truck Capacity** (供给货车容量), choose either **Preferred** (首选方案) or **Fallback** (备选方案). Preferred is selected until a capacity mode has been applied. The manager keeps any applied fixed choice of 8, 12, or 16 slots.
-
-| Capacity mode | Which trucks it affects | Where to set it |
-| --- | --- | --- |
-| **Preferred** | The outbound console can dispatch trucks of different lengths and capacities. Normal delivery trucks retain their stock body and eight slots. | In the console's in-game menu, cycle **Truck length** through 8, 12, and 16 slots. |
-| **Fallback** | Enforces the selected capacity when the game loads its supply truck definition. Delivery and dispatch vehicles retain the stock body and road footprint. The first eight cargo slots are visible, and the tooltip shows the full cargo count. | Close the game, choose **Game Default, 8 slots**, **Fixed Capacity, 12 slots**, or **Fixed Capacity, 16 slots** in the manager, and apply it. |
-
-##### Native long trucks
-
-1. If you use the older **Outbound Logistics - Dispatch**, 12-slot, or 16-slot mods, disable the corresponding mods in the game. Save and close the game.
-2. Open **Prison QoL.exe** and verify the detected folder and version. Check **Outbound Dispatch**, select **Preferred**, and confirm that **Outbound Dispatch Console** is checked. Select **Balanced Pickup** in the same group to alternate garbage and export collections.
-3. Click **Apply** (应用) and wait for the success message. Keep the `Prison QoL Backup` folder, then start the game normally through Steam.
-4. Load your prison and search the **Objects** menu for **Outbound Dispatch Console**. Build the 200-cost unit on a single buildable indoor or outdoor tile. Select the completed console and click **Truck length: 8 slots** to cycle to **Truck length: 12 slots**, then **Truck length: 16 slots**. One more click returns to the standard eight-slot truck.
-5. Click **Request 1 truck** or **Request 2 trucks** to queue a manual dispatch. Automatic dispatch uses the selection in effect when the next truck is spawned. Reopen the console menu to view the last dispatch result.
-
-12 and 16 refer to cargo slots. The two-column bed grows by two or four ground tiles, resulting in road footprints of 8, 10, and 12 tiles.
-
-If the renderer temporarily cannot match a truck to its extended bed, cargo beyond the eight stock anchors is hidden for that draw. It stays loaded and continues to count towards the truck's cargo and unloading.
-
-The length selection is stored in the prison save and applies to future dispatches in Preferred mode. Trucks that have already spawned keep their own vehicle markers. With Preferred mode enabled on reload, the game uses those markers to restore the truck bodies and capacities.
-
-##### Fixed capacity and switching modes
-
-1. Turn automatic dispatch off and stop making manual requests. Let the queue clear and the dispatched trucks leave the map, then save and close the game. If you plan to disable **Outbound Dispatch Console** as well and keep playing the same save, dismantle the consoles before saving.
-2. If Preferred is unavailable in your save, open the manager, check **Outbound Dispatch**, select **Fallback**, and choose 8, 12, or 16 slots. The game enforces that capacity for all supply trucks. The console can still dispatch trucks manually or automatically.
-3. Click **Apply**. Reopen the manager or use **复查当前目录** (Refresh current folder) to verify the applied capacity mode. Start through Steam and load the save you just made. Follow the same sequence when switching back to native long trucks or the stock eight-slot mode.
-4. On the first load of an older save, the game may warn that a Workshop mod formerly used by that save is disabled. Check whether the warning names the old console or capacity mod you disabled, then verify the active patch choices and the save you selected.
-
-Isolated in-game tests confirmed 12-slot and 16-slot dispatch. With both zones backed up, two 16-slot trucks filled up with garbage and exports respectively and left the map. Reloading saved long trucks and their appearance across different road layouts still need verification.
-
-### 出货调度台 / Outbound Dispatch Console
+### 出货调度台
 
 1. 在游戏内停用旧版 **Outbound Logistics - Dispatch** 并退出游戏。打开 **Prison QoL.exe**，勾选「出货调度」总开关及其下的「出货调度台」。需要交替回收垃圾和出货物品时，同时勾选「均衡取货」。
 2. 点击「应用」，等待管理器核对文件。通过 Steam 正常启动游戏。在「物件」栏搜索「出货调度台」，花费 200 建在可施工的室内或室外格子。
@@ -433,19 +311,7 @@ Isolated in-game tests confirmed 12-slot and 16-slot dispatch. With both zones b
 
 首次迁移旧存档时，游戏可能提示存档原先使用的创意工坊模组已停用。可在「物件」栏搜索调度台。游戏为送货区、垃圾区或出货区推荐物件时，也会高亮调度台。如果要关闭调度台补丁并继续使用存档，请先拆除所有调度台并保存。
 
-1. Disable the old **Outbound Logistics - Dispatch** mod and close the game. Open **Prison QoL.exe** and check **Outbound Dispatch** and its **Outbound Dispatch Console** option. Select **Balanced Pickup** as well if you want extra trucks to alternate between garbage and exports.
-2. Click **Apply**, let the patch manager verify the file, and start the game normally through Steam. Search the **Objects** menu for **Outbound Dispatch Console**. It costs 200 and occupies one buildable tile, indoors or outdoors.
-3. Select the completed console and click **Request 1 truck** or **Request 2 trucks**. Up to five requests can wait. Extra trucks are at least five game minutes apart and wait when the road entrance is blocked.
-4. Set **Auto** to Off, 15, 30, or 60 game minutes. Choose a threshold of 4, 8, or 16 stacks. The default is 8. When the backlog reaches the threshold, each check can request one truck. **Limit** ranges from one to five trucks and includes existing supply trucks. The bottom of the menu shows separate backlog counts for the garbage and export zones served by road stops, along with the latest dispatch result. You can place the console outside those zones.
-5. With the **Balanced Pickup** patch applied, use the console's **Balanced Pickup** control. When both kinds of backlog exist, extra trucks alternate between the two categories. If only one category is backed up, the extra trucks follow the normal pickup rules.
-
-All consoles in a prison share one set of preferences. After changing Auto, Balanced Pickup, Limit, Backlog, or Truck Length, use **Save Prison** to keep the changes. Autosaves also record these preferences. Loading starts with an empty queue and starts the saved automatic dispatch interval again. Older saves with no preferences start at the defaults. You can set your preferences and save again.
-
-Migrating an older save may show a warning that its original Workshop mod has been disabled. Search the Objects menu to find the console. The game also highlights it when recommending objects for Deliveries, Garbage, or Exports. Before removing the console patch from a save you intend to keep using, dismantle all consoles and save.
-
 早期版本的实机记录（1.6.1）曾在 Tyr 1.5.0 游戏副本中用中文搜索「调度」找到设备，核对 200 元造价，在室外建成并成功加派一辆标准货车。
-
-An earlier test used patch 1.6.1 in an isolated Tyr 1.5.0 game. The console appeared in Chinese object search, cost 200, was built outdoors, and dispatched one standard truck.
 
 ## 从 Tyr 切换员工士气衰减
 
@@ -463,7 +329,7 @@ An earlier test used patch 1.6.1 in an isolated Tyr 1.5.0 game. The console appe
 
 ## 源码和扩展
 
-本次 GitHub 更新只含源码和必要说明。管理器源码位于 `app/`，原生功能源码位于 `features/`。1.6.22 的安装程序、图标和生成的补丁目录均由工坊管理器提供。仓库中保留的旧版资源仅适用于对应旧版，不能用于构建本版。
+本次 GitHub 更新只含源码和必要说明。管理器源码位于 `app/`，原生功能源码位于 `features/`。1.6.23 的安装程序、图标和生成的补丁目录均由工坊管理器提供。仓库中保留的旧版资源仅适用于对应旧版，不能用于构建本版。
 
 请按[管理器构建说明](docs/SourceBuild.md)在独立目录编译。脚本核验本机工坊文件的版本与内容，复用其原生补丁资源。修改原生功能后需要单独重新编译相应模块。运行导航兼容性测试时请使用含 `v1.6.17` 标签的完整 Git 克隆。
 

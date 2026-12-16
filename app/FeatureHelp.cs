@@ -88,9 +88,9 @@ namespace PrisonQoL
                 case PatchCatalog.StaffOverview:
                     return english
                         ? "Find the worker icon between the guard and prisoner counters. Its number shows other employees on standby and the total employed. Hover for overall totals and a breakdown by job role." + Paragraph +
-                          "Busy includes current work and assigned duties. The tooltip also shows staff who need a break, are resting, or are on standby. Staff who need a break can still be busy or on standby."
+                          "Read the totals first, then compare idle, busy and resting staff by role. Busy includes jobs and assigned duties. With staff needs enabled, the Tired column counts people already listed as idle or busy."
                         : "在顶部警卫和囚犯计数之间找到工人图标。它显示其他员工的待命人数／总人数。悬停可查看所有员工和各岗位的分项信息。" + Paragraph +
-                          "忙碌包括处理工单和定点安排。提示还会列出需要休息、休息中和待命的人数。需要休息的员工也可能在忙碌或待命。";
+                          "先看合计，再按岗位比较待命、忙碌和休息中的人数。忙碌包括工单和固定岗位。开启员工需求后才会显示「需休息」。这部分人已计入待命或忙碌，不要重复相加。";
                 case PatchCatalog.GangDeploymentCategories:
                     return english
                         ? "Unlock Deployment and use the gang icons beside the stock security categories. Select a gang and click a sector to set access, or right-click the sector to clear the restriction. All Gangs includes the three gangs. Custom Sector can require both a security category and gang membership." + Paragraph +

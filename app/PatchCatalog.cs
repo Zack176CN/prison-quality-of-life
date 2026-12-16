@@ -48,7 +48,7 @@ namespace PrisonQoL
             if (stream == null) throw new InvalidDataException("应用内缺少补丁数据。");
             using (var reader = new StreamReader(stream, Encoding.UTF8))
             {
-                var serializer = new JavaScriptSerializer { MaxJsonLength = 128 * 1024 * 1024 };
+                var serializer = new JavaScriptSerializer { MaxJsonLength = 144 * 1024 * 1024 };
                 var data = serializer.Deserialize<CatalogRecord>(reader.ReadToEnd());
                 return FromRecord(data, Convert.FromBase64String);
             }

@@ -1,0 +1,7 @@
+Name                 "Prison QoL Manager"
+Author               "Zack176CN"
+Description          "Subscribing downloads the manager. You still need to apply your patches.\r\nOpen Extras → Mods, tick Prison QoL Manager and click Apply.\r\nReopen Mods, click Open Mods Folder and go into -451698453.\r\nSave and quit the game before you run Prison QoL.exe."
+Version              "1.6.23"
+IsTranslation        false
+FileID               F3843268843
+SteamAuthor          A76561198370295632

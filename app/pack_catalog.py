@@ -22,7 +22,7 @@ MAGIC = b"QCD1"
 FRAME_MAGIC = b"QCP1"
 FRAME_BYTES = 40  # magic, uint32 LE gzip length, SHA-256 of the exact gzip bytes
 BLOCK_BYTES = 96
-MAX_JSON_BYTES = 128 * 1024 * 1024
+MAX_JSON_BYTES = 144 * 1024 * 1024
 MAX_NODES = 1_000_000
 MAX_CHUNKS = 2_000_000
 MAX_DEPTH = 128
@@ -224,7 +224,7 @@ def pack(source, destination):
                           parse_constant=reject_constant)
     canonical = json_bytes(document)
     if len(canonical) > MAX_JSON_BYTES:
-        raise ValueError("Expanded catalog exceeds the 128 MiB decoder limit")
+        raise ValueError("Expanded catalog exceeds the 144 MiB decoder limit")
     binary, node_count, chunk_count = encode(document)
     canonical_hash = verify_roundtrip(binary, canonical)
     payload = gzip.compress(binary, compresslevel=9, mtime=0)

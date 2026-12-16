@@ -429,7 +429,7 @@ namespace PrisonQoL
                     break;
                 case PatchCatalog.StaffOverview:
                     title = "员工信息栏";
-                    description = "默认关闭。顶部显示其他员工的待命人数／总人数。悬停查看各岗位的忙碌、需要休息、休息中和待命人数。";
+                    description = "默认关闭。工人图标旁显示待命人数／总人数。悬停可按岗位查看待命、忙碌和休息人数。开启员工需求后还会显示有多少人需要休息。";
                     fitDescription = true;
                     break;
                 case PatchCatalog.GangDeploymentCategories:

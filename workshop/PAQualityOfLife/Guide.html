@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' file:; base-uri 'none'; form-action 'none'">
+<title>Prison QoL Manager</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0 auto;max-width:980px;padding:24px clamp(18px,4vw,48px) 48px;background:#131e27;color:#f6fafc;font:18px/1.6 "Segoe UI","Microsoft YaHei UI",sans-serif}
+header {display:flex;align-items:center;justify-content:space-between;gap:14px;padding-bottom:15px;border-bottom:1px solid #536576}
+header b {color:#ffd05c;font-weight:650}
+button,a {font:inherit;cursor:pointer;color:#ffda80}
+button {padding:.25em .8em;border:1px solid #879ba9;background:#20313d;border-radius:6px;white-space:nowrap}
+h1 {font-size:clamp(26px,4vw,40px);line-height:1.28;margin:32px 0 16px}
+h2 {margin-top:42px}
+li {margin:10px 0}
+ol {padding-left:1.45em}
+code {display:block;overflow-wrap:anywhere;background:#20313d;color:#eef6fa;padding:14px;font-size:16px;user-select:all}
+img {display:block;width:100%;margin:16px 0;border:1px solid #52616e}
+p {color:#d8e2e8}
+</style>
+<header><b>Prison QoL Manager　1.6.23</b><button type="button" id="switch" lang="zh-CN">简体中文</button></header>
+<noscript><a href="README.zh-CN.txt">简体中文</a> · <a href="README%20-%20Prison%20QoL.txt">English</a></noscript>
+<main id="zh" lang="zh-CN" hidden>
+  <h1>找到管理器后，还要点一次「应用」</h1>
+  <p>游戏里的「应用」会在模组页加上「打开模组文件夹」。真正安装补丁的是和这份指南放在一起的 Prison QoL.exe。</p>
+  <ol>
+    <li>另存一份监狱，退出游戏。双击 <b>Prison QoL.exe</b>。</li>
+    <li>核对游戏目录。找不到时，在 Steam 库右键游戏，点「管理 → 浏览本地文件」。在管理器选中含 Prison Architect64.exe 的文件夹。</li>
+    <li>勾选想用的功能，点「应用」。作弊工具和性能选项默认关闭，「全选」会选中它们。</li>
+    <li>看到成功提示后，关闭管理器，从 Steam 启动游戏。</li>
+  </ol>
+  <a href="README.zh-CN.txt">查看全部功能、升级步骤和还原方法</a>
+  <h2>下次从哪里打开？</h2>
+  <p>进入「附加功能 → 模组」，勾选 Prison QoL Manager 并应用。重新进入模组页，点左下角的「打开模组文件夹」，进入 -451698453。也可以按 Win + E，在地址栏粘贴以下路径。</p>
+  <code>%LOCALAPPDATA%\Introversion\Prison Architect\mods\-451698453</code>
+  <p>升级时保留 Prison QoL Backup。退订前先退出游戏，用管理器恢复原文件。只取消勾选模组会移除文件夹按钮，已应用的补丁仍然生效。</p>
+  <h2>游戏里能看到哪些变化？</h2>
+  <img src="Guide/zh-CN/farm.png" alt="农业政策中的采购量、补货间隔和自动装置频率">
+  <img src="Guide/zh-CN/staff.png" alt="工人图标下方按岗位列出的员工状态">
+  <img src="Guide/zh-CN/cheats.png" alt="在游戏内分别设置建造、拆除和安装的速度">
+</main>
+<main id="en">
+  <h1>One more Apply button to go</h1>
+  <p>Apply in the game adds Open Mods Folder to the Mods screen. To install patches, use Prison QoL.exe in the same folder as this guide.</p>
+  <ol>
+    <li>Save a copy of your prison and quit the game. Double-click <b>Prison QoL.exe</b>.</li>
+    <li>Check the folder. To find it, right-click the game in your Steam library and choose Manage → Browse local files. Select the folder containing Prison Architect64.exe in the manager.</li>
+    <li>Choose your patches and click Apply. Cheats and performance options start off. Select all includes both.</li>
+    <li>Once the manager confirms the changes, close it and start the game through Steam.</li>
+  </ol>
+  <a href="README%20-%20Prison%20QoL.txt">All features, upgrades and removal</a>
+  <h2>Finding the manager again</h2>
+  <p>Go to Extras → Mods, tick Prison QoL Manager and click Apply. Reopen Mods, click Open Mods Folder at the bottom left and open -451698453. You can also press Win + E and paste this path into the address bar.</p>
+  <code>%LOCALAPPDATA%\Introversion\Prison Architect\mods\-451698453</code>
+  <p>Keep Prison QoL Backup when updating. Before unsubscribing, quit the game and use Restore original in the manager. Unticking the mod removes the folder button and leaves installed patches in place.</p>
+  <h2>In the game</h2>
+  <img src="Guide/en/farm.png" alt="Farming Policy with order sizes and machine schedules">
+  <img src="Guide/en/staff.png" alt="Staff availability by role under the hard hat">
+  <img src="Guide/en/cheats.png" alt="Separate speeds for building, dismantling and installation in Cheats">
+</main>
+<script>
+const button = document.getElementById('switch')
+let language = /^zh\b/i.test(navigator.language) ? 'zh-CN' : 'en'
+try {
+  const saved = localStorage.getItem('prisonqol.guide.language')
+  if (saved === 'zh-CN' || saved === 'en') language = saved
+} catch {}
+function showLanguage() {
+  const chinese = language === 'zh-CN'
+  document.documentElement.lang = language
+  document.getElementById('zh').hidden = !chinese
+  document.getElementById('en').hidden = chinese
+  button.lang = chinese ? 'en' : 'zh-CN'
+  button.textContent = chinese ? 'English' : '简体中文'
+  document.title = chinese ? '生活与质量更新 · 安装说明' : 'Prison QoL Manager · Setup'
+}
+button.onclick = () => {
+  language = button.lang
+  showLanguage()
+  try { localStorage.setItem('prisonqol.guide.language', language) } catch {}
+}
+showLanguage()
+</script>
+</html>

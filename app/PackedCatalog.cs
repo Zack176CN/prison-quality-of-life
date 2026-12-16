@@ -14,7 +14,7 @@ namespace PrisonQoL
     public static class PackedCatalog
     {
         private const int MaximumPackedBytes = 64 * 1024 * 1024;
-        private const int MaximumExpandedBytes = 128 * 1024 * 1024;
+        private const int MaximumExpandedBytes = 144 * 1024 * 1024;
         private const int MaximumEntries = 1000000;
         private const int MaximumReferences = 8000000;
         private const int MaximumDepth = 128;

@@ -1,22 +1,22 @@
-# Prison Quality of Life 1.6.22
+# Prison Quality of Life 1.6.23
 
-[简体中文](README.md) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3843268843) · [Installation and upgrades](#installation-and-upgrades) · [Panel guide](docs/engineering/cheat-panel-1.6.21.md#english)
+[简体中文](README.md) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3843268843&l=english) · [Installation and upgrades](#installation-and-upgrades) · [Panel guide](docs/engineering/cheat-panel-1.6.21.md#english)
 
 For the first **Prison Architect** on **Windows, Steam x64 build 10630057**. Choose construction, agriculture, logistics or performance patches, or enable the in-game cheat tools on their own. Apply your choices in **Prison QoL.exe**. You can then close the manager and launch through Steam as usual.
 
 **[All features and how to use them](docs/Features.en.md)** · [All manager options](#complete-manager-option-and-sub-option-index) · [Try the cheat panel](#try-the-cheat-panel) · [Original 106 fields](#searchable-cheat-index) · [Expansion index](docs/engineering/cheat-expansion.md#english-search-terms) · [Source build guide](docs/SourceBuild.md)
 
-**Get the 1.6.22 manager from Steam Workshop.** GitHub provides the source and documentation for this version. The historical GitHub Releases do not include the 1.6.22 manager.
+**After subscribing, apply your patches in the manager.** Get the 1.6.23 manager from Steam Workshop. This repository contains the source and documentation.
 
-**Subscribing alone does not activate patches.** Back up your prison, finish downloading and quit the game. Open Prison QoL.exe, check the folder, select features and click Apply. Cheats are optional and off by default. Select all includes cheats.
+### 1.6.23 · Find the manager in the game
 
-### 1.6.22 installation status and diagnostics
+Go to **Extras → Mods**, tick **Prison QoL Manager** and click **Apply**. Reopen Mods and click **Open Mods Folder** at the bottom left. Open **-451698453** to find **Prison QoL.exe**.
 
-- The header distinguishes clean, outdated, pending and verified installations. Recheck current folder reads the game from disk and discards unsaved selections.
-- Open Status & report to see installed features and backup status. Manager folder opens the directory containing this guide. Save report writes a local text file without paths, accounts or saves. Review it before sharing.
-- This version uses the same game patches as 1.6.21. The number identifies the manager you opened. Launch directly if verified and unchanged. When prompted to upgrade, review the detected options and apply again.
-- Try Map object picker. Apply it and launch through Steam. Load a spare prison, hover over an installed chair and press the middle mouse button or your custom key. The build menu should select that chair. Right-click to cancel.
-- File in use? Close the game and other managers, wait for Steam updates and recheck. Finish affected jobs and let extra trucks leave before disabling their patches. Before unsubscribing, save, quit and use Restore original. Recheck for no active patches. Changes already saved in your prison remain.
+**Apply on the Mods screen adds the folder button.** Back up your prison, save and quit the game, then run the manager. Check the game folder, choose your patches and click **Apply** in the manager. Start the game from Steam as usual.
+
+The staff tooltip now has one row per job. Hover over the hard hat to compare idle, busy and resting staff. The manager starts in your game language and falls back to the Windows display language. Use the top-right button to switch. Your choice carries over to the next launch.
+
+Keep **Prison QoL Backup** when upgrading. Review your settings in the new manager and reapply if prompted. **Status & report** shows installed patches and backup status. Cheats and performance options start off. **Select all** includes both.
 
 ## In-game Cheats panel
 
@@ -27,25 +27,28 @@ For the first **Prison Architect** on **Windows, Steam x64 build 10630057**. Cho
 
 ## Installation and upgrades
 
-**Check your build first.** The supported starting files are the stock executable for the Steam build above, Tyr 1.5.0 with its default fixes, or those fixes plus Tyr’s optional staff morale tweak. If the manager reports an unsupported build, check the selected folder and other patches. QoL disables its own staff morale option while Tyr’s equivalent is active. The bilingual guide in the Workshop folder explains how to switch.
+**Check your build first.** The supported starting files are the stock executable for the Steam build above, Tyr 1.5.0 with its default fixes, or those fixes plus Tyr’s optional staff morale tweak. If the manager reports an unsupported build, check the selected folder and other patches. QoL disables its own staff morale option while Tyr’s equivalent is active. The guide in the Workshop folder explains how to switch.
 
 ### Download from Steam Workshop
 
-1. [Subscribe to Prison Quality of Life](https://steamcommunity.com/sharedfiles/filedetails/?id=3843268843), launch the game once and wait for the download and sync to finish. Save and quit completely.
-2. Press **Win + E**. Paste the following folder into the address bar and press Enter.
+1. [Subscribe to Prison QoL Manager](https://steamcommunity.com/sharedfiles/filedetails/?id=3843268843&l=english), start the game and wait for the download.
+2. Open **Extras → Mods**, tick **Prison QoL Manager** and click **Apply**. Once the interface reloads, reopen Mods and click **Open Mods Folder** at the bottom left.
+3. Inside mods, open **-451698453**. Save and quit the game before running **Prison QoL.exe** beside manifest.txt.
 
-   ```text
-   %LOCALAPPDATA%\Introversion\Prison Architect\mods\-451698453\data\prisonqol
-   ```
+If the button is missing or another mod changes the Mods screen, press **Win + E** and paste the following path into the address bar. Both routes lead to the same folder.
 
-3. Open **Prison QoL.exe**. If the folder is missing, check the Workshop download, then search `%LOCALAPPDATA%\Introversion\Prison Architect\mods` for the program. The Workshop delivers the manager. You do not need to enable a script in the Mods list or install development tools.
+~~~text
+%LOCALAPPDATA%\Introversion\Prison Architect\mods\-451698453
+~~~
+
+If the folder is missing, check the subscription and download status, then search the parent mods folder for Prison QoL.exe.
 
 ### Apply the patches
 
 1. Check the detected folder and build. **Auto-detect** scans Steam libraries again. To select a folder yourself, right-click Prison Architect in your Steam library, then select **Manage → Browse local files**. In the manager, use **Choose folder** to select the folder containing `Prison Architect64.exe`. You can also drag that folder or executable into the window.
 2. Pick the options you want under **General**, **Dispatch**, **Crops**, **Performance**, **Bug fixes** and **Cheats**. Cheats and individual performance options start off. **Select all includes cheat tools.** Review that checkbox if you only want regular patches.
 3. Click **Apply**. The manager verifies your game files and saves the original executable under `Prison QoL Backup` in the game folder. Once the manager confirms success, close it and start the game through Steam. The initial dispatch settings include the console, balanced pickups and the preferred truck mode. The console starts with an eight-slot truck.
-4. Switch between English and Simplified Chinese at the top right. **Setup guide** explains installation, and **Details** covers each option’s requirements. The [bilingual guide](docs/README%20-%20Prison%20QoL.txt) is also included beside the program as `README - Prison QoL.txt`.
+4. Open Guide.html beside the manager to switch languages, or read the [English instructions](docs/README%20-%20Prison%20QoL.txt).
 
 ### Upgrade or restore
 
@@ -74,7 +77,7 @@ To keep a rule disabled, cancel it for the relevant target and save again. Missi
 
 - **Crop management.** In **Reports → Policy → Farming Policy**, set automatic seed quantities from 1 to 100 per species per shed and choose a frequency of 30 in-game minutes or 1–24 hours. Use the same policy page to set automatic fertilizer orders and to choose compost or high-quality fertilizer under **Continuous Fertilizer**. Purchases respect each type's free capacity, shared box slots, and cash on hand. Under **Manual fertilizer reserve** and **Seed reserve per type**, choose 0–100 for each stock type at each eligible shed. Defaults are 100 bags and 10 seeds per type, and a shed's options can override the policy. With water and matching stock, sprinklers fertilize or sow recorded plots using one matching unit per completed tile. Staff can handle eligible work once a machine cannot serve it. The full guide covers post-harvest watering, capacity, and persistence.
 - **Prisoner gang categories.** Set access for one of the three gangs or **All Gangs** in Deployment. These categories also appear under Custom Sector, emergency commands, scheduled searches and the Program Scheduler. Cell assignment and automatic canteen allocation respect gang sectors.
-- **Staff overview.** Find the standby and total counts for other employees between the guard and prisoner counters. Hover to see busy, break needed, resting and standby counts for each role.
+- **Staff overview.** The hard hat shows idle staff out of the total, excluding guards. Hover for totals and a row per job. With staff needs enabled, Tired counts people already listed as idle or busy.
 - **Bulk cloning and save performance.** The construction marker fix releases temporary OpenGL buffers after drawing. Autosave writing and reform instructor lookup are separate performance options that start off.
 - **Map object picker.** Point at a placed object, wall, door or floor and press the middle mouse button. You can change the shortcut in the manager. The game opens the appropriate construction palette and tab, selects the item and scrolls it into view. It adjusts an existing search or filter only if that filter hides the selected item.
 - **Pinyin search.** Type full Pinyin or initials in the existing search fields for objects, rooms, walls, floors and Quick Builds. Use `guidian` or `gd` to find the Chinese Prayer Mat label, or `xing xing shi` or `xxs` for the Execution room label. The original name search is still available.
@@ -84,11 +87,11 @@ To keep a rule disabled, cancel it for the relevant target and save again. Missi
 - **Supply truck capacity.** The preferred mode lets the console select an 8-, 12- or 16-slot truck for dispatch. The fallback mode sets a fixed capacity in the manager. Follow the guide's instructions for in-progress dispatches before switching modes or disabling the console.
 - **Logic bridge signal propagation.** This performance option is off by default and can be enabled on its own. See the guide for its measured effects and the workloads where it is useful.
 
-The bilingual guide includes step-by-step controls, option limits, migration from older logistics mods, and how to switch from Tyr's staff-morale option. [All features and instructions](docs/Features.en.md)
+The guide includes step-by-step controls, option limits, migration from older logistics mods, and how to switch from Tyr's staff-morale option. [All features and instructions](docs/Features.en.md)
 
 ## Build from source
 
-This GitHub update provides source and documentation only. The manager lives in `app/` and native modules live in `features/`. Use the [build guide](docs/SourceBuild.md) to rebuild the manager in an isolated folder with verified resources from the 1.6.22 Steam Workshop executable. Older resources in this repository belong to earlier builds. Native changes require a separate compilation step. The navigation compatibility test needs a full Git clone with the `v1.6.17` tag.
+This GitHub update provides source and documentation only. The manager lives in `app/` and native modules live in `features/`. Use the [build guide](docs/SourceBuild.md) to rebuild the manager in an isolated folder with verified resources from the 1.6.23 Steam Workshop executable. Older resources in this repository belong to earlier builds. Native changes require a separate compilation step. The navigation compatibility test needs a full Git clone with the `v1.6.17` tag.
 
 ## Feedback and credits
 

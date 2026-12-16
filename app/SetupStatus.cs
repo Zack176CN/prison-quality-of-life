@@ -21,8 +21,7 @@ namespace PrisonQoL
             return ManagerLanguage.IsEnglish ? english : chinese;
         }
 
-        // The 1.6.22 manager uses exactly the 1.6.21 game payload. A matching
-        // game file proves compatibility, not which manager last wrote it.
+        // Report the installation from its on-disk fingerprint, independently of the UI version.
         private string SetupCode()
         {
             if (busy) return "checking";
